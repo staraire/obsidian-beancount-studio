@@ -33,6 +33,7 @@ import {
 } from "./writer/accountWriter";
 import {
   getEntryFilePatternForPeriod,
+  getStarterRuleFiles,
   normalizeMainFilePath,
   scaffoldLedger,
   type ScaffoldAdapter,
@@ -442,7 +443,15 @@ export default class BeancountStudioPlugin extends Plugin {
   listLedgerRuleFiles(mainFile: string): string[] {
     const rootDir = dirname(normalizeMainFilePath(mainFile));
     const prefix = rootDir ? `${rootDir}/` : "";
-    const rulesPrefix = rootDir ? `${rootDir}/rules/` : "rules/";
+    const importsRulesPrefix = rootDir
+      ? `${rootDir}/imports/rules/`
+      : "imports/rules/";
+    const legacyRulesPrefix = rootDir ? `${rootDir}/rules/` : "rules/";
+    const priorityOf = (p: string): number => {
+      if (p.startsWith(importsRulesPrefix)) return 0;
+      if (p.startsWith(legacyRulesPrefix)) return 1;
+      return 2;
+    };
     return this.app.vault
       .getFiles()
       .filter((f) => {
@@ -454,14 +463,48 @@ export default class BeancountStudioPlugin extends Plugin {
       })
       .map((f) => f.path)
       .sort((a, b) => {
-        const aInRules = a.startsWith(rulesPrefix) ? 0 : 1;
-        const bInRules = b.startsWith(rulesPrefix) ? 0 : 1;
-        if (aInRules !== bInRules) return aInRules - bInRules;
+        const pa = priorityOf(a);
+        const pb = priorityOf(b);
+        if (pa !== pb) return pa - pb;
         const aCfg = /(^|\/)(config_)?(alipay|wechat)\.(yaml|yml)$/i.test(a) ? 0 : 1;
         const bCfg = /(^|\/)(config_)?(alipay|wechat)\.(yaml|yml)$/i.test(b) ? 0 : 1;
         if (aCfg !== bCfg) return aCfg - bCfg;
         return a.localeCompare(b);
       });
+  }
+
+  async initLedgerRuleFiles(mainFile: string): Promise<string[]> {
+    const adapter = this.app.vault.adapter;
+    const rootDir = dirname(normalizeMainFilePath(mainFile));
+    const ensureDir = async (dirPath: string) => {
+      if (!dirPath) return;
+      if (!(await adapter.exists(dirPath))) {
+        await adapter.mkdir(dirPath);
+      }
+    };
+    const importsDir = rootDir ? `${rootDir}/imports` : "imports";
+    const rulesDir = `${importsDir}/rules`;
+    await ensureDir(importsDir);
+    await ensureDir(rulesDir);
+
+    const starter = getStarterRuleFiles(
+      this.currentLedger?.operatingCurrency || this.settings.defaultCurrency,
+      this.currentLedger?.config.name || "MY_LEDGER"
+    );
+    let created = 0;
+    for (const [relPath, content] of Object.entries(starter)) {
+      const target = rootDir ? `${rootDir}/${relPath}` : relPath;
+      if (!(await adapter.exists(target))) {
+        await adapter.write(target, content);
+        created++;
+      }
+    }
+    if (created > 0) {
+      new Notice(`已初始化 ${created} 个导入规则文件（${rulesDir}/）`);
+    } else {
+      new Notice(`导入规则文件已存在（${rulesDir}/）`);
+    }
+    return this.listLedgerRuleFiles(mainFile);
   }
 
   async appendRuleToYamlFile(yamlPath: string, rule: DegRule): Promise<void> {
@@ -500,6 +543,7 @@ export default class BeancountStudioPlugin extends Plugin {
           this.openBeanFileAtLine(yamlPath, 1);
         }
       },
+      onInitRuleFiles: () => this.initLedgerRuleFiles(mainFile),
       onImport: (drafts) => this.importCsvTransactions(drafts),
     }).open();
   }

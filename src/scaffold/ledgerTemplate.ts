@@ -188,21 +188,6 @@ export function getStarterLedgerFiles(
     ].join("\n"),
   };
 
-  if (period !== "single") {
-    files["bills/template.bean"] = [
-      "; 月度账单模板 (复制为 YYYYMM.bean 使用)",
-      "",
-      "; === 收入 ===",
-      "",
-      "; === 转账调拨 ===",
-      "",
-      "; === 日常支出 ===",
-      "",
-      "; === Reconciliation ===",
-      "",
-    ].join("\n");
-  }
-
   if (period === "monthly") {
     files[`bills/${year}/${year}.bean`] = `include "${ym}.bean"\n`;
     files[`bills/${year}/${ym}.bean`] = starterTxLines.join("\n");
@@ -214,9 +199,12 @@ export function getStarterLedgerFiles(
   return files;
 }
 
-function getStarterRuleFiles(currency: string, title: string): Record<string, string> {
+export function getStarterRuleFiles(
+  currency: string,
+  title: string
+): Record<string, string> {
   return {
-    "rules/alipay.yaml": [
+    "imports/rules/alipay.yaml": [
       `defaultMinusAccount: Assets:Wallet:Digital`,
       `defaultPlusAccount: Expenses:Uncategorized`,
       `defaultCurrency: ${currency}`,
@@ -238,7 +226,7 @@ function getStarterRuleFiles(currency: string, title: string): Record<string, st
       "      ignore: true",
       "",
     ].join("\n"),
-    "rules/wechat.yaml": [
+    "imports/rules/wechat.yaml": [
       `defaultMinusAccount: Assets:Wallet:Digital`,
       `defaultPlusAccount: Expenses:Uncategorized`,
       `defaultCurrency: ${currency}`,
@@ -359,19 +347,6 @@ export function getDemoLedgerFiles(
       `${openDate} open Income:Interest ; 存款利息`,
       `${openDate} open Income:Invest:PnL ; 投资收益`,
       `${openDate} open Income:Other ; 其他收入`,
-      "",
-    ].join("\n"),
-
-    "bills/template.bean": [
-      "; 月度账单模板",
-      "",
-      "; === 收入 ===",
-      "",
-      "; === 转账调拨 ===",
-      "",
-      "; === 日常支出 ===",
-      "",
-      "; === Reconciliation ===",
       "",
     ].join("\n"),
   };
@@ -549,7 +524,6 @@ export function getDemoLedgerFiles(
   } else if (period === "yearly") {
     files[`bills/${year}.bean`] = combinedLines.join("\n");
   } else {
-    delete files["bills/template.bean"];
     files["main.bean"] = `${files["main.bean"]}\n${combinedLines.join("\n")}`;
   }
   Object.assign(files, getStarterRuleFiles(currency, title));
@@ -617,10 +591,8 @@ export async function scaffoldLedger(
     joinPath(rootDir, "accounts"),
     ...(period !== "single" ? [joinPath(rootDir, "bills")] : []),
     ...(period === "monthly" ? [joinPath(rootDir, `bills/${year}`)] : []),
-    joinPath(rootDir, "rules"),
-    joinPath(rootDir, "datas/csv"),
-    joinPath(rootDir, "datas/bean"),
-    joinPath(rootDir, "importers"),
+    joinPath(rootDir, "imports/rules"),
+    joinPath(rootDir, "imports/csv"),
   ];
   for (const d of dirs) {
     await ensureDir(adapter, d);

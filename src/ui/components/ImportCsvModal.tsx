@@ -40,6 +40,7 @@ interface ImportCsvModalOptions {
   ) => Promise<void>;
   onAppendRuleToYaml: (yamlPath: string, rule: DegRule) => Promise<void>;
   onOpenRuleFile: (yamlPath: string) => void;
+  onInitRuleFiles: () => Promise<string[]>;
   onImport: (drafts: TransactionDraft[]) => Promise<void>;
 }
 
@@ -98,6 +99,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
   onSaveRules,
   onAppendRuleToYaml,
   onOpenRuleFile,
+  onInitRuleFiles,
   onImport,
   onClose,
 }) => {
@@ -151,6 +153,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
 
   const [catRules, setCatRules] = useState<ImportCategoryRule[]>(initialCatRules);
   const [accMaps, setAccMaps] = useState<ImportAccountMapRule[]>(initialAccMaps);
+  const [ruleFiles, setRuleFiles] = useState<string[]>(ledgerRuleFiles);
   const [selectedRuleFile, setSelectedRuleFile] = useState<string>("");
   const [degConfig, setDegConfig] = useState<DegConfig | undefined>(undefined);
   const [newKw, setNewKw] = useState("");
@@ -200,16 +203,36 @@ const ImportCsvContent: React.FC<ContentProps> = ({
     new Notice(`已识别为「${PRESET_LABEL[det.preset]}」，共 ${det.dataRows.length} 行数据`);
 
     // Auto-select matching per-ledger YAML rule file
-    if (ledgerRuleFiles.length > 0) {
+    if (ruleFiles.length > 0) {
       let autoMatch = "";
       if (det.preset === "alipay") {
-        autoMatch = ledgerRuleFiles.find((p) => /alipay/i.test(p)) || "";
+        autoMatch = ruleFiles.find((p) => /alipay/i.test(p)) || "";
       } else if (det.preset === "wechat") {
-        autoMatch = ledgerRuleFiles.find((p) => /wechat/i.test(p)) || "";
+        autoMatch = ruleFiles.find((p) => /wechat/i.test(p)) || "";
       }
       if (autoMatch) {
         void loadRuleFile(autoMatch);
       }
+    }
+  };
+
+  const handleInitRuleFiles = async () => {
+    try {
+      const updated = await onInitRuleFiles();
+      setRuleFiles(updated);
+      if (updated.length > 0 && detection) {
+        let autoMatch = "";
+        if (detection.preset === "alipay") {
+          autoMatch = updated.find((p) => /alipay/i.test(p)) || "";
+        } else if (detection.preset === "wechat") {
+          autoMatch = updated.find((p) => /wechat/i.test(p)) || "";
+        }
+        if (autoMatch) {
+          await loadRuleFile(autoMatch);
+        }
+      }
+    } catch (err) {
+      new Notice(`初始化规则文件失败: ${(err as Error).message}`);
     }
   };
 
@@ -451,20 +474,20 @@ const ImportCsvContent: React.FC<ContentProps> = ({
 
       {step === 2 && detection && mapping && (
         <div className="bcs-onboard-body">
-          {ledgerRuleFiles.length > 0 && (
-            <div className="bcs-card">
-              <div className="bcs-card-header">
-                <h3>当前账本规则文件 (double-entry-generator YAML)</h3>
-                {selectedRuleFile && (
-                  <button
-                    type="button"
-                    className="bcs-btn-link"
-                    onClick={() => onOpenRuleFile(selectedRuleFile)}
-                  >
-                    打开规则文件
-                  </button>
-                )}
-              </div>
+          <div className="bcs-card">
+            <div className="bcs-card-header">
+              <h3>当前账本规则文件 (double-entry-generator YAML)</h3>
+              {selectedRuleFile && (
+                <button
+                  type="button"
+                  className="bcs-btn-link"
+                  onClick={() => onOpenRuleFile(selectedRuleFile)}
+                >
+                  打开规则文件
+                </button>
+              )}
+            </div>
+            {ruleFiles.length > 0 ? (
               <div className="bcs-rule-row">
                 <select
                   className="bcs-select"
@@ -472,7 +495,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                   onChange={(e) => void loadRuleFile(e.target.value)}
                 >
                   <option value="">（不使用 YAML 规则文件）</option>
-                  {ledgerRuleFiles.map((p) => (
+                  {ruleFiles.map((p) => (
                     <option key={p} value={p}>
                       {p}
                     </option>
@@ -484,8 +507,19 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                     : "未启用 YAML 规则，将使用插件内规则"}
                 </span>
               </div>
-            </div>
-          )}
+            ) : (
+              <div className="bcs-rule-row">
+                <span className="bcs-muted">当前账本尚未找到 YAML 规则文件</span>
+                <button
+                  type="button"
+                  className="bcs-btn"
+                  onClick={() => void handleInitRuleFiles()}
+                >
+                  一键初始化 imports/rules/
+                </button>
+              </div>
+            )}
+          </div>
 
           <div className="bcs-card">
             <div className="bcs-card-header">

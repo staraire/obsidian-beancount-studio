@@ -460,14 +460,16 @@ const OnboardingWizard: React.FC<WizardProps> = ({
                       )}
                     </>
                   )}
-                  <div className="bcs-tree-item bcs-tree-l1">
+                  <div className="bcs-tree-item bcs-tree-l1">📁 imports/</div>
+                  <div className="bcs-tree-item bcs-tree-l2">
                     📁 rules/{" "}
                     <span className="bcs-tree-note">
                       alipay.yaml · wechat.yaml
                     </span>
                   </div>
-                  <div className="bcs-tree-item bcs-tree-l1 bcs-muted">
-                    📁 datas/ · importers/
+                  <div className="bcs-tree-item bcs-tree-l2">
+                    📁 csv/{" "}
+                    <span className="bcs-tree-note">原始账单 CSV</span>
                   </div>
                 </div>
               </div>

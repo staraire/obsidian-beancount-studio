@@ -352,9 +352,13 @@ test("scaffoldLedger auto-creates standard ledger in empty dir and refuses non-e
   assert.ok(files.has("Finances/DemoLedger/main.bean"));
   assert.ok(files.has("Finances/DemoLedger/accounts/accounts.bean"));
   assert.ok(files.has("Finances/DemoLedger/bills/2026/202601.bean"));
-  assert.ok(dirs.has("Finances/DemoLedger/datas/csv"));
-  assert.ok(dirs.has("Finances/DemoLedger/datas/bean"));
-  assert.ok(dirs.has("Finances/DemoLedger/importers"));
+  assert.ok(dirs.has("Finances/DemoLedger/imports/rules"));
+  assert.ok(dirs.has("Finances/DemoLedger/imports/csv"));
+  assert.ok(files.has("Finances/DemoLedger/imports/rules/alipay.yaml"));
+  assert.ok(files.has("Finances/DemoLedger/imports/rules/wechat.yaml"));
+  assert.ok(!dirs.has("Finances/DemoLedger/datas/bean"));
+  assert.ok(!dirs.has("Finances/DemoLedger/importers"));
+  assert.ok(!files.has("Finances/DemoLedger/bills/template.bean"));
 
   const raw = await parseBeancountFile(
     okRes.mainFile,
