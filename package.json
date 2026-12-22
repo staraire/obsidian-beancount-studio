@@ -1,0 +1,26 @@
+{
+  "name": "beancount-studio",
+  "version": "0.1.0",
+  "description": "Pure TypeScript Beancount dashboard and transaction manager for Obsidian",
+  "main": "main.js",
+  "scripts": {
+    "build": "node esbuild.config.mjs production",
+    "dev": "node esbuild.config.mjs",
+    "test": "tsx --test tests/parser.test.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "chart.js": "^4.4.8",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "esbuild": "^0.24.2",
+    "obsidian": "^1.7.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3"
+  }
+}

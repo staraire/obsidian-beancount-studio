@@ -1,0 +1,4 @@
+; Liabilities 负债账户
+; 命名建议: Liabilities:<类别>:<机构>:<账户后缀>
+
+2026-01-01 open Liabilities:CreditCard:DemoBank:C8888 CNY ; 示例信用卡

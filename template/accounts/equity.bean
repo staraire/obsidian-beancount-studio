@@ -1,0 +1,4 @@
+; Equity 权益账户
+
+2026-01-01 open Equity:Opening-Balances ; 开户平账
+2026-01-01 open Equity:Amortization:Insurance ; 保险均摊账户

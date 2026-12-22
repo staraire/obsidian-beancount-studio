@@ -1,0 +1,101 @@
+import React from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { ItemView, Platform, WorkspaceLeaf } from "obsidian";
+import type BeancountStudioPlugin from "./main";
+import { App } from "./ui/App";
+
+export const VIEW_TYPE_BEANCOUNT_STUDIO = "beancount-studio-view";
+
+export class BeancountStudioView extends ItemView {
+  private plugin: BeancountStudioPlugin;
+  private root: Root | null = null;
+  private unsubscribe: (() => void) | null = null;
+
+  constructor(leaf: WorkspaceLeaf, plugin: BeancountStudioPlugin) {
+    super(leaf);
+    this.plugin = plugin;
+  }
+
+  getViewType(): string {
+    return VIEW_TYPE_BEANCOUNT_STUDIO;
+  }
+
+  getDisplayText(): string {
+    return "Beancount Studio";
+  }
+
+  getIcon(): string {
+    return "wallet";
+  }
+
+  async onOpen(): Promise<void> {
+    const container = this.containerEl.children[1] as HTMLElement;
+    container.empty();
+    container.addClass("bcs-view-container");
+    this.root = createRoot(container);
+    this.renderApp();
+    this.unsubscribe = this.plugin.onDataChanged(() => this.renderApp());
+
+    if (!this.plugin.currentLedger && !this.plugin.loading) {
+      await this.plugin.reloadLedger();
+    }
+  }
+
+  renderApp(): void {
+    if (!this.root) return;
+    this.root.render(
+      React.createElement(App, {
+        ledgers: this.plugin.settings.ledgers,
+        activeLedgerId: this.plugin.settings.activeLedgerId,
+        ledger: this.plugin.currentLedger,
+        loading: this.plugin.loading,
+        error: this.plugin.lastError,
+        anomalyThreshold: this.plugin.settings.anomalyThreshold,
+        anomalyMultiplier: this.plugin.settings.anomalyMultiplier,
+        expenseGroupDepth: this.plugin.settings.expenseGroupDepth,
+        balanceGroupDepth: this.plugin.settings.balanceGroupDepth,
+        uncategorizedAccounts: this.plugin.settings.uncategorizedAccounts,
+        reviewKeywords: this.plugin.settings.reviewKeywords,
+        accountAliases: this.plugin.settings.accountAliases,
+        canUndo: this.plugin.undoStack.length > 0,
+        onSwitchLedger: (id: string) => this.plugin.switchLedger(id),
+        onRefresh: () => this.plugin.reloadLedger(),
+        onInitTemplate: () => this.plugin.initLedgerFromTemplate(),
+        onOpenQuickEntry: () => this.plugin.openQuickEntry(),
+        onUpdatePosting: (tx, idx, newAcc) =>
+          this.plugin.updatePosting(tx, idx, newAcc),
+        onBatchUpdate: (updates) => this.plugin.batchUpdate(updates),
+        onUndo: () => this.plugin.undoLastChange(),
+        onOpenSource: (tx) => this.plugin.openSourceAtLine(tx),
+        onAddAccount: (draft, targetFile) =>
+          this.plugin.addAccount(draft, targetFile),
+        onUpdateAccountName: (account, newName) =>
+          this.plugin.updateAccountName(account, newName),
+        onCloseAccount: (account, closeDate) =>
+          this.plugin.closeAccount(account, closeDate),
+        onReopenAccount: (account) => this.plugin.reopenAccount(account),
+        onAddOpeningBalance: (draft) => this.plugin.addOpeningBalance(draft),
+        onReadBeanFile: (filePath) => this.plugin.readBeanFile(filePath),
+        onSaveBeanFile: (filePath, content) =>
+          this.plugin.saveBeanFile(filePath, content),
+        onOpenBeanFile: (filePath, lineNumber) =>
+          this.plugin.openBeanFileAtLine(filePath, lineNumber),
+        isDesktop: Platform.isDesktopApp,
+        favaRunning: this.plugin.favaRunning,
+        onLaunchFava: () => this.plugin.launchFava(),
+        onStopFava: () => this.plugin.stopFava(),
+      })
+    );
+  }
+
+  async onClose(): Promise<void> {
+    if (this.unsubscribe) {
+      this.unsubscribe();
+      this.unsubscribe = null;
+    }
+    if (this.root) {
+      this.root.unmount();
+      this.root = null;
+    }
+  }
+}

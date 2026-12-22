@@ -1,0 +1,10 @@
+; 账户总入口文件
+include "assets.bean"
+include "liabilities.bean"
+include "equity.bean"
+include "expenses.bean"
+include "income.bean"
+
+; 初始化账户余额（取消注释或通过插件「账户管理 → 期初余额」添加）
+; 2026-01-01 pad Assets:Bank:CN:DemoBank:C0001 Equity:Opening-Balances
+; 2026-01-02 balance Assets:Bank:CN:DemoBank:C0001 +0.00 CNY ; 期初余额示例

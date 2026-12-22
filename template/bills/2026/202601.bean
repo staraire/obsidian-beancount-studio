@@ -1,0 +1,15 @@
+; 2026-01 月度账单
+
+; === 收入 ===
+; 2026-01-10 * "Employer" "工资"
+; 	Assets:Bank:CN:DemoBank:C0001 +0.00 CNY
+; 	Income:Salary
+
+; === 转账调拨 ===
+
+; === 日常支出 ===
+; 2026-01-14 * "Merchant" "说明"
+; 	Expenses:Food 0.00 CNY
+; 	Assets:Wallet:Digital -0.00 CNY
+
+; === Reconciliation ===

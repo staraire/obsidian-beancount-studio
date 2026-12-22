@@ -1,0 +1,367 @@
+import React, { useMemo, useState } from "react";
+import type { LedgerData, Transaction } from "../../types";
+import { getAccountLabel, type FilterState } from "../../analytics/metrics";
+import { formatMoney } from "../format";
+
+interface TransactionsTabProps {
+  ledger: LedgerData;
+  filter: FilterState;
+  accountAliases: Record<string, string>;
+  initialSearch: string;
+  initialCategory: string;
+  initialAccount: string;
+  onUpdateCategory: (tx: Transaction, postingIndex: number, newAccount: string) => Promise<void>;
+  onOpenSource: (tx: Transaction) => void;
+}
+
+export const TransactionsTab: React.FC<TransactionsTabProps> = ({
+  ledger,
+  filter,
+  accountAliases,
+  initialSearch,
+  initialCategory,
+  initialAccount,
+  onUpdateCategory,
+  onOpenSource,
+}) => {
+  const [search, setSearch] = useState(initialSearch);
+  const [categoryFilter, setCategoryFilter] = useState(initialCategory);
+  const [accountFilter, setAccountFilter] = useState(initialAccount);
+  const [minAmount, setMinAmount] = useState("");
+  const [sortDesc, setSortDesc] = useState(true);
+  const [sortBy, setSortBy] = useState<"date" | "amount">("date");
+  const [savingId, setSavingId] = useState<string | null>(null);
+  const [pageSize, setPageSize] = useState(80);
+
+  React.useEffect(() => {
+    setCategoryFilter(initialCategory);
+  }, [initialCategory]);
+
+  React.useEffect(() => {
+    setAccountFilter(initialAccount);
+  }, [initialAccount]);
+
+  React.useEffect(() => {
+    setSearch(initialSearch);
+  }, [initialSearch]);
+
+  const expenseAccounts = useMemo(
+    () =>
+      Array.from(ledger.accounts.values())
+        .filter((a) => a.kind === "Expenses")
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [ledger.accounts]
+  );
+
+  const balanceAccounts = useMemo(
+    () =>
+      Array.from(ledger.accounts.values())
+        .filter((a) => a.kind === "Assets" || a.kind === "Liabilities")
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [ledger.accounts]
+  );
+
+  const rows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const minVal = parseFloat(minAmount);
+    const hasMin = !Number.isNaN(minVal) && minVal > 0;
+
+    const list = ledger.transactions.filter((tx) => {
+      if (tx.syntheticType === "pad") return false;
+      if (filter.period === "year" && !tx.date.startsWith(`${filter.selectedYear}-`)) {
+        return false;
+      }
+      if (filter.period === "month" && !tx.date.startsWith(filter.selectedMonth)) {
+        return false;
+      }
+      if (
+        categoryFilter &&
+        !tx.postings.some(
+          (p) =>
+            p.account === categoryFilter ||
+            p.account.startsWith(`${categoryFilter}:`)
+        )
+      ) {
+        return false;
+      }
+      if (accountFilter && !tx.postings.some((p) => p.account === accountFilter)) {
+        return false;
+      }
+      if (q) {
+        const hay = `${tx.payee} ${tx.narration} ${tx.tags.join(" ")} ${tx.meta.orderId ?? ""} ${tx.meta.method ?? ""} ${tx.postings.map((p) => p.account).join(" ")}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      const primaryAmt = getPrimaryAmount(tx);
+      if (hasMin && Math.abs(primaryAmt) < minVal) return false;
+      return true;
+    });
+
+    list.sort((a, b) => {
+      let cmp = 0;
+      if (sortBy === "date") {
+        cmp = a.date < b.date ? -1 : a.date > b.date ? 1 : a.startLine - b.startLine;
+      } else {
+        cmp = Math.abs(getPrimaryAmount(a)) - Math.abs(getPrimaryAmount(b));
+      }
+      return sortDesc ? -cmp : cmp;
+    });
+
+    return list;
+  }, [
+    ledger.transactions,
+    filter,
+    search,
+    categoryFilter,
+    accountFilter,
+    minAmount,
+    sortBy,
+    sortDesc,
+  ]);
+
+  const displayed = rows.slice(0, pageSize);
+
+  return (
+    <div className="bcs-tab-stack">
+      <div className="bcs-card">
+        <div className="bcs-filter-bar">
+          <input
+            className="bcs-input"
+            type="text"
+            placeholder="搜索商户、备注、标签、账户、orderId..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          <select
+            className="bcs-select"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+          >
+            <option value="">全部分类</option>
+            {expenseAccounts.map((a) => (
+              <option key={a.name} value={a.name}>
+                {getAccountLabel(a.name, ledger.accounts, accountAliases)} ({a.name.replace("Expenses:", "")})
+              </option>
+            ))}
+          </select>
+          <select
+            className="bcs-select"
+            value={accountFilter}
+            onChange={(e) => setAccountFilter(e.target.value)}
+          >
+            <option value="">全部账户</option>
+            {balanceAccounts.map((a) => (
+              <option key={a.name} value={a.name}>
+                {getAccountLabel(a.name, ledger.accounts, accountAliases)}
+              </option>
+            ))}
+          </select>
+          <input
+            className="bcs-input bcs-input-sm"
+            type="number"
+            placeholder="最小金额"
+            value={minAmount}
+            onChange={(e) => setMinAmount(e.target.value)}
+          />
+          <button
+            className="bcs-btn"
+            onClick={() => {
+              setSearch("");
+              setCategoryFilter("");
+              setAccountFilter("");
+              setMinAmount("");
+            }}
+          >
+            重置
+          </button>
+        </div>
+
+        <div className="bcs-meta-row">
+          <span className="bcs-muted">共匹配 {rows.length} 笔交易</span>
+          <div className="bcs-sort-group">
+            <button
+              className={`bcs-btn-link ${sortBy === "date" ? "active" : ""}`}
+              onClick={() => {
+                if (sortBy === "date") setSortDesc(!sortDesc);
+                else {
+                  setSortBy("date");
+                  setSortDesc(true);
+                }
+              }}
+            >
+              按日期 {sortBy === "date" ? (sortDesc ? "↓" : "↑") : ""}
+            </button>
+            <button
+              className={`bcs-btn-link ${sortBy === "amount" ? "active" : ""}`}
+              onClick={() => {
+                if (sortBy === "amount") setSortDesc(!sortDesc);
+                else {
+                  setSortBy("amount");
+                  setSortDesc(true);
+                }
+              }}
+            >
+              按金额 {sortBy === "amount" ? (sortDesc ? "↓" : "↑") : ""}
+            </button>
+          </div>
+        </div>
+
+        <div className="bcs-table-wrap">
+          <table className="bcs-table">
+            <thead>
+              <tr>
+                <th>日期</th>
+                <th>商户 / 说明</th>
+                <th>分类（可直接修改写回）</th>
+                <th>资产/负债账户</th>
+                <th className="num">金额</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {displayed.map((tx) => {
+                const expIdx = tx.postings.findIndex((p) =>
+                  p.account.startsWith("Expenses:")
+                );
+                const incIdx = tx.postings.findIndex((p) =>
+                  p.account.startsWith("Income:")
+                );
+                const assetPosting = tx.postings.find(
+                  (p) =>
+                    p.account.startsWith("Assets:") ||
+                    p.account.startsWith("Liabilities:")
+                );
+                const displayAmt = getPrimaryAmount(tx);
+                const isExpense = expIdx !== -1;
+                const isIncome = incIdx !== -1;
+                const ccy = tx.postings[0]?.currency || ledger.operatingCurrency;
+
+                return (
+                  <tr key={tx.id}>
+                    <td className="bcs-mono">
+                      {tx.date}
+                      {tx.isSynthetic && (
+                        <span className="bcs-badge bcs-badge-muted">均摊</span>
+                      )}
+                    </td>
+                    <td>
+                      <div className="bcs-tx-title">
+                        {tx.payee || tx.narration || "（无标题）"}
+                        {tx.tags.length > 0 && (
+                          <span className="bcs-tags-inline">
+                            {tx.tags.map((tag) => (
+                              <span key={tag} className="bcs-chip">
+                                #{tag}
+                              </span>
+                            ))}
+                          </span>
+                        )}
+                      </div>
+                      {tx.payee && tx.narration && (
+                        <div className="bcs-tx-sub">{tx.narration}</div>
+                      )}
+                    </td>
+                    <td>
+                      {isExpense && !tx.isSynthetic ? (
+                        <select
+                          className="bcs-select-inline"
+                          disabled={savingId === tx.id}
+                          value={tx.postings[expIdx].account}
+                          onChange={async (e) => {
+                            const newAcc = e.target.value;
+                            setSavingId(tx.id);
+                            try {
+                              await onUpdateCategory(tx, expIdx, newAcc);
+                            } finally {
+                              setSavingId(null);
+                            }
+                          }}
+                        >
+                          {expenseAccounts.map((a) => (
+                            <option key={a.name} value={a.name}>
+                              {getAccountLabel(a.name, ledger.accounts, accountAliases)}
+                            </option>
+                          ))}
+                        </select>
+                      ) : isExpense ? (
+                        <span className="bcs-badge">
+                          {getAccountLabel(
+                            tx.postings[expIdx].account,
+                            ledger.accounts,
+                            accountAliases
+                          )}
+                        </span>
+                      ) : isIncome ? (
+                        <span className="bcs-badge bcs-badge-green">
+                          {getAccountLabel(
+                            tx.postings[incIdx].account,
+                            ledger.accounts,
+                            accountAliases
+                          )}
+                        </span>
+                      ) : (
+                        <span className="bcs-badge bcs-badge-muted">调拨转账</span>
+                      )}
+                    </td>
+                    <td className="bcs-muted">
+                      {assetPosting
+                        ? getAccountLabel(
+                            assetPosting.account,
+                            ledger.accounts,
+                            accountAliases
+                          )
+                        : "-"}
+                    </td>
+                    <td
+                      className={`num bcs-mono ${
+                        isIncome ? "bcs-pos" : isExpense ? "bcs-neg" : ""
+                      }`}
+                    >
+                      {formatMoney(displayAmt, ccy)}
+                    </td>
+                    <td>
+                      {!tx.isSynthetic && (
+                        <button
+                          className="bcs-btn-link"
+                          onClick={() => onOpenSource(tx)}
+                        >
+                          打开
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {displayed.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="bcs-empty-cell">
+                    没有匹配的交易记录
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {rows.length > pageSize && (
+          <div className="bcs-load-more">
+            <button
+              className="bcs-btn"
+              onClick={() => setPageSize((s) => s + 100)}
+            >
+              加载更多（还有 {rows.length - pageSize} 笔）
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+function getPrimaryAmount(tx: Transaction): number {
+  const exp = tx.postings.find((p) => p.account.startsWith("Expenses:"));
+  if (exp && exp.amount !== null) return exp.amount;
+  const inc = tx.postings.find((p) => p.account.startsWith("Income:"));
+  if (inc && inc.amount !== null) return -inc.amount;
+  const firstPos = tx.postings.find((p) => p.amount !== null && p.amount > 0);
+  return firstPos?.amount ?? 0;
+}

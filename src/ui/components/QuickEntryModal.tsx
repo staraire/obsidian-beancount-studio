@@ -1,0 +1,197 @@
+import { App, Modal, Notice, Setting } from "obsidian";
+import type { LedgerData, NewTransactionDraft } from "../../types";
+import { getAccountLabel } from "../../analytics/metrics";
+
+function todayStr(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, "0");
+  const d = String(now.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+}
+
+export class QuickEntryModal extends Modal {
+  private ledger: LedgerData;
+  private aliases: Record<string, string>;
+  private onSubmit: (draft: NewTransactionDraft) => Promise<void>;
+  private draft: NewTransactionDraft;
+
+  constructor(
+    app: App,
+    ledger: LedgerData,
+    aliases: Record<string, string>,
+    onSubmit: (draft: NewTransactionDraft) => Promise<void>
+  ) {
+    super(app);
+    this.ledger = ledger;
+    this.aliases = aliases;
+    this.onSubmit = onSubmit;
+
+    const fromCandidates = Array.from(ledger.accounts.values())
+      .filter(
+        (a) =>
+          (a.kind === "Assets" || a.kind === "Liabilities" || a.kind === "Income") &&
+          !a.closeDate
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const toCandidates = Array.from(ledger.accounts.values())
+      .filter(
+        (a) =>
+          (a.kind === "Expenses" || a.kind === "Assets" || a.kind === "Liabilities") &&
+          !a.closeDate
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    const defaultFrom =
+      ledger.config.defaultFromAccount &&
+      fromCandidates.some((a) => a.name === ledger.config.defaultFromAccount)
+        ? ledger.config.defaultFromAccount
+        : fromCandidates[0]?.name || "Assets:Cash";
+
+    const defaultTo =
+      ledger.config.defaultToAccount &&
+      toCandidates.some((a) => a.name === ledger.config.defaultToAccount)
+        ? ledger.config.defaultToAccount
+        : toCandidates.find((a) => a.kind === "Expenses")?.name ||
+          toCandidates[0]?.name ||
+          "Expenses:Uncategorized";
+
+    this.draft = {
+      date: todayStr(),
+      flag: "*",
+      payee: "",
+      narration: "",
+      amount: 0,
+      currency: ledger.operatingCurrency || "CNY",
+      fromAccount: defaultFrom,
+      toAccount: defaultTo,
+      categoryNote: "",
+    };
+  }
+
+  onOpen(): void {
+    const { contentEl } = this;
+    contentEl.empty();
+    contentEl.createEl("h2", { text: "快速记一笔" });
+
+    const fromAccounts = Array.from(this.ledger.accounts.values())
+      .filter(
+        (a) =>
+          (a.kind === "Assets" || a.kind === "Liabilities" || a.kind === "Income") &&
+          !a.closeDate
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
+    const toAccounts = Array.from(this.ledger.accounts.values())
+      .filter(
+        (a) =>
+          (a.kind === "Expenses" || a.kind === "Assets" || a.kind === "Liabilities") &&
+          !a.closeDate
+      )
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    new Setting(contentEl).setName("日期").addText((text) => {
+      text.inputEl.type = "date";
+      text
+        .setValue(this.draft.date)
+        .onChange((val) => {
+          this.draft.date = val.trim();
+        });
+    });
+
+    new Setting(contentEl).setName("商户 / 收款方").addText((text) =>
+      text
+        .setPlaceholder("例如：Coffee Shop")
+        .setValue(this.draft.payee)
+        .onChange((val) => {
+          this.draft.payee = val;
+        })
+    );
+
+    new Setting(contentEl).setName("备注 / 说明").addText((text) =>
+      text
+        .setPlaceholder("例如：Lunch")
+        .setValue(this.draft.narration)
+        .onChange((val) => {
+          this.draft.narration = val;
+        })
+    );
+
+    new Setting(contentEl).setName(`金额 (${this.draft.currency})`).addText((text) =>
+      text
+        .setPlaceholder("0.00")
+        .setValue("")
+        .onChange((val) => {
+          const num = parseFloat(val);
+          this.draft.amount = Number.isNaN(num) ? 0 : num;
+        })
+    );
+
+    new Setting(contentEl).setName("来源账户 (From / 负向)").addDropdown((dd) => {
+      for (const acc of fromAccounts) {
+        dd.addOption(
+          acc.name,
+          `${getAccountLabel(acc.name, this.ledger.accounts, this.aliases)} (${acc.name})`
+        );
+      }
+      dd.setValue(this.draft.fromAccount);
+      dd.onChange((val) => {
+        this.draft.fromAccount = val;
+      });
+    });
+
+    new Setting(contentEl).setName("去向账户 (To / 正向)").addDropdown((dd) => {
+      for (const acc of toAccounts) {
+        dd.addOption(
+          acc.name,
+          `${getAccountLabel(acc.name, this.ledger.accounts, this.aliases)} (${acc.name})`
+        );
+      }
+      dd.setValue(this.draft.toAccount);
+      dd.onChange((val) => {
+        this.draft.toAccount = val;
+      });
+    });
+
+    new Setting(contentEl)
+      .setName("状态标记")
+      .setDesc("Beancount 交易标志：* 表示已确认，! 表示待核对（会自动进入「审核与平账」队列）")
+      .addDropdown((dd) => {
+      dd.addOption("*", "已确认 (*)");
+      dd.addOption("!", "待核对 (!)");
+      dd.setValue(this.draft.flag);
+      dd.onChange((val) => {
+        this.draft.flag = val === "!" ? "!" : "*";
+      });
+    });
+
+    new Setting(contentEl).addButton((btn) =>
+      btn
+        .setButtonText("写入 .bean 文件")
+        .setCta()
+        .onClick(async () => {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(this.draft.date)) {
+            new Notice("日期格式必须为 YYYY-MM-DD");
+            return;
+          }
+          if (this.draft.amount <= 0) {
+            new Notice("请输入大于 0 的金额");
+            return;
+          }
+          if (!this.draft.payee.trim() && !this.draft.narration.trim()) {
+            new Notice("请填写商户或备注");
+            return;
+          }
+          try {
+            await this.onSubmit(this.draft);
+            this.close();
+          } catch (err) {
+            new Notice(`写入失败: ${(err as Error).message}`);
+          }
+        })
+    );
+  }
+
+  onClose(): void {
+    this.contentEl.empty();
+  }
+}

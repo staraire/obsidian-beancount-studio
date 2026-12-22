@@ -1,0 +1,9 @@
+{
+  "id": "beancount-studio",
+  "name": "Beancount Studio",
+  "version": "0.1.0",
+  "minAppVersion": "1.5.0",
+  "description": "Pure TypeScript Beancount dashboard, analytics, review queue, and safe line-accurate editor for Obsidian.",
+  "author": "Beancount Studio",
+  "isDesktopOnly": false
+}

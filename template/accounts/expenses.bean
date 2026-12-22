@@ -1,0 +1,11 @@
+; Expenses 支出账户
+; 命名建议: Expenses:<一级分类> 或 Expenses:<一级分类>:<二级分类>
+
+2026-01-01 open Expenses:Food ; 餐饮
+2026-01-01 open Expenses:Transport ; 交通出行
+2026-01-01 open Expenses:DailyGoods ; 日用百货
+2026-01-01 open Expenses:Housing ; 居住物业
+2026-01-01 open Expenses:Entertainment ; 娱乐消费
+2026-01-01 open Expenses:HealthCare ; 医疗保健
+2026-01-01 open Expenses:Insurance ; 保险支出
+2026-01-01 open Expenses:Uncategorized ; 未分类支出

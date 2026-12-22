@@ -1,0 +1,7 @@
+; Income 收入账户
+; 命名建议: Income:<来源>:<子类>
+
+2026-01-01 open Income:Salary ; 工资收入
+2026-01-01 open Income:Interest ; 存款利息
+2026-01-01 open Income:Invest:PnL ; 投资收益
+2026-01-01 open Income:Other ; 其他收入
