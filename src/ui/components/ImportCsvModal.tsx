@@ -358,7 +358,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
           {vaultCsvFiles.length > 0 && (
             <div className="bcs-tree-card">
               <div className="bcs-tree-header">
-                <strong>Vault 中发现的 CSV 文件</strong>
+                <strong>当前账本目录下的 CSV 文件</strong>
                 <span className="bcs-muted">{vaultCsvFiles.length} 个</span>
               </div>
               <div className="bcs-vault-file-list">

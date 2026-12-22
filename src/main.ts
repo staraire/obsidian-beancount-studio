@@ -7,7 +7,7 @@ import {
   TFile,
   WorkspaceLeaf,
 } from "obsidian";
-import { parseBeancountFile } from "./parser/beancountParser";
+import { dirname, parseBeancountFile } from "./parser/beancountParser";
 import { buildLedgerData } from "./parser/ledgerEngine";
 import {
   appendBalanceAssertion,
@@ -425,10 +425,15 @@ export default class BeancountStudioPlugin extends Plugin {
       .sort((a, b) => a.localeCompare(b));
   }
 
-  listVaultCsvFiles(): string[] {
+  listVaultCsvFiles(mainFile: string): string[] {
+    const rootDir = dirname(normalizeMainFilePath(mainFile));
+    const prefix = rootDir ? `${rootDir}/` : "";
     return this.app.vault
       .getFiles()
-      .filter((f) => f.extension.toLowerCase() === "csv")
+      .filter((f) => {
+        if (f.extension.toLowerCase() !== "csv") return false;
+        return prefix ? f.path.startsWith(prefix) : true;
+      })
       .map((f) => f.path)
       .sort((a, b) => a.localeCompare(b));
   }
@@ -441,7 +446,7 @@ export default class BeancountStudioPlugin extends Plugin {
     new ImportCsvModal(this.app, {
       ledger: this.currentLedger,
       accountAliases: this.settings.accountAliases,
-      vaultCsvFiles: this.listVaultCsvFiles(),
+      vaultCsvFiles: this.listVaultCsvFiles(this.currentLedger.config.mainFile),
       categoryRules: this.settings.importCategoryRules,
       accountMaps: this.settings.importAccountMaps,
       onSaveRules: async (categoryRules, accountMaps) => {
