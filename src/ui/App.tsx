@@ -39,6 +39,7 @@ interface AppProps {
   uncategorizedAccounts: string[];
   reviewKeywords: string[];
   accountAliases: Record<string, string>;
+  ledgerRuleFiles: string[];
   canUndo: boolean;
   onSwitchLedger: (ledgerId: string) => Promise<void>;
   onRefresh: () => Promise<void>;
@@ -67,6 +68,10 @@ interface AppProps {
   onReadBeanFile: (filePath: string) => Promise<string>;
   onSaveBeanFile: (filePath: string, content: string) => Promise<void>;
   onOpenBeanFile: (filePath: string, lineNumber?: number) => void;
+  onReadRuleFile: (yamlPath: string) => Promise<string>;
+  onSaveRuleFile: (yamlPath: string, content: string) => Promise<void>;
+  onOpenRuleFile: (yamlPath: string) => void;
+  onInitRuleFiles: () => Promise<string[]>;
   isDesktop: boolean;
   favaRunning: boolean;
   onLaunchFava: () => Promise<void>;
@@ -86,6 +91,7 @@ export const App: React.FC<AppProps> = ({
   uncategorizedAccounts,
   reviewKeywords,
   accountAliases,
+  ledgerRuleFiles,
   canUndo,
   onSwitchLedger,
   onRefresh,
@@ -107,6 +113,10 @@ export const App: React.FC<AppProps> = ({
   onReadBeanFile,
   onSaveBeanFile,
   onOpenBeanFile,
+  onReadRuleFile,
+  onSaveRuleFile,
+  onOpenRuleFile,
+  onInitRuleFiles,
   isDesktop,
   favaRunning,
   onLaunchFava,
@@ -430,6 +440,7 @@ export const App: React.FC<AppProps> = ({
               <AccountsTab
                 ledger={ledger}
                 accountAliases={accountAliases}
+                ledgerRuleFiles={ledgerRuleFiles}
                 onAddAccount={onAddAccount}
                 onUpdateAccountName={onUpdateAccountName}
                 onCloseAccount={onCloseAccount}
@@ -438,6 +449,10 @@ export const App: React.FC<AppProps> = ({
                 onReadBeanFile={onReadBeanFile}
                 onSaveBeanFile={onSaveBeanFile}
                 onOpenBeanFile={onOpenBeanFile}
+                onReadRuleFile={onReadRuleFile}
+                onSaveRuleFile={onSaveRuleFile}
+                onOpenRuleFile={onOpenRuleFile}
+                onInitRuleFiles={onInitRuleFiles}
               />
             )}
             {tab === "transactions" && (

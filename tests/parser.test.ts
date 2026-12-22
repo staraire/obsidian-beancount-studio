@@ -39,6 +39,8 @@ import {
   applyDegRules,
   matchTimeWindow,
   parseDegYaml,
+  removeDegRuleFromYaml,
+  updateDegRuleInYaml,
 } from "../src/importer/degRules";
 import {
   addAccountDirective,
@@ -1256,4 +1258,71 @@ test("degRules parses alipay/wechat YAML rules, applies last-match-wins, time wi
   const cfg2 = parseDegYaml(updatedYaml);
   assert.equal(cfg2.rules.length, 6);
   assert.equal(cfg2.rules[5].methodAccount, "Assets:Bank:CN:CMB:C3967");
+});
+
+test("degRules supports line tracking, multi-keyword sep append, update, and remove preserving comments", () => {
+  const sample = [
+    "# 顶层注释",
+    "defaultMinusAccount: Assets:FIXME",
+    "alipay:",
+    "  rules:",
+    "    # 分类规则注释",
+    "    - category: 餐饮美食",
+    "      targetAccount: Expenses:Food",
+    "",
+    "    - method: 余额宝",
+    "      fullMatch: false",
+    "      methodAccount: Assets:Alipay",
+    "",
+  ].join("\n");
+
+  const parsed0 = parseDegYaml(sample);
+  assert.equal(parsed0.rules.length, 2);
+  assert.equal(parsed0.rules[0].lineStart, 5);
+  assert.equal(parsed0.rules[0].lineEnd, 6);
+  assert.equal(parsed0.rules[1].lineStart, 8);
+  assert.equal(parsed0.rules[1].lineEnd, 10);
+
+  // Append multi-keyword rule with sep
+  const appended = appendDegRuleToYaml(sample, {
+    peer: "瑞幸,星巴克",
+    sep: ",",
+    targetAccount: "Expenses:Coffee",
+  });
+  const parsed1 = parseDegYaml(appended);
+  assert.equal(parsed1.rules.length, 3);
+  assert.equal(parsed1.rules[2].sep, ",");
+  const matchStarbucks = applyDegRules(
+    {
+      rawType: "支出",
+      rawCategory: "餐饮美食",
+      peer: "星巴克咖啡",
+      item: "拿铁",
+      method: "余额宝",
+      amount: 35,
+      time: "10:00",
+    },
+    parsed1.rules
+  );
+  assert.equal(matchStarbucks.targetAccount, "Expenses:Coffee");
+  assert.equal(matchStarbucks.methodAccount, "Assets:Alipay");
+
+  // Update rule in place while preserving comments
+  const updated = updateDegRuleInYaml(appended, 0, {
+    ...parsed1.rules[0],
+    targetAccount: "Expenses:CateringFruits",
+  });
+  assert.ok(updated.includes("# 顶层注释"));
+  assert.ok(updated.includes("# 分类规则注释"));
+  const parsed2 = parseDegYaml(updated);
+  assert.equal(parsed2.rules[0].targetAccount, "Expenses:CateringFruits");
+  assert.equal(parsed2.rules[1].methodAccount, "Assets:Alipay");
+
+  // Remove middle rule
+  const removed = removeDegRuleFromYaml(updated, 1);
+  assert.ok(removed.includes("# 分类规则注释"));
+  const parsed3 = parseDegYaml(removed);
+  assert.equal(parsed3.rules.length, 2);
+  assert.equal(parsed3.rules[0].targetAccount, "Expenses:CateringFruits");
+  assert.equal(parsed3.rules[1].peer, "瑞幸,星巴克");
 });

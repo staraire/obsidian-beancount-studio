@@ -15,6 +15,8 @@ export interface DegRule {
   pnlAccount?: string;
   commissionAccount?: string;
   ignore?: boolean;
+  lineStart?: number;
+  lineEnd?: number;
 }
 
 export interface DegConfig {
@@ -153,7 +155,9 @@ export function parseDegYaml(yamlText: string): DegConfig {
     }
   };
 
-  for (const rawLine of yamlText.split(/\r?\n/)) {
+  const lines = yamlText.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const rawLine = lines[i];
     const clean = stripYamlComment(rawLine);
     const trimmed = clean.trim();
     if (!trimmed) continue;
@@ -199,7 +203,7 @@ export function parseDegYaml(yamlText: string): DegConfig {
     // Start of a new rule item: `- key: value`
     if (trimmed.startsWith("-")) {
       flushRule();
-      currentRule = {};
+      currentRule = { lineStart: i, lineEnd: i };
       const afterDash = trimmed.slice(1).trim();
       const colonIdx = afterDash.indexOf(":");
       if (colonIdx !== -1) {
@@ -212,6 +216,7 @@ export function parseDegYaml(yamlText: string): DegConfig {
 
     // Continuation field of current rule
     if (currentRule) {
+      currentRule.lineEnd = i;
       const colonIdx = trimmed.indexOf(":");
       if (colonIdx !== -1) {
         const key = trimmed.slice(0, colonIdx).trim();
@@ -355,27 +360,96 @@ export function applyDegRules(
   return result;
 }
 
-export function appendDegRuleToYaml(yamlText: string, rule: DegRule): string {
-  const eol = yamlText.includes("\r\n") ? "\r\n" : "\n";
+export function formatDegRuleBlock(
+  rule: DegRule,
+  indent = "    ",
+  eol = "\n"
+): string {
   const fields: string[] = [];
 
-  if (rule.method !== undefined) fields.push(`method: ${rule.method}`);
+  if (rule.type !== undefined) fields.push(`type: ${rule.type}`);
+  if (rule.txType !== undefined) fields.push(`txType: ${rule.txType}`);
+  if (rule.category !== undefined) fields.push(`category: ${rule.category}`);
   if (rule.peer !== undefined) fields.push(`peer: ${rule.peer}`);
   if (rule.item !== undefined) fields.push(`item: ${rule.item}`);
-  if (rule.category !== undefined) fields.push(`category: ${rule.category}`);
-  if (rule.type !== undefined) fields.push(`type: ${rule.type}`);
+  if (rule.method !== undefined) fields.push(`method: ${rule.method}`);
+  if (rule.sep !== undefined) fields.push(`sep: '${rule.sep}'`);
+  if (rule.time !== undefined) fields.push(`time: ${rule.time}`);
+  if (rule.minPrice !== undefined) fields.push(`minPrice: ${rule.minPrice}`);
+  if (rule.maxPrice !== undefined) fields.push(`maxPrice: ${rule.maxPrice}`);
   if (rule.fullMatch !== undefined) fields.push(`fullMatch: ${rule.fullMatch}`);
-  if (rule.methodAccount) fields.push(`methodAccount: ${rule.methodAccount}`);
   if (rule.targetAccount) fields.push(`targetAccount: ${rule.targetAccount}`);
+  if (rule.methodAccount) fields.push(`methodAccount: ${rule.methodAccount}`);
+  if (rule.pnlAccount) fields.push(`pnlAccount: ${rule.pnlAccount}`);
+  if (rule.commissionAccount) {
+    fields.push(`commissionAccount: ${rule.commissionAccount}`);
+  }
   if (rule.ignore !== undefined) fields.push(`ignore: ${rule.ignore}`);
 
-  if (fields.length === 0) return yamlText;
-
-  const block = [
-    `    - ${fields[0]}`,
-    ...fields.slice(1).map((f) => `      ${f}`),
+  if (fields.length === 0) return "";
+  return [
+    `${indent}- ${fields[0]}`,
+    ...fields.slice(1).map((f) => `${indent}  ${f}`),
   ].join(eol);
+}
+
+export function appendDegRuleToYaml(yamlText: string, rule: DegRule): string {
+  const eol = yamlText.includes("\r\n") ? "\r\n" : "\n";
+  const block = formatDegRuleBlock(rule, "    ", eol);
+  if (!block) return yamlText;
 
   const trimmedEnd = yamlText.replace(/(\r?\n)*$/, "");
   return `${trimmedEnd}${eol}${eol}${block}${eol}`;
+}
+
+export function updateDegRuleInYaml(
+  yamlText: string,
+  ruleIndex: number,
+  updated: DegRule
+): string {
+  const eol = yamlText.includes("\r\n") ? "\r\n" : "\n";
+  const parsed = parseDegYaml(yamlText);
+  const target = parsed.rules[ruleIndex];
+  if (!target || target.lineStart === undefined || target.lineEnd === undefined) {
+    return yamlText;
+  }
+
+  const lines = yamlText.split(/\r?\n/);
+  const firstLine = lines[target.lineStart] ?? "";
+  const leading = /^(\s*)/.exec(firstLine)?.[1] ?? "    ";
+  const block = formatDegRuleBlock(updated, leading, eol);
+  if (!block) return yamlText;
+
+  lines.splice(
+    target.lineStart,
+    target.lineEnd - target.lineStart + 1,
+    ...block.split(eol)
+  );
+  return lines.join(eol);
+}
+
+export function removeDegRuleFromYaml(
+  yamlText: string,
+  ruleIndex: number
+): string {
+  const eol = yamlText.includes("\r?\n") ? "\r\n" : "\n";
+  const parsed = parseDegYaml(yamlText);
+  const target = parsed.rules[ruleIndex];
+  if (!target || target.lineStart === undefined || target.lineEnd === undefined) {
+    return yamlText;
+  }
+
+  const lines = yamlText.split(/\r?\n/);
+  lines.splice(target.lineStart, target.lineEnd - target.lineStart + 1);
+
+  const idx = target.lineStart;
+  if (
+    idx > 0 &&
+    idx < lines.length &&
+    lines[idx - 1].trim() === "" &&
+    lines[idx].trim() === ""
+  ) {
+    lines.splice(idx, 1);
+  }
+  return lines.join(eol);
 }

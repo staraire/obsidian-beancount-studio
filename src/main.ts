@@ -61,7 +61,11 @@ import {
 import { AccountDetailModal } from "./ui/components/AccountDetailModal";
 import { ImportCsvModal } from "./ui/components/ImportCsvModal";
 import { BeanSourceModal } from "./ui/components/BeanSourceModal";
-import { appendDegRuleToYaml, type DegRule } from "./importer/degRules";
+import {
+  appendDegRuleToYaml,
+  removeDegRuleFromYaml,
+  type DegRule,
+} from "./importer/degRules";
 import type {
   AccountInfo,
   BalanceAssertionDraft,
@@ -507,12 +511,41 @@ export default class BeancountStudioPlugin extends Plugin {
     return this.listLedgerRuleFiles(mainFile);
   }
 
+  async readRuleFile(yamlPath: string): Promise<string> {
+    return await this.app.vault.adapter.read(yamlPath);
+  }
+
+  async saveRuleFile(yamlPath: string, content: string): Promise<void> {
+    await this.app.vault.adapter.write(yamlPath, content);
+    new Notice(`已保存规则文件 ${yamlPath}`);
+  }
+
+  openRuleFile(yamlPath: string): void {
+    const file = this.app.vault.getAbstractFileByPath(yamlPath);
+    if (file instanceof TFile) {
+      void this.app.workspace.getLeaf("tab").openFile(file);
+    } else {
+      this.openBeanFileAtLine(yamlPath, 1);
+    }
+  }
+
   async appendRuleToYamlFile(yamlPath: string, rule: DegRule): Promise<void> {
     const adapter = this.app.vault.adapter;
     const prev = await adapter.read(yamlPath);
     const next = appendDegRuleToYaml(prev, rule);
     await adapter.write(yamlPath, next);
     new Notice(`已将规则写入 ${yamlPath}`);
+  }
+
+  async removeRuleFromYamlFile(
+    yamlPath: string,
+    ruleIndex: number
+  ): Promise<void> {
+    const adapter = this.app.vault.adapter;
+    const prev = await adapter.read(yamlPath);
+    const next = removeDegRuleFromYaml(prev, ruleIndex);
+    await adapter.write(yamlPath, next);
+    new Notice(`已从 ${yamlPath} 删除规则`);
   }
 
   openImportCsvModal(): void {
@@ -535,14 +568,9 @@ export default class BeancountStudioPlugin extends Plugin {
       },
       onAppendRuleToYaml: (yamlPath, rule) =>
         this.appendRuleToYamlFile(yamlPath, rule),
-      onOpenRuleFile: (yamlPath) => {
-        const file = this.app.vault.getAbstractFileByPath(yamlPath);
-        if (file instanceof TFile) {
-          void this.app.workspace.getLeaf("tab").openFile(file);
-        } else {
-          this.openBeanFileAtLine(yamlPath, 1);
-        }
-      },
+      onRemoveRuleFromYaml: (yamlPath, ruleIndex) =>
+        this.removeRuleFromYamlFile(yamlPath, ruleIndex),
+      onOpenRuleFile: (yamlPath) => this.openRuleFile(yamlPath),
       onInitRuleFiles: () => this.initLedgerRuleFiles(mainFile),
       onImport: (drafts) => this.importCsvTransactions(drafts),
     }).open();

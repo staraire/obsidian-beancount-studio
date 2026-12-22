@@ -39,6 +39,7 @@ interface ImportCsvModalOptions {
     accountMaps: ImportAccountMapRule[]
   ) => Promise<void>;
   onAppendRuleToYaml: (yamlPath: string, rule: DegRule) => Promise<void>;
+  onRemoveRuleFromYaml: (yamlPath: string, ruleIndex: number) => Promise<void>;
   onOpenRuleFile: (yamlPath: string) => void;
   onInitRuleFiles: () => Promise<string[]>;
   onImport: (drafts: TransactionDraft[]) => Promise<void>;
@@ -98,6 +99,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
   accountMaps: initialAccMaps,
   onSaveRules,
   onAppendRuleToYaml,
+  onRemoveRuleFromYaml,
   onOpenRuleFile,
   onInitRuleFiles,
   onImport,
@@ -156,6 +158,9 @@ const ImportCsvContent: React.FC<ContentProps> = ({
   const [ruleFiles, setRuleFiles] = useState<string[]>(ledgerRuleFiles);
   const [selectedRuleFile, setSelectedRuleFile] = useState<string>("");
   const [degConfig, setDegConfig] = useState<DegConfig | undefined>(undefined);
+  const [newKwField, setNewKwField] = useState<"peer" | "item" | "category">(
+    "peer"
+  );
   const [newKw, setNewKw] = useState("");
   const [newKwAcct, setNewKwAcct] = useState(
     expenseAccounts[0]?.name || "Expenses:Food"
@@ -284,13 +289,17 @@ const ImportCsvContent: React.FC<ContentProps> = ({
   };
 
   const addCategoryRule = async () => {
-    const kw = newKw.trim();
+    const kw = newKw.trim().replace(/，/g, ",");
     if (!kw || !newKwAcct.trim()) return;
     if (selectedRuleFile) {
-      await onAppendRuleToYaml(selectedRuleFile, {
-        peer: kw,
+      const rule: DegRule = {
+        [newKwField]: kw,
         targetAccount: newKwAcct.trim(),
-      });
+      };
+      if (kw.includes(",")) {
+        rule.sep = ",";
+      }
+      await onAppendRuleToYaml(selectedRuleFile, rule);
       setNewKw("");
       await loadRuleFile(selectedRuleFile);
       return;
@@ -302,6 +311,12 @@ const ImportCsvContent: React.FC<ContentProps> = ({
     setCatRules(next);
     setNewKw("");
     await onSaveRules(next, accMaps);
+  };
+
+  const removeYamlRule = async (ruleIndex: number) => {
+    if (!selectedRuleFile) return;
+    await onRemoveRuleFromYaml(selectedRuleFile, ruleIndex);
+    await loadRuleFile(selectedRuleFile);
   };
 
   const removeCategoryRule = async (id: string) => {
@@ -645,12 +660,27 @@ const ImportCsvContent: React.FC<ContentProps> = ({
 
           <div className="bcs-card">
             <div className="bcs-card-header">
-              <h3>关键词 → 分类规则（自动保存）</h3>
+              <h3>消费分类 / 关键词 → 分类规则（自动保存）</h3>
             </div>
             <div className="bcs-rule-add">
+              {selectedRuleFile && (
+                <select
+                  className="bcs-select"
+                  value={newKwField}
+                  onChange={(e) =>
+                    setNewKwField(
+                      e.target.value as "peer" | "item" | "category"
+                    )
+                  }
+                >
+                  <option value="peer">商户 (peer)</option>
+                  <option value="item">商品 (item)</option>
+                  <option value="category">原始分类 (category)</option>
+                </select>
+              )}
               <input
                 className="bcs-input"
-                placeholder="商户或商品关键词，如 瑞幸 / 美团"
+                placeholder="关键词，支持逗号分隔如 瑞幸,星巴克"
                 value={newKw}
                 onChange={(e) => setNewKw(e.target.value)}
               />
@@ -675,24 +705,63 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                 + 添加
               </button>
             </div>
-            {catRules.length > 0 && (
+            {selectedRuleFile && degConfig ? (
               <div className="bcs-rule-chips">
-                {catRules.map((r) => (
-                  <span key={r.id} className="bcs-tpl-chip">
-                    <span className="bcs-tpl-apply">
-                      {r.keyword} →{" "}
-                      {getAccountLabel(r.account, ledger.accounts, accountAliases)}
-                    </span>
-                    <button
-                      type="button"
-                      className="bcs-tpl-del"
-                      onClick={() => void removeCategoryRule(r.id)}
-                    >
-                      ×
-                    </button>
-                  </span>
-                ))}
+                {degConfig.rules
+                  .map((rule, idx) => ({ rule, idx }))
+                  .filter(
+                    ({ rule }) => Boolean(rule.targetAccount) || rule.ignore
+                  )
+                  .map(({ rule, idx }) => {
+                    const labelParts: string[] = [];
+                    if (rule.category) labelParts.push(`分类:${rule.category}`);
+                    if (rule.peer) labelParts.push(`商户:${rule.peer}`);
+                    if (rule.item) labelParts.push(`商品:${rule.item}`);
+                    if (rule.txType) labelParts.push(`类型:${rule.txType}`);
+                    if (rule.type) labelParts.push(`收支:${rule.type}`);
+                    const targetLabel = rule.ignore
+                      ? "忽略"
+                      : getAccountLabel(
+                          rule.targetAccount || "",
+                          ledger.accounts,
+                          accountAliases
+                        );
+                    return (
+                      <span key={idx} className="bcs-tpl-chip">
+                        <span className="bcs-tpl-apply">
+                          {labelParts.join(" · ") || "规则"} → {targetLabel}
+                        </span>
+                        <button
+                          type="button"
+                          className="bcs-tpl-del"
+                          onClick={() => void removeYamlRule(idx)}
+                        >
+                          ×
+                        </button>
+                      </span>
+                    );
+                  })}
               </div>
+            ) : (
+              catRules.length > 0 && (
+                <div className="bcs-rule-chips">
+                  {catRules.map((r) => (
+                    <span key={r.id} className="bcs-tpl-chip">
+                      <span className="bcs-tpl-apply">
+                        {r.keyword} →{" "}
+                        {getAccountLabel(r.account, ledger.accounts, accountAliases)}
+                      </span>
+                      <button
+                        type="button"
+                        className="bcs-tpl-del"
+                        onClick={() => void removeCategoryRule(r.id)}
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )
             )}
           </div>
         </div>

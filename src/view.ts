@@ -63,6 +63,11 @@ export class BeancountStudioView extends ItemView {
         uncategorizedAccounts: this.plugin.settings.uncategorizedAccounts,
         reviewKeywords: this.plugin.settings.reviewKeywords,
         accountAliases: this.plugin.settings.accountAliases,
+        ledgerRuleFiles: this.plugin.currentLedger
+          ? this.plugin.listLedgerRuleFiles(
+              this.plugin.currentLedger.config.mainFile
+            )
+          : [],
         canUndo: this.plugin.undoStack.length > 0,
         onSwitchLedger: (id: string) => this.plugin.switchLedger(id),
         onRefresh: () => this.plugin.reloadLedger(),
@@ -92,6 +97,16 @@ export class BeancountStudioView extends ItemView {
           this.plugin.saveBeanFile(filePath, content),
         onOpenBeanFile: (filePath, lineNumber) =>
           this.plugin.openBeanFileAtLine(filePath, lineNumber),
+        onReadRuleFile: (yamlPath) => this.plugin.readRuleFile(yamlPath),
+        onSaveRuleFile: (yamlPath, content) =>
+          this.plugin.saveRuleFile(yamlPath, content),
+        onOpenRuleFile: (yamlPath) => this.plugin.openRuleFile(yamlPath),
+        onInitRuleFiles: () =>
+          this.plugin.currentLedger
+            ? this.plugin.initLedgerRuleFiles(
+                this.plugin.currentLedger.config.mainFile
+              )
+            : Promise.resolve([]),
         isDesktop: Platform.isDesktopApp,
         favaRunning: this.plugin.favaRunning,
         onLaunchFava: () => this.plugin.launchFava(),

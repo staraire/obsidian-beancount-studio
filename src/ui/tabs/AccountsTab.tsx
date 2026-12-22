@@ -6,12 +6,21 @@ import {
   type OpeningBalanceDraft,
 } from "../../writer/accountWriter";
 import { formatMoney } from "../format";
+import { ImportRulesManager } from "../components/ImportRulesManager";
 
-type SubView = "Assets" | "Liabilities" | "Expenses" | "Income" | "Equity" | "Opening";
+type SubView =
+  | "Assets"
+  | "Liabilities"
+  | "Expenses"
+  | "Income"
+  | "Equity"
+  | "Opening"
+  | "ImportRules";
 
 interface AccountsTabProps {
   ledger: LedgerData;
   accountAliases: Record<string, string>;
+  ledgerRuleFiles: string[];
   onAddAccount: (draft: NewAccountDraft, targetFile: string) => Promise<void>;
   onUpdateAccountName: (account: AccountInfo, newName: string) => Promise<void>;
   onCloseAccount: (account: AccountInfo, closeDate: string) => Promise<void>;
@@ -20,6 +29,10 @@ interface AccountsTabProps {
   onReadBeanFile: (filePath: string) => Promise<string>;
   onSaveBeanFile: (filePath: string, content: string) => Promise<void>;
   onOpenBeanFile: (filePath: string, lineNumber?: number) => void;
+  onReadRuleFile: (yamlPath: string) => Promise<string>;
+  onSaveRuleFile: (yamlPath: string, content: string) => Promise<void>;
+  onOpenRuleFile: (yamlPath: string) => void;
+  onInitRuleFiles: () => Promise<string[]>;
 }
 
 const KIND_TABS: Array<{ id: SubView; label: string }> = [
@@ -29,6 +42,7 @@ const KIND_TABS: Array<{ id: SubView; label: string }> = [
   { id: "Income", label: "收入 (Income)" },
   { id: "Equity", label: "权益 (Equity)" },
   { id: "Opening", label: "期初余额" },
+  { id: "ImportRules", label: "导入映射规则" },
 ];
 
 function todayStr(): string {
@@ -42,6 +56,7 @@ function todayStr(): string {
 export const AccountsTab: React.FC<AccountsTabProps> = ({
   ledger,
   accountAliases,
+  ledgerRuleFiles,
   onAddAccount,
   onUpdateAccountName,
   onCloseAccount,
@@ -50,6 +65,10 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   onReadBeanFile,
   onSaveBeanFile,
   onOpenBeanFile,
+  onReadRuleFile,
+  onSaveRuleFile,
+  onOpenRuleFile,
+  onInitRuleFiles,
 }) => {
   const [mode, setMode] = useState<"visual" | "raw">("visual");
   const [subView, setSubView] = useState<SubView>("Assets");
@@ -112,7 +131,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   }, [mode, selectedRawFile, ledger.parsedAt]);
 
   const accountList = useMemo(() => {
-    if (subView === "Opening") return [];
+    if (subView === "Opening" || subView === "ImportRules") return [];
     return Array.from(ledger.accounts.values())
       .filter((a) => a.kind === subView)
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -133,12 +152,12 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   );
 
   const targetAccountFile =
-    subView === "Opening"
+    subView === "Opening" || subView === "ImportRules"
       ? ""
       : resolveAccountFilePath(ledger.config.mainFile, subView as AccountKind);
 
   const handleCreateAccount = async () => {
-    if (subView === "Opening") return;
+    if (subView === "Opening" || subView === "ImportRules") return;
     const raw = newAcctSuffix.trim();
     if (!raw) return;
     const fullAccount = raw.startsWith(`${subView}:`)
@@ -208,7 +227,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               源码直编 (.bean)
             </button>
           </div>
-          {mode === "visual" && subView !== "Opening" && (
+          {mode === "visual" && subView !== "Opening" && subView !== "ImportRules" && (
             <button
               className="bcs-btn bcs-btn-primary"
               onClick={() => setShowAddForm((v) => !v)}
@@ -244,7 +263,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               ))}
             </div>
 
-            {subView !== "Opening" && showAddForm && (
+            {subView !== "Opening" && subView !== "ImportRules" && showAddForm && (
               <div className="bcs-inline-form">
                 <div className="bcs-form-row">
                   <label>
@@ -297,7 +316,17 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               </div>
             )}
 
-            {subView === "Opening" ? (
+            {subView === "ImportRules" ? (
+              <ImportRulesManager
+                ledger={ledger}
+                accountAliases={accountAliases}
+                ruleFiles={ledgerRuleFiles}
+                onReadRuleFile={onReadRuleFile}
+                onSaveRuleFile={onSaveRuleFile}
+                onOpenRuleFile={onOpenRuleFile}
+                onInitRuleFiles={onInitRuleFiles}
+              />
+            ) : subView === "Opening" ? (
               <>
                 {showOpeningForm && (
                   <div className="bcs-inline-form">

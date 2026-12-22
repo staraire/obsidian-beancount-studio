@@ -8,6 +8,7 @@ interface AccountSearchInputProps {
   accountAliases: Record<string, string>;
   placeholder?: string;
   allowClosed?: boolean;
+  disabled?: boolean;
   className?: string;
 }
 
@@ -22,6 +23,7 @@ export const AccountSearchInput: React.FC<AccountSearchInputProps> = ({
   accountAliases,
   placeholder = "搜索账户名或路径…",
   allowClosed = false,
+  disabled = false,
   className = "",
 }) => {
   const [query, setQuery] = useState(value);
@@ -78,7 +80,9 @@ export const AccountSearchInput: React.FC<AccountSearchInputProps> = ({
         className="bcs-input bcs-combobox-input"
         value={query}
         placeholder={placeholder}
+        disabled={disabled}
         onFocus={() => {
+          if (disabled) return;
           setOpen(true);
           setActiveIndex(0);
         }}

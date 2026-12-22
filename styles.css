@@ -1900,6 +1900,72 @@
   gap: 6px;
 }
 
+.bcs-rules-manager {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.bcs-rules-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.bcs-rules-search {
+  flex: 1;
+  min-width: 180px;
+}
+
+.bcs-rules-item {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) minmax(220px, 1.4fr) auto;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--background-secondary);
+}
+
+.bcs-cond-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  align-items: center;
+}
+
+.bcs-cond-badge {
+  display: inline-block;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 1.4;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  color: var(--text-normal);
+}
+
+.bcs-cond-badge-ignore {
+  color: var(--text-warning, #d97706);
+  border-color: var(--text-warning, #d97706);
+}
+
+.bcs-inline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bcs-danger-link {
+  color: var(--text-error, #e11d48) !important;
+  height: auto !important;
+  box-shadow: none !important;
+}
+
 .bcs-import-summary {
   display: flex;
   justify-content: space-between;
