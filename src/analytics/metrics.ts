@@ -1,5 +1,6 @@
 import type {
   AccountInfo,
+  BalanceCheckResult,
   LedgerData,
   ReviewItem,
   Transaction,
@@ -54,6 +55,40 @@ export interface AnomalyItem {
   reason: string;
 }
 
+export interface PeriodComparison {
+  prevLabel: string;
+  prevNetWorth: number;
+  netWorthDelta: number;
+  netWorthPct: number | null;
+  prevIncome: number;
+  incomeDelta: number;
+  incomePct: number | null;
+  prevExpense: number;
+  expenseDelta: number;
+  expensePct: number | null;
+  prevSavings: number;
+  savingsDelta: number;
+  savingsPct: number | null;
+}
+
+export interface SpendingPace {
+  daysInPeriod: number;
+  elapsedDays: number;
+  dailyAvgExpense: number;
+  avgTxExpense: number;
+  expenseTxCount: number;
+  maxTxExpense: number;
+  maxTxLabel: string;
+  projectedExpense: number | null;
+}
+
+export interface TagBreakdownItem {
+  tag: string;
+  amount: number;
+  count: number;
+  share: number;
+}
+
 export interface BalanceAccountItem {
   account: string;
   displayName: string;
@@ -64,6 +99,9 @@ export interface BalanceAccountItem {
   outflow: number;
   closed: boolean;
   closeDate?: string;
+  lastCheckDate?: string;
+  lastCheckOk?: boolean;
+  lastCheckPadded?: boolean;
 }
 
 export interface BalanceGroupSummary {
@@ -73,19 +111,71 @@ export interface BalanceGroupSummary {
   accounts: BalanceAccountItem[];
 }
 
+export interface NetWorthPoint {
+  month: string; // "YYYY-MM"
+  assets: number;
+  liabilities: number; // positive magnitude for charting
+  netWorth: number;
+}
+
+export interface AccountTreeNode {
+  account: string;
+  label: string;
+  amount: number;
+  directAmount: number;
+  share: number;
+  count: number;
+  depth: number;
+  prevAmount?: number;
+  delta?: number;
+  deltaPct?: number | null;
+  children: AccountTreeNode[];
+}
+
+export interface AccountDetailTxItem {
+  tx: Transaction;
+  amount: number;
+  currency: string;
+  counterAccount: string;
+  counterLabel: string;
+}
+
+export interface AccountDetailSnapshot {
+  account: string;
+  displayName: string;
+  kind: AccountInfo["kind"];
+  openDate?: string;
+  closeDate?: string;
+  currentBalance: number;
+  totalInflow: number;
+  totalOutflow: number;
+  txCount: number;
+  monthlyBalances: Array<{ month: string; balance: number }>;
+  recentTransactions: AccountDetailTxItem[];
+  lastBalanceCheck?: BalanceCheckResult;
+}
+
 export interface AnalyticsSnapshot {
   periodLabel: string;
   periodEndDate: string;
   totalAssets: number;
   totalLiabilities: number;
   netWorth: number;
+  debtRatio: number;
   income: number;
   expense: number;
   savings: number;
   savingsRate: number;
+  comparison: PeriodComparison | null;
+  pace: SpendingPace;
+  tagBreakdown: TagBreakdownItem[];
+  failedBalanceCheckCount: number;
   monthlyTrend: MonthlyPoint[];
+  netWorthHistory: NetWorthPoint[];
   expenseCategories: CategoryBreakdownItem[];
   incomeCategories: CategoryBreakdownItem[];
+  expenseTree: AccountTreeNode[];
+  incomeTree: AccountTreeNode[];
   topMerchants: MerchantRankItem[];
   anomalies: AnomalyItem[];
   balanceAccounts: BalanceAccountItem[];
@@ -218,11 +308,44 @@ function buildGroups(
     .sort((a, b) => Math.abs(b.total) - Math.abs(a.total));
 }
 
+function getPreviousPeriodInfo(filter: FilterState): {
+  label: string;
+  endDate: string;
+  match: (date: string) => boolean;
+} | null {
+  if (filter.period === "all") return null;
+  if (filter.period === "year") {
+    const prevYear = filter.selectedYear - 1;
+    const prefix = `${prevYear}-`;
+    return {
+      label: `${prevYear} 年`,
+      endDate: `${prevYear}-12-31`,
+      match: (d) => d.startsWith(prefix),
+    };
+  }
+  const [y, m] = filter.selectedMonth.split("-").map((v) => parseInt(v, 10));
+  const prevY = m === 1 ? y - 1 : y;
+  const prevM = m === 1 ? 12 : m - 1;
+  const prevMonthStr = `${prevY}-${String(prevM).padStart(2, "0")}`;
+  const lastDay = new Date(prevY, prevM, 0).getDate();
+  return {
+    label: prevMonthStr,
+    endDate: `${prevMonthStr}-${String(lastDay).padStart(2, "0")}`,
+    match: (d) => d.startsWith(prevMonthStr),
+  };
+}
+
+function calcDeltaPct(curr: number, prev: number): number | null {
+  if (Math.abs(prev) < 0.005) return null;
+  return (curr - prev) / Math.abs(prev);
+}
+
 export function computeAnalytics(
   ledger: LedgerData,
   filter: FilterState
 ): AnalyticsSnapshot {
   const periodEndDate = getPeriodEndDate(filter);
+  const prevInfo = getPreviousPeriodInfo(filter);
   const ccy = ledger.operatingCurrency;
   const expenseDepth = filter.expenseGroupDepth ?? 2;
   const balanceDepth = filter.balanceGroupDepth ?? 2;
@@ -235,9 +358,18 @@ export function computeAnalytics(
 
   let income = 0;
   let expense = 0;
+  let prevAssets = 0;
+  let prevLiabilities = 0;
+  let prevIncome = 0;
+  let prevExpense = 0;
 
   const expenseCatMap = new Map<string, { amount: number; count: number }>();
+  const expenseLeafMap = new Map<string, { amount: number; count: number }>();
+  const prevExpenseLeafMap = new Map<string, number>();
   const incomeCatMap = new Map<string, { amount: number; count: number }>();
+  const prevIncomeLeafMap = new Map<string, number>();
+  const tagMap = new Map<string, { amount: number; count: number }>();
+  const nwDeltaMap = new Map<string, { assets: number; liabilities: number }>();
   const merchantMap = new Map<
     string,
     { amount: number; count: number; cats: Map<string, number> }
@@ -249,6 +381,23 @@ export function computeAnalytics(
     const inPeriod = isInPeriod(tx.date, filter);
     const ym = tx.date.slice(0, 7);
 
+    // Track monthly asset/liability deltas for net worth history (includes pad)
+    let nwDelta = nwDeltaMap.get(ym);
+    for (const p of tx.postings) {
+      if (p.amount === null) continue;
+      if (p.currency && p.currency !== ccy) continue;
+      const isAsset = p.account.startsWith("Assets:");
+      const isLiab = p.account.startsWith("Liabilities:");
+      if (isAsset || isLiab) {
+        if (!nwDelta) {
+          nwDelta = { assets: 0, liabilities: 0 };
+          nwDeltaMap.set(ym, nwDelta);
+        }
+        if (isAsset) nwDelta.assets += p.amount;
+        else nwDelta.liabilities += p.amount;
+      }
+    }
+
     if (tx.date <= periodEndDate) {
       for (const p of tx.postings) {
         if (p.amount === null) continue;
@@ -256,6 +405,15 @@ export function computeAnalytics(
         if (p.account.startsWith("Assets:") || p.account.startsWith("Liabilities:")) {
           balances.set(p.account, (balances.get(p.account) ?? 0) + p.amount);
         }
+      }
+    }
+
+    if (prevInfo && tx.date <= prevInfo.endDate) {
+      for (const p of tx.postings) {
+        if (p.amount === null) continue;
+        if (p.currency && p.currency !== ccy) continue;
+        if (p.account.startsWith("Assets:")) prevAssets += p.amount;
+        else if (p.account.startsWith("Liabilities:")) prevLiabilities += p.amount;
       }
     }
 
@@ -286,6 +444,8 @@ export function computeAnalytics(
     let txPrimaryCategory = "";
     let txPrimaryCatAmt = -Infinity;
 
+    const inPrevPeriod = prevInfo ? prevInfo.match(tx.date) : false;
+
     for (const p of tx.postings) {
       if (p.amount === null) continue;
       if (p.currency && p.currency !== ccy) continue;
@@ -299,6 +459,13 @@ export function computeAnalytics(
           entry.amount += val;
           entry.count += 1;
           incomeCatMap.set(p.account, entry);
+        }
+        if (inPrevPeriod) {
+          prevIncome += val;
+          prevIncomeLeafMap.set(
+            p.account,
+            (prevIncomeLeafMap.get(p.account) ?? 0) + val
+          );
         }
       } else if (p.account.startsWith("Expenses:")) {
         const val = p.amount;
@@ -316,6 +483,18 @@ export function computeAnalytics(
           catEntry.amount += val;
           catEntry.count += 1;
           expenseCatMap.set(groupedAcct, catEntry);
+
+          const leafEntry = expenseLeafMap.get(p.account) ?? { amount: 0, count: 0 };
+          leafEntry.amount += val;
+          leafEntry.count += 1;
+          expenseLeafMap.set(p.account, leafEntry);
+        }
+        if (inPrevPeriod) {
+          prevExpense += val;
+          prevExpenseLeafMap.set(
+            p.account,
+            (prevExpenseLeafMap.get(p.account) ?? 0) + val
+          );
         }
       }
     }
@@ -327,6 +506,13 @@ export function computeAnalytics(
         amount: txExpenseSum,
         category: txPrimaryCategory,
       });
+
+      for (const tag of tx.tags) {
+        const tEntry = tagMap.get(tag) ?? { amount: 0, count: 0 };
+        tEntry.amount += txExpenseSum;
+        tEntry.count += 1;
+        tagMap.set(tag, tEntry);
+      }
 
       const merchant = (tx.payee || tx.narration || "未知").trim();
       let mEntry = merchantMap.get(merchant);
@@ -351,6 +537,48 @@ export function computeAnalytics(
       expense: round2(pt.expense),
       net: round2(pt.income - pt.expense),
     }));
+
+  // Cumulative net worth history across months
+  const sortedNwMonths = Array.from(nwDeltaMap.keys()).sort();
+  let cumAssets = 0;
+  let cumLiabs = 0;
+  const netWorthHistory: NetWorthPoint[] = sortedNwMonths.map((month) => {
+    const delta = nwDeltaMap.get(month)!;
+    cumAssets += delta.assets;
+    cumLiabs += delta.liabilities;
+    return {
+      month,
+      assets: round2(cumAssets),
+      liabilities: round2(Math.abs(cumLiabs)),
+      netWorth: round2(cumAssets + cumLiabs),
+    };
+  });
+
+  const expenseTree = buildAccountTree(
+    expenseLeafMap,
+    "Expenses",
+    expense,
+    ledger.accounts,
+    aliases,
+    prevInfo ? prevExpenseLeafMap : undefined
+  );
+  const incomeTree = buildAccountTree(
+    incomeCatMap,
+    "Income",
+    income,
+    ledger.accounts,
+    aliases,
+    prevInfo ? prevIncomeLeafMap : undefined
+  );
+
+  const tagBreakdown: TagBreakdownItem[] = Array.from(tagMap.entries())
+    .map(([tag, data]) => ({
+      tag,
+      amount: round2(data.amount),
+      count: data.count,
+      share: expense > 0 ? data.amount / expense : 0,
+    }))
+    .sort((a, b) => b.amount - a.amount);
 
   const expenseCategories: CategoryBreakdownItem[] = Array.from(
     expenseCatMap.entries()
@@ -440,6 +668,19 @@ export function computeAnalytics(
   let totalLiabilities = 0;
   const balanceAccounts: BalanceAccountItem[] = [];
 
+  // Index latest balance check per account
+  const latestCheckByAccount = new Map<string, BalanceCheckResult>();
+  for (const chk of ledger.balanceChecks) {
+    const prev = latestCheckByAccount.get(chk.account);
+    if (!prev || chk.date >= prev.date) {
+      latestCheckByAccount.set(chk.account, chk);
+    }
+  }
+  let failedBalanceCheckCount = 0;
+  for (const chk of latestCheckByAccount.values()) {
+    if (!chk.ok) failedBalanceCheckCount += 1;
+  }
+
   for (const account of allBalAccounts) {
     const info = ledger.accounts.get(account);
     const kind: "Assets" | "Liabilities" = account.startsWith("Liabilities:")
@@ -448,6 +689,7 @@ export function computeAnalytics(
     const bal = round2(balances.get(account) ?? 0);
     if (kind === "Assets") totalAssets += bal;
     else totalLiabilities += bal;
+    const lastChk = latestCheckByAccount.get(account);
 
     balanceAccounts.push({
       account,
@@ -459,6 +701,9 @@ export function computeAnalytics(
       outflow: round2(outflows.get(account) ?? 0),
       closed: Boolean(info?.closeDate && info.closeDate <= periodEndDate),
       closeDate: info?.closeDate,
+      lastCheckDate: lastChk?.date,
+      lastCheckOk: lastChk?.ok,
+      lastCheckPadded: lastChk?.padded,
     });
   }
 
@@ -466,22 +711,115 @@ export function computeAnalytics(
   const assetGroups = buildGroups(balanceAccounts, "Assets");
   const liabilityGroups = buildGroups(balanceAccounts, "Liabilities");
 
+  const netWorth = round2(totalAssets + totalLiabilities);
+  const debtRatio =
+    totalAssets > 0 ? Math.abs(totalLiabilities) / totalAssets : 0;
   const savings = round2(income - expense);
   const savingsRate = income > 0 ? savings / income : 0;
+
+  let comparison: PeriodComparison | null = null;
+  if (prevInfo) {
+    const prevNW = round2(prevAssets + prevLiabilities);
+    const prevInc = round2(prevIncome);
+    const prevExp = round2(prevExpense);
+    const prevSav = round2(prevInc - prevExp);
+    comparison = {
+      prevLabel: prevInfo.label,
+      prevNetWorth: prevNW,
+      netWorthDelta: round2(netWorth - prevNW),
+      netWorthPct: calcDeltaPct(netWorth, prevNW),
+      prevIncome: prevInc,
+      incomeDelta: round2(round2(income) - prevInc),
+      incomePct: calcDeltaPct(income, prevInc),
+      prevExpense: prevExp,
+      expenseDelta: round2(round2(expense) - prevExp),
+      expensePct: calcDeltaPct(expense, prevExp),
+      prevSavings: prevSav,
+      savingsDelta: round2(savings - prevSav),
+      savingsPct: calcDeltaPct(savings, prevSav),
+    };
+  }
+
+  // Compute spending pace
+  const now = new Date();
+  const curMonthStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+  let daysInPeriod = 30;
+  let elapsedDays = 30;
+  let projectedExpense: number | null = null;
+  if (filter.period === "month") {
+    const [y, m] = filter.selectedMonth.split("-").map((v) => parseInt(v, 10));
+    daysInPeriod = new Date(y, m, 0).getDate();
+    if (filter.selectedMonth === curMonthStr) {
+      elapsedDays = Math.max(1, Math.min(daysInPeriod, now.getDate()));
+      if (elapsedDays < daysInPeriod && expense > 0) {
+        projectedExpense = round2((expense / elapsedDays) * daysInPeriod);
+      }
+    } else {
+      elapsedDays = daysInPeriod;
+    }
+  } else if (filter.period === "year") {
+    const isLeap =
+      (filter.selectedYear % 4 === 0 && filter.selectedYear % 100 !== 0) ||
+      filter.selectedYear % 400 === 0;
+    daysInPeriod = isLeap ? 366 : 365;
+    if (filter.selectedYear === now.getFullYear()) {
+      const startOfYear = new Date(filter.selectedYear, 0, 1).getTime();
+      elapsedDays = Math.max(
+        1,
+        Math.min(daysInPeriod, Math.floor((now.getTime() - startOfYear) / 86400000) + 1)
+      );
+    } else {
+      elapsedDays = daysInPeriod;
+    }
+  } else {
+    daysInPeriod = Math.max(1, monthlyTrend.length * 30);
+    elapsedDays = daysInPeriod;
+  }
+
+  let maxTxExpense = 0;
+  let maxTxLabel = "";
+  for (const rec of expenseTxRecords) {
+    if (rec.amount > maxTxExpense) {
+      maxTxExpense = rec.amount;
+      maxTxLabel = (rec.tx.payee || rec.tx.narration || "未知").trim();
+    }
+  }
+
+  const pace: SpendingPace = {
+    daysInPeriod,
+    elapsedDays,
+    dailyAvgExpense: elapsedDays > 0 ? round2(expense / elapsedDays) : 0,
+    avgTxExpense:
+      expenseTxRecords.length > 0
+        ? round2(expense / expenseTxRecords.length)
+        : 0,
+    expenseTxCount: expenseTxRecords.length,
+    maxTxExpense: round2(maxTxExpense),
+    maxTxLabel,
+    projectedExpense,
+  };
 
   return {
     periodLabel: getPeriodLabel(filter),
     periodEndDate,
     totalAssets: round2(totalAssets),
     totalLiabilities: round2(totalLiabilities),
-    netWorth: round2(totalAssets + totalLiabilities),
+    netWorth,
+    debtRatio,
     income: round2(income),
     expense: round2(expense),
     savings,
     savingsRate,
+    comparison,
+    pace,
+    tagBreakdown,
+    failedBalanceCheckCount,
     monthlyTrend,
+    netWorthHistory,
     expenseCategories,
     incomeCategories,
+    expenseTree,
+    incomeTree,
     topMerchants,
     anomalies: anomalies.slice(0, 12),
     balanceAccounts,
@@ -489,5 +827,169 @@ export function computeAnalytics(
     liabilityGroups,
     reviewItems: computeReviewItems(ledger, filter),
     filteredExpenseTxs,
+  };
+}
+
+function buildAccountTree(
+  leafMap: Map<string, { amount: number; count: number }>,
+  rootPrefix: "Income" | "Expenses",
+  total: number,
+  accounts: Map<string, AccountInfo>,
+  aliases?: Record<string, string>,
+  prevLeafMap?: Map<string, number>
+): AccountTreeNode[] {
+  const nodeMap = new Map<string, AccountTreeNode>();
+
+  const ensureNode = (acct: string): AccountTreeNode => {
+    let existing = nodeMap.get(acct);
+    if (existing) return existing;
+    const segments = acct.split(":");
+    const depth = Math.max(0, segments.length - 2);
+    existing = {
+      account: acct,
+      label: getAccountLabel(acct, accounts, aliases),
+      amount: 0,
+      directAmount: 0,
+      share: 0,
+      count: 0,
+      depth,
+      prevAmount: prevLeafMap ? 0 : undefined,
+      children: [],
+    };
+    nodeMap.set(acct, existing);
+    return existing;
+  };
+
+  for (const [acct, data] of leafMap.entries()) {
+    if (!acct.startsWith(`${rootPrefix}:`)) continue;
+    const leaf = ensureNode(acct);
+    leaf.directAmount += data.amount;
+
+    const parts = acct.split(":");
+    for (let len = 2; len <= parts.length; len++) {
+      const path = parts.slice(0, len).join(":");
+      const node = ensureNode(path);
+      node.amount += data.amount;
+      node.count += data.count;
+    }
+  }
+
+  if (prevLeafMap) {
+    for (const [acct, prevVal] of prevLeafMap.entries()) {
+      if (!acct.startsWith(`${rootPrefix}:`)) continue;
+      const parts = acct.split(":");
+      for (let len = 2; len <= parts.length; len++) {
+        const path = parts.slice(0, len).join(":");
+        const node = ensureNode(path);
+        node.prevAmount = (node.prevAmount ?? 0) + prevVal;
+      }
+    }
+  }
+
+  const roots: AccountTreeNode[] = [];
+  for (const node of nodeMap.values()) {
+    node.amount = round2(node.amount);
+    node.directAmount = round2(node.directAmount);
+    node.share = total > 0 ? node.amount / total : 0;
+    if (prevLeafMap) {
+      const prev = round2(node.prevAmount ?? 0);
+      node.prevAmount = prev;
+      node.delta = round2(node.amount - prev);
+      node.deltaPct = calcDeltaPct(node.amount, prev);
+    }
+
+    const parts = node.account.split(":");
+    if (parts.length <= 2) {
+      roots.push(node);
+    } else {
+      const parentPath = parts.slice(0, -1).join(":");
+      const parent = nodeMap.get(parentPath);
+      if (parent) {
+        parent.children.push(node);
+      } else {
+        roots.push(node);
+      }
+    }
+  }
+
+  const sortTree = (nodes: AccountTreeNode[]) => {
+    nodes.sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
+    for (const n of nodes) sortTree(n.children);
+  };
+  sortTree(roots);
+  return roots;
+}
+
+export function computeAccountDetail(
+  ledger: LedgerData,
+  account: string,
+  aliases?: Record<string, string>
+): AccountDetailSnapshot {
+  const ccy = ledger.operatingCurrency;
+  const info = ledger.accounts.get(account);
+  const displayName = getAccountLabel(account, ledger.accounts, aliases);
+
+  const monthDelta = new Map<string, number>();
+  let totalInflow = 0;
+  let totalOutflow = 0;
+  const txs: AccountDetailTxItem[] = [];
+
+  for (const tx of ledger.transactions) {
+    const posting = tx.postings.find((p) => p.account === account);
+    if (!posting) continue;
+    if (posting.currency && posting.currency !== ccy && tx.syntheticType !== "pad") {
+      continue;
+    }
+    const amt = posting.amount ?? 0;
+    const ym = tx.date.slice(0, 7);
+    monthDelta.set(ym, (monthDelta.get(ym) ?? 0) + amt);
+
+    if (tx.syntheticType !== "pad") {
+      if (amt > 0) totalInflow += amt;
+      else if (amt < 0) totalOutflow += Math.abs(amt);
+
+      const counter = tx.postings.find((p) => p.account !== account);
+      const counterAccount = counter?.account ?? "";
+      txs.push({
+        tx,
+        amount: round2(amt),
+        currency: posting.currency || ccy,
+        counterAccount,
+        counterLabel: counterAccount
+          ? getAccountLabel(counterAccount, ledger.accounts, aliases)
+          : "-",
+      });
+    }
+  }
+
+  const sortedMonths = Array.from(monthDelta.keys()).sort();
+  let running = 0;
+  const monthlyBalances = sortedMonths.map((month) => {
+    running += monthDelta.get(month) ?? 0;
+    return { month, balance: round2(running) };
+  });
+
+  txs.sort((a, b) => {
+    if (a.tx.date !== b.tx.date) return a.tx.date < b.tx.date ? 1 : -1;
+    return b.tx.startLine - a.tx.startLine;
+  });
+
+  const matchingChecks = ledger.balanceChecks
+    .filter((c) => c.account === account)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+
+  return {
+    account,
+    displayName,
+    kind: info?.kind ?? (account.startsWith("Liabilities:") ? "Liabilities" : "Assets"),
+    openDate: info?.openDate,
+    closeDate: info?.closeDate,
+    currentBalance: round2(running),
+    totalInflow: round2(totalInflow),
+    totalOutflow: round2(totalOutflow),
+    txCount: txs.length,
+    monthlyBalances,
+    recentTransactions: txs.slice(0, 30),
+    lastBalanceCheck: matchingChecks[matchingChecks.length - 1],
   };
 }

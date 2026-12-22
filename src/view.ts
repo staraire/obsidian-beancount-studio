@@ -38,6 +38,12 @@ export class BeancountStudioView extends ItemView {
 
     if (!this.plugin.currentLedger && !this.plugin.loading) {
       await this.plugin.reloadLedger();
+      if (
+        !this.plugin.currentLedger &&
+        !this.plugin.settings.onboardingCompleted
+      ) {
+        this.plugin.openOnboardingWizard("welcome");
+      }
     }
   }
 
@@ -61,7 +67,12 @@ export class BeancountStudioView extends ItemView {
         onSwitchLedger: (id: string) => this.plugin.switchLedger(id),
         onRefresh: () => this.plugin.reloadLedger(),
         onInitTemplate: () => this.plugin.initLedgerFromTemplate(),
+        onOpenOnboarding: (context) =>
+          this.plugin.openOnboardingWizard(context ?? "add"),
         onOpenQuickEntry: () => this.plugin.openQuickEntry(),
+        onOpenAccountDetail: (account, onDrill) =>
+          this.plugin.openAccountDetail(account, onDrill),
+        onEditTransaction: (tx) => this.plugin.openTransactionModal(tx, "tx"),
         onUpdatePosting: (tx, idx, newAcc) =>
           this.plugin.updatePosting(tx, idx, newAcc),
         onBatchUpdate: (updates) => this.plugin.batchUpdate(updates),

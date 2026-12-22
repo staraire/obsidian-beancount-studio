@@ -11,6 +11,7 @@ interface TransactionsTabProps {
   initialCategory: string;
   initialAccount: string;
   onUpdateCategory: (tx: Transaction, postingIndex: number, newAccount: string) => Promise<void>;
+  onEditTransaction: (tx: Transaction) => void;
   onOpenSource: (tx: Transaction) => void;
 }
 
@@ -22,6 +23,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
   initialCategory,
   initialAccount,
   onUpdateCategory,
+  onEditTransaction,
   onOpenSource,
 }) => {
   const [search, setSearch] = useState(initialSearch);
@@ -246,6 +248,9 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     <td>
                       <div className="bcs-tx-title">
                         {tx.payee || tx.narration || "（无标题）"}
+                        {tx.postings.length > 2 && (
+                          <span className="bcs-badge">拆单 ({tx.postings.length})</span>
+                        )}
                         {tx.tags.length > 0 && (
                           <span className="bcs-tags-inline">
                             {tx.tags.map((tag) => (
@@ -318,14 +323,22 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     >
                       {formatMoney(displayAmt, ccy)}
                     </td>
-                    <td>
+                    <td className="bcs-row-actions">
                       {!tx.isSynthetic && (
-                        <button
-                          className="bcs-btn-link"
-                          onClick={() => onOpenSource(tx)}
-                        >
-                          打开
-                        </button>
+                        <>
+                          <button
+                            className="bcs-btn-link"
+                            onClick={() => onEditTransaction(tx)}
+                          >
+                            编辑
+                          </button>
+                          <button
+                            className="bcs-btn-link"
+                            onClick={() => onOpenSource(tx)}
+                          >
+                            打开
+                          </button>
+                        </>
                       )}
                     </td>
                   </tr>

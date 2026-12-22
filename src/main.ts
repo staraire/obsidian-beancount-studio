@@ -10,8 +10,12 @@ import {
 import { parseBeancountFile } from "./parser/beancountParser";
 import { buildLedgerData } from "./parser/ledgerEngine";
 import {
-  appendTransaction,
+  appendBalanceAssertion,
+  appendMultiTransaction,
+  appendNoteDirective,
   batchUpdatePostings,
+  deleteTransaction,
+  replaceTransaction,
   resolveEntryFilePath,
   restoreUndoEntries,
   type BeanFileAdapter,
@@ -27,6 +31,7 @@ import {
   type OpeningBalanceDraft,
 } from "./writer/accountWriter";
 import {
+  getEntryFilePatternForPeriod,
   normalizeMainFilePath,
   scaffoldLedger,
   type ScaffoldAdapter,
@@ -37,15 +42,32 @@ import {
   BeancountStudioView,
   VIEW_TYPE_BEANCOUNT_STUDIO,
 } from "./view";
-import { QuickEntryModal } from "./ui/components/QuickEntryModal";
+import {
+  BeancountFileView,
+  VIEW_TYPE_BEANCOUNT_FILE,
+} from "./editor/BeancountFileView";
+import {
+  TransactionModal,
+  type TransactionModalTab,
+} from "./ui/components/TransactionModal";
+import {
+  OnboardingModal,
+  type OnboardingContext,
+  type OnboardingResult,
+  type OnboardingSubmitParams,
+} from "./ui/components/OnboardingModal";
+import { AccountDetailModal } from "./ui/components/AccountDetailModal";
 import { BeanSourceModal } from "./ui/components/BeanSourceModal";
 import type {
   AccountInfo,
+  BalanceAssertionDraft,
   LedgerData,
-  NewTransactionDraft,
+  NoteDirectiveDraft,
   PluginSettings,
   PostingAccountUpdate,
   Transaction,
+  TransactionDraft,
+  TransactionTemplate,
   UndoEntry,
 } from "./types";
 
@@ -61,6 +83,7 @@ export default class BeancountStudioPlugin extends Plugin {
   private listeners = new Set<() => void>();
   private refreshTimer: number | null = null;
   private suppressWatcherUntil = 0;
+  private onboardingOpen = false;
   private favaProc: {
     pid?: number;
     kill: () => void;
@@ -74,6 +97,19 @@ export default class BeancountStudioPlugin extends Plugin {
       VIEW_TYPE_BEANCOUNT_STUDIO,
       (leaf: WorkspaceLeaf) => new BeancountStudioView(leaf, this)
     );
+
+    this.registerView(
+      VIEW_TYPE_BEANCOUNT_FILE,
+      (leaf: WorkspaceLeaf) => new BeancountFileView(leaf, this)
+    );
+
+    for (const ext of ["bean", "beancount"]) {
+      try {
+        this.registerExtensions([ext], VIEW_TYPE_BEANCOUNT_FILE);
+      } catch {
+        // Another plugin may already own this extension (e.g. .beancount)
+      }
+    }
 
     this.addRibbonIcon("wallet", "打开 Beancount Studio", () => {
       void this.activateView();
@@ -96,6 +132,45 @@ export default class BeancountStudioPlugin extends Plugin {
     });
 
     this.addCommand({
+      id: "quick-add-balance",
+      name: "快速添加余额断言 (balance)",
+      callback: () => {
+        this.openTransactionModal(undefined, "balance");
+      },
+    });
+
+    this.addCommand({
+      id: "quick-add-note",
+      name: "快速添加账户备注 (note)",
+      callback: () => {
+        this.openTransactionModal(undefined, "note");
+      },
+    });
+
+    this.addCommand({
+      id: "run-onboarding-wizard",
+      name: "运行初始化向导（快速配置账本）",
+      callback: () => {
+        this.openOnboardingWizard();
+      },
+    });
+
+    this.addCommand({
+      id: "format-beancount-file",
+      name: "格式化当前 .bean 文件",
+      checkCallback: (checking) => {
+        const view = this.app.workspace.getActiveViewOfType(BeancountFileView);
+        if (!view) return false;
+        if (!checking) {
+          if (view.runFormat()) {
+            new Notice("已格式化当前账本文件");
+          }
+        }
+        return true;
+      },
+    });
+
+    this.addCommand({
       id: "launch-fava-dashboard",
       name: "启动 Fava Dashboard（桌面端）",
       callback: () => {
@@ -109,13 +184,37 @@ export default class BeancountStudioPlugin extends Plugin {
     const handleFileEvent = (file: TAbstractFile) => {
       if (!this.settings.autoRefresh) return;
       if (Date.now() < this.suppressWatcherUntil) return;
-      if (file instanceof TFile && file.extension === "bean") {
+      if (
+        file instanceof TFile &&
+        (file.extension === "bean" || file.extension === "beancount")
+      ) {
         this.scheduleRefresh();
       }
     };
     this.registerEvent(this.app.vault.on("modify", handleFileEvent));
     this.registerEvent(this.app.vault.on("create", handleFileEvent));
     this.registerEvent(this.app.vault.on("delete", handleFileEvent));
+
+    // Upgrade guard for existing users & auto-launch wizard for brand-new installs
+    if (!this.settings.onboardingCompleted) {
+      this.app.workspace.onLayoutReady(() => {
+        void this.checkFirstRunOnboarding();
+      });
+    }
+  }
+
+  private async checkFirstRunOnboarding(): Promise<void> {
+    if (this.settings.onboardingCompleted) return;
+    const adapter = this.app.vault.adapter;
+    for (const ledger of this.settings.ledgers) {
+      const normalized = normalizeMainFilePath(ledger.mainFile);
+      if (normalized && (await adapter.exists(normalized))) {
+        this.settings.onboardingCompleted = true;
+        await this.saveSettings();
+        return;
+      }
+    }
+    this.openOnboardingWizard("welcome");
   }
 
   onunload(): void {
@@ -146,6 +245,15 @@ export default class BeancountStudioPlugin extends Plugin {
       reviewKeywords:
         saved?.reviewKeywords ?? [...DEFAULT_SETTINGS.reviewKeywords],
       accountAliases: { ...(saved?.accountAliases ?? {}) },
+      templates: Array.isArray(saved?.templates)
+        ? saved.templates.map((t) => ({
+            ...t,
+            tags: [...(t.tags ?? [])],
+            links: [...(t.links ?? [])],
+            postings: (t.postings ?? []).map((p) => ({ ...p })),
+          }))
+        : [],
+      onboardingCompleted: Boolean(saved?.onboardingCompleted),
     };
   }
 
@@ -289,6 +397,159 @@ export default class BeancountStudioPlugin extends Plugin {
     new Notice(`已生成完整一年示例账本（${res.createdFiles.length} 个文件）`);
     await this.reloadLedger();
     return true;
+  }
+
+  listVaultBeanFiles(): string[] {
+    return this.app.vault
+      .getFiles()
+      .filter((f) => f.name.toLowerCase() === "main.bean")
+      .map((f) => f.path)
+      .sort((a, b) => a.localeCompare(b));
+  }
+
+  openOnboardingWizard(
+    context: OnboardingContext = "welcome",
+    onCompleted?: () => void
+  ): void {
+    if (this.onboardingOpen) return;
+    this.onboardingOpen = true;
+    new OnboardingModal(this.app, {
+      context,
+      defaultCurrency: this.settings.defaultCurrency,
+      vaultBeanFiles: this.listVaultBeanFiles(),
+      onSubmit: (params) => this.completeOnboarding(params),
+      onCompleted,
+      onEnterDashboard: () => {
+        void this.activateView();
+      },
+      onCloseModal: () => {
+        this.onboardingOpen = false;
+      },
+    }).open();
+  }
+
+  async completeOnboarding(
+    params: OnboardingSubmitParams
+  ): Promise<OnboardingResult> {
+    if (params.mode === "existing") {
+      const mainFile = normalizeMainFilePath(params.existingMainFile);
+      if (!mainFile) {
+        return { ok: false, error: "请输入有效的账本文件路径" };
+      }
+      const exists = await this.app.vault.adapter.exists(mainFile);
+      if (!exists) {
+        return { ok: false, error: `未找到文件：${mainFile}` };
+      }
+
+      let profile = this.settings.ledgers.find(
+        (l) => normalizeMainFilePath(l.mainFile) === mainFile
+      );
+      if (!profile) {
+        profile = {
+          id: `ledger-${Date.now()}`,
+          name: params.ledgerName,
+          mainFile,
+          entryFilePattern: params.entryFilePattern,
+          insertBeforeMarker: "",
+          defaultFromAccount: "",
+          defaultToAccount: "",
+        };
+        this.settings.ledgers.push(profile);
+      } else {
+        profile.name = params.ledgerName;
+        profile.entryFilePattern = params.entryFilePattern;
+      }
+      this.settings.activeLedgerId = profile.id;
+      this.settings.onboardingCompleted = true;
+      await this.saveSettings();
+      await this.reloadLedger();
+      return {
+        ok: true,
+        mainFile,
+        accountCount: this.currentLedger?.accounts.size ?? 0,
+        txCount: this.currentLedger?.rawTransactions.length ?? 0,
+      };
+    }
+
+    const normalizedMain = normalizeMainFilePath(params.folderPath);
+    if (!normalizedMain) {
+      return { ok: false, error: "请输入有效的文件夹路径" };
+    }
+
+    this.suppressWatcherUntil = Date.now() + 2000;
+    const res = await scaffoldLedger(this.getScaffoldAdapter(), normalizedMain, {
+      title: params.ledgerName,
+      currency: params.currency,
+      mode: params.mode,
+      period: params.period,
+    });
+
+    if (!res.created) {
+      if (res.reason === "dir-not-empty") {
+        return {
+          ok: false,
+          error: "目标文件夹非空，请换一个空目录或新目录名",
+        };
+      }
+      if (res.reason === "vault-root-not-allowed") {
+        return {
+          ok: false,
+          error: "请指定子文件夹（例如 Finances/Ledger），不要直接指向 Vault 根目录",
+        };
+      }
+      if (res.reason === "main-exists") {
+        return {
+          ok: false,
+          error: `该路径已存在 ${normalizedMain}，如需连接请选择「连接已有账本」`,
+        };
+      }
+      return { ok: false, error: "创建账本失败" };
+    }
+
+    let profile = this.settings.ledgers.find(
+      (l) => normalizeMainFilePath(l.mainFile) === normalizedMain
+    );
+    const entryFilePattern = getEntryFilePatternForPeriod(params.period);
+    const defaults =
+      params.mode === "demo"
+        ? {
+            defaultFromAccount: "Assets:Wallet:Digital",
+            defaultToAccount: "Expenses:Food",
+          }
+        : { defaultFromAccount: "", defaultToAccount: "" };
+
+    if (!profile) {
+      profile = {
+        id: `${params.mode}-${Date.now()}`,
+        name: params.ledgerName,
+        mainFile: normalizedMain,
+        entryFilePattern,
+        insertBeforeMarker: "; === Reconciliation ===",
+        ...defaults,
+      };
+      this.settings.ledgers.push(profile);
+    } else {
+      profile.name = params.ledgerName;
+      profile.entryFilePattern = entryFilePattern;
+      profile.insertBeforeMarker = "; === Reconciliation ===";
+    }
+
+    this.settings.defaultCurrency = params.currency;
+    this.settings.activeLedgerId = profile.id;
+    this.settings.onboardingCompleted = true;
+    await this.saveSettings();
+    await this.reloadLedger();
+    new Notice(
+      `已创建${params.mode === "demo" ? "示例账本" : "空白标准账本"}（${res.createdFiles.length} 个文件）`
+    );
+
+    return {
+      ok: true,
+      mainFile: res.mainFile,
+      createdFiles: res.createdFiles,
+      accountCount: this.currentLedger?.accounts.size ?? 0,
+      txCount: this.currentLedger?.rawTransactions.length ?? 0,
+    };
   }
 
   async activateView(): Promise<void> {
@@ -629,33 +890,147 @@ export default class BeancountStudioPlugin extends Plugin {
   }
 
   openQuickEntry(): void {
+    this.openTransactionModal(undefined, "tx");
+  }
+
+  openAccountDetail(
+    account: string,
+    onViewAllTransactions: (account: string) => void
+  ): void {
+    if (!this.currentLedger) return;
+    new AccountDetailModal(this.app, {
+      ledger: this.currentLedger,
+      account,
+      accountAliases: this.settings.accountAliases,
+      onViewAllTransactions,
+      onEditTransaction: (tx) => this.openTransactionModal(tx, "tx"),
+      onOpenSource: (tx) => this.openSourceAtLine(tx),
+      onOpenBalanceModal: () => this.openTransactionModal(undefined, "balance"),
+      onOpenQuickEntry: () => this.openTransactionModal(undefined, "tx"),
+    }).open();
+  }
+
+  openTransactionModal(
+    editTx?: Transaction,
+    initialTab: TransactionModalTab = "tx"
+  ): void {
     if (!this.currentLedger) {
       new Notice("请先打开 Beancount Studio 并加载账本");
       return;
     }
     const ledger = this.currentLedger;
-    new QuickEntryModal(
-      this.app,
+    new TransactionModal(this.app, {
       ledger,
-      this.settings.accountAliases,
-      async (draft: NewTransactionDraft) => {
-        const targetFile = resolveEntryFilePath(
-          ledger.config.mainFile,
-          draft.date,
-          ledger.config.entryFilePattern
-        );
-        this.suppressWatcherUntil = Date.now() + 1500;
-        const undo = await appendTransaction(
-          this.getFileAdapter(),
-          targetFile,
-          draft,
-          ledger.config.insertBeforeMarker
-        );
-        this.undoStack.push([undo]);
-        new Notice(`已写入 ${targetFile}`);
-        await this.reloadLedger();
-      }
-    ).open();
+      accountAliases: this.settings.accountAliases,
+      templates: this.settings.templates,
+      editTx,
+      initialTab,
+      onSaveTransaction: (draft) => this.saveMultiTransaction(draft),
+      onUpdateTransaction: (tx, draft) => this.updateFullTransaction(tx, draft),
+      onDeleteTransaction: (tx) => this.deleteTransactionEntry(tx),
+      onSaveBalance: (draft) => this.saveBalanceAssertion(draft),
+      onSaveNote: (draft) => this.saveNoteDirective(draft),
+      onSaveTemplate: (tpl) => this.saveTemplate(tpl),
+      onDeleteTemplate: (id) => this.deleteTemplate(id),
+    }).open();
+  }
+
+  async saveMultiTransaction(draft: TransactionDraft): Promise<void> {
+    if (!this.currentLedger) return;
+    const ledger = this.currentLedger;
+    const targetFile = resolveEntryFilePath(
+      ledger.config.mainFile,
+      draft.date,
+      ledger.config.entryFilePattern
+    );
+    this.suppressWatcherUntil = Date.now() + 1500;
+    const undo = await appendMultiTransaction(
+      this.getFileAdapter(),
+      targetFile,
+      draft,
+      ledger.config.insertBeforeMarker
+    );
+    this.undoStack.push([undo]);
+    if (this.undoStack.length > 20) this.undoStack.shift();
+    new Notice(`已写入 ${targetFile}`);
+    await this.reloadLedger();
+  }
+
+  async updateFullTransaction(
+    tx: Transaction,
+    draft: TransactionDraft
+  ): Promise<void> {
+    this.suppressWatcherUntil = Date.now() + 1500;
+    const undo = await replaceTransaction(this.getFileAdapter(), tx, draft);
+    this.undoStack.push([undo]);
+    if (this.undoStack.length > 20) this.undoStack.shift();
+    new Notice(`已更新交易: ${tx.filePath}:${tx.startLine}`);
+    await this.reloadLedger();
+  }
+
+  async deleteTransactionEntry(tx: Transaction): Promise<void> {
+    this.suppressWatcherUntil = Date.now() + 1500;
+    const undo = await deleteTransaction(this.getFileAdapter(), tx);
+    this.undoStack.push([undo]);
+    if (this.undoStack.length > 20) this.undoStack.shift();
+    new Notice(`已删除交易: ${tx.filePath}:${tx.startLine}`);
+    await this.reloadLedger();
+  }
+
+  async saveBalanceAssertion(draft: BalanceAssertionDraft): Promise<void> {
+    if (!this.currentLedger) return;
+    const ledger = this.currentLedger;
+    const targetFile = resolveEntryFilePath(
+      ledger.config.mainFile,
+      draft.date,
+      ledger.config.entryFilePattern
+    );
+    this.suppressWatcherUntil = Date.now() + 1500;
+    const undo = await appendBalanceAssertion(
+      this.getFileAdapter(),
+      targetFile,
+      draft,
+      ledger.config.insertBeforeMarker
+    );
+    this.undoStack.push([undo]);
+    if (this.undoStack.length > 20) this.undoStack.shift();
+    new Notice(`已写入余额断言至 ${targetFile}`);
+    await this.reloadLedger();
+  }
+
+  async saveNoteDirective(draft: NoteDirectiveDraft): Promise<void> {
+    if (!this.currentLedger) return;
+    const ledger = this.currentLedger;
+    const targetFile = resolveEntryFilePath(
+      ledger.config.mainFile,
+      draft.date,
+      ledger.config.entryFilePattern
+    );
+    this.suppressWatcherUntil = Date.now() + 1500;
+    const undo = await appendNoteDirective(
+      this.getFileAdapter(),
+      targetFile,
+      draft,
+      ledger.config.insertBeforeMarker
+    );
+    this.undoStack.push([undo]);
+    if (this.undoStack.length > 20) this.undoStack.shift();
+    new Notice(`已写入备注至 ${targetFile}`);
+    await this.reloadLedger();
+  }
+
+  async saveTemplate(tpl: TransactionTemplate): Promise<void> {
+    this.settings.templates = [...this.settings.templates, tpl];
+    await this.saveSettings();
+    new Notice(`已保存模板「${tpl.name}」`);
+  }
+
+  async deleteTemplate(templateId: string): Promise<void> {
+    this.settings.templates = this.settings.templates.filter(
+      (t) => t.id !== templateId
+    );
+    await this.saveSettings();
+    new Notice("已删除模板");
   }
 
   openSourceAtLine(tx: Transaction): void {
@@ -663,6 +1038,43 @@ export default class BeancountStudioPlugin extends Plugin {
   }
 
   openBeanFileAtLine(filePath: string, lineNumber?: number): void {
+    const abstractFile = this.app.vault.getAbstractFileByPath(filePath);
+    if (abstractFile instanceof TFile) {
+      void (async () => {
+        const existingLeaves = this.app.workspace.getLeavesOfType(
+          VIEW_TYPE_BEANCOUNT_FILE
+        );
+        let leaf =
+          existingLeaves.find(
+            (l) =>
+              l.view instanceof BeancountFileView &&
+              l.view.file?.path === abstractFile.path
+          ) ?? null;
+
+        if (!leaf) {
+          leaf = this.app.workspace.getLeaf("tab");
+          await leaf.openFile(abstractFile);
+          if (!(leaf.view instanceof BeancountFileView)) {
+            await leaf.setViewState({
+              type: VIEW_TYPE_BEANCOUNT_FILE,
+              state: { file: abstractFile.path },
+              active: true,
+            });
+          }
+        }
+
+        await this.app.workspace.revealLeaf(leaf);
+        if (leaf.view instanceof BeancountFileView && lineNumber && lineNumber > 0) {
+          window.setTimeout(() => {
+            if (leaf?.view instanceof BeancountFileView) {
+              leaf.view.scrollToLine(lineNumber);
+            }
+          }, 60);
+        }
+      })();
+      return;
+    }
+
     new BeanSourceModal(this.app, {
       filePath,
       targetLine: lineNumber,

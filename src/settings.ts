@@ -30,6 +30,8 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   autoRefresh: true,
   favaCommand: "fava",
   favaPort: 5000,
+  templates: [],
+  onboardingCompleted: false,
 };
 
 type SettingsTabId = "ledgers" | "rules" | "aliases" | "general";
@@ -94,6 +96,18 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
   }
 
   private renderLedgersTab(containerEl: HTMLElement): void {
+    new Setting(containerEl)
+      .setName("初始化向导 (Onboarding)")
+      .setDesc("通过 3 步可视化向导快速创建示例账本、空白账本或连接已有 .bean/.beancount 文件。")
+      .addButton((btn) =>
+        btn
+          .setButtonText("运行初始化向导")
+          .setCta()
+          .onClick(() => {
+            this.plugin.openOnboardingWizard("welcome", () => this.display());
+          })
+      );
+
     this.plugin.settings.ledgers.forEach((ledger, index) => {
       const box = containerEl.createDiv({ cls: "bcs-setting-ledger-box" });
       const header = new Setting(box).setName(`账本 ${index + 1}`);
@@ -203,11 +217,17 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
         });
     });
 
-    new Setting(containerEl).addButton((btn) =>
-      btn
-        .setButtonText("+ 添加账本")
-        .setCta()
-        .onClick(async () => {
+    new Setting(containerEl)
+      .addButton((btn) =>
+        btn
+          .setButtonText("+ 添加账本")
+          .setCta()
+          .onClick(() => {
+            this.plugin.openOnboardingWizard("add", () => this.display());
+          })
+      )
+      .addButton((btn) =>
+        btn.setButtonText("手动添加配置行").onClick(async () => {
           const id = `ledger-${Date.now()}`;
           this.plugin.settings.ledgers.push({
             id,
@@ -221,7 +241,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
           await this.plugin.saveSettings();
           this.display();
         })
-    );
+      );
 
     const demoBox = containerEl.createDiv({ cls: "bcs-setting-ledger-box" });
     new Setting(demoBox)

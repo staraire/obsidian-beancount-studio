@@ -12,12 +12,19 @@ import type {
 } from "../writer/accountWriter";
 import { computeAnalytics, type PeriodMode } from "../analytics/metrics";
 import { OverviewTab } from "./tabs/OverviewTab";
+import { IncomeStatementTab } from "./tabs/IncomeStatementTab";
 import { AssetsTab } from "./tabs/AssetsTab";
 import { AccountsTab } from "./tabs/AccountsTab";
 import { TransactionsTab } from "./tabs/TransactionsTab";
 import { ReviewTab } from "./tabs/ReviewTab";
 
-type TabId = "overview" | "assets" | "accounts" | "transactions" | "review";
+type TabId =
+  | "overview"
+  | "income"
+  | "assets"
+  | "accounts"
+  | "transactions"
+  | "review";
 
 interface AppProps {
   ledgers: LedgerConfig[];
@@ -36,7 +43,13 @@ interface AppProps {
   onSwitchLedger: (ledgerId: string) => Promise<void>;
   onRefresh: () => Promise<void>;
   onInitTemplate: () => Promise<boolean>;
+  onOpenOnboarding: (context?: "welcome" | "add") => void;
   onOpenQuickEntry: () => void;
+  onOpenAccountDetail: (
+    account: string,
+    onDrill: (account: string) => void
+  ) => void;
+  onEditTransaction: (tx: Transaction) => void;
   onUpdatePosting: (
     tx: Transaction,
     postingIndex: number,
@@ -76,7 +89,10 @@ export const App: React.FC<AppProps> = ({
   onSwitchLedger,
   onRefresh,
   onInitTemplate,
+  onOpenOnboarding,
   onOpenQuickEntry,
+  onOpenAccountDetail,
+  onEditTransaction,
   onUpdatePosting,
   onBatchUpdate,
   onUndo,
@@ -209,6 +225,14 @@ export const App: React.FC<AppProps> = ({
               </option>
             ))}
           </select>
+          <button
+            className="bcs-btn bcs-btn-icon"
+            title="添加或创建账本"
+            aria-label="添加账本"
+            onClick={() => onOpenOnboarding("add")}
+          >
+            +
+          </button>
 
           <div className="bcs-seg">
             {(["month", "year", "all"] as PeriodMode[]).map((mode) => (
@@ -297,6 +321,12 @@ export const App: React.FC<AppProps> = ({
           总览看板
         </button>
         <button
+          className={`bcs-tab ${tab === "income" ? "active" : ""}`}
+          onClick={() => setTab("income")}
+        >
+          收支损益
+        </button>
+        <button
           className={`bcs-tab ${tab === "assets" ? "active" : ""}`}
           onClick={() => setTab("assets")}
         >
@@ -332,13 +362,20 @@ export const App: React.FC<AppProps> = ({
           <div className="bcs-alert bcs-alert-error">
             <span>加载账本失败：{error}</span>
             {!ledger && (
-              <button
-                className="bcs-btn bcs-btn-primary"
-                style={{ marginLeft: 10 }}
-                onClick={() => void onInitTemplate()}
-              >
-                初始化空白账本
-              </button>
+              <div className="bcs-btn-group" style={{ marginLeft: 10 }}>
+                <button
+                  className="bcs-btn bcs-btn-primary"
+                  onClick={() => onOpenOnboarding("welcome")}
+                >
+                  启动初始化向导
+                </button>
+                <button
+                  className="bcs-btn"
+                  onClick={() => void onInitTemplate()}
+                >
+                  初始化空白账本
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -360,13 +397,24 @@ export const App: React.FC<AppProps> = ({
                 onSelectCategory={handleDrillCategory}
                 onSelectMerchant={handleDrillMerchant}
                 onOpenSource={onOpenSource}
+                onGoReview={() => setTab("review")}
+              />
+            )}
+            {tab === "income" && (
+              <IncomeStatementTab
+                analytics={analytics}
+                currency={ledger.operatingCurrency}
+                onSelectCategory={handleDrillCategory}
+                onSelectTag={(tag) => handleDrillMerchant(tag)}
               />
             )}
             {tab === "assets" && (
               <AssetsTab
                 analytics={analytics}
                 currency={ledger.operatingCurrency}
-                onSelectAccount={handleDrillAccount}
+                onSelectAccount={(acct) =>
+                  onOpenAccountDetail(acct, handleDrillAccount)
+                }
               />
             )}
             {tab === "accounts" && (
@@ -392,6 +440,7 @@ export const App: React.FC<AppProps> = ({
                 initialCategory={txCategory}
                 initialAccount={txAccount}
                 onUpdateCategory={onUpdatePosting}
+                onEditTransaction={onEditTransaction}
                 onOpenSource={onOpenSource}
               />
             )}
@@ -406,6 +455,7 @@ export const App: React.FC<AppProps> = ({
                 onBatchUpdate={onBatchUpdate}
                 onUndo={onUndo}
                 onOpenQuickEntry={onOpenQuickEntry}
+                onEditTransaction={onEditTransaction}
                 onOpenSource={onOpenSource}
               />
             )}

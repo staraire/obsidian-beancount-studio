@@ -30,6 +30,8 @@ export interface PluginSettings {
   autoRefresh: boolean;
   favaCommand: string;
   favaPort: number;
+  templates: TransactionTemplate[];
+  onboardingCompleted?: boolean;
 }
 
 export interface AccountInfo {
@@ -157,6 +159,50 @@ export interface NewTransactionDraft {
   fromAccount: string;
   toAccount: string;
   categoryNote?: string;
+}
+
+export interface PostingDraft {
+  account: string;
+  amount: string; // "" for elided (auto-balance)
+  currency: string;
+  comment?: string;
+}
+
+export interface TransactionDraft {
+  date: string;
+  flag: "*" | "!";
+  payee: string;
+  narration: string;
+  tags: string[];
+  links: string[];
+  meta?: Record<string, string>;
+  postings: PostingDraft[];
+}
+
+export interface BalanceAssertionDraft {
+  date: string;
+  account: string;
+  amount: number;
+  currency: string;
+  padSourceAccount?: string;
+  comment?: string;
+}
+
+export interface NoteDirectiveDraft {
+  date: string;
+  account: string;
+  comment: string;
+}
+
+export interface TransactionTemplate {
+  id: string;
+  name: string;
+  flag: "*" | "!";
+  payee: string;
+  narration: string;
+  tags: string[];
+  links: string[];
+  postings: PostingDraft[];
 }
 
 export interface PostingAccountUpdate {

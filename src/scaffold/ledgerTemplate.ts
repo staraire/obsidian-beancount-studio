@@ -1,6 +1,7 @@
 import { dirname, joinPath, normalizePath } from "../parser/beancountParser";
 
 export type ScaffoldMode = "empty" | "demo";
+export type ScaffoldPeriod = "monthly" | "yearly" | "single";
 
 export interface ScaffoldAdapter {
   exists: (path: string) => Promise<boolean>;
@@ -15,6 +16,13 @@ export interface ScaffoldOptions {
   year?: string;
   month?: string;
   mode?: ScaffoldMode;
+  period?: ScaffoldPeriod;
+}
+
+export function getEntryFilePatternForPeriod(period: ScaffoldPeriod): string {
+  if (period === "yearly") return "bills/{YYYY}.bean";
+  if (period === "single") return "";
+  return "bills/{YYYY}/{YYYY}{MM}.bean";
 }
 
 export interface ScaffoldResult {
@@ -27,7 +35,8 @@ export interface ScaffoldResult {
 export function normalizeMainFilePath(input: string): string {
   const cleaned = normalizePath(input.trim().replace(/^\/+|\/+$/g, ""));
   if (!cleaned) return "";
-  if (cleaned.toLowerCase().endsWith(".bean")) {
+  const lower = cleaned.toLowerCase();
+  if (lower.endsWith(".bean") || lower.endsWith(".beancount")) {
     return cleaned;
   }
   return normalizePath(`${cleaned}/main.bean`);
@@ -63,20 +72,47 @@ export function getStarterLedgerFiles(
   options?: ScaffoldOptions
 ): Record<string, string> {
   const { title, currency, year, month } = sanitizeTitleCurrency(options);
+  const period: ScaffoldPeriod = options?.period ?? "monthly";
   const ym = `${year}${month}`;
   const openDate = `${year}-01-01`;
 
-  return {
-    "main.bean": [
-      "; Beancount Studio Starter Ledger",
-      `option "title" "${title}"`,
-      `option "operating_currency" "${currency}"`,
-      "",
-      'include "accounts/accounts.bean"',
-      "",
-      `include "bills/${year}/${year}.bean"`,
-      "",
-    ].join("\n"),
+  const starterTxLines = [
+    `; ${year}-${month} 月度账单`,
+    "",
+    "; === 收入 ===",
+    `; ${year}-${month}-10 * "Employer" "工资"`,
+    `; \tAssets:Bank:CN:DemoBank:C0001 +0.00 ${currency}`,
+    "; \tIncome:Salary",
+    "",
+    "; === 转账调拨 ===",
+    "",
+    "; === 日常支出 ===",
+    `; ${year}-${month}-14 * "Merchant" "说明"`,
+    `; \tExpenses:Food 0.00 ${currency}`,
+    `; \tAssets:Wallet:Digital -0.00 ${currency}`,
+    "",
+    "; === Reconciliation ===",
+    "",
+  ];
+
+  const mainLines = [
+    "; Beancount Studio Starter Ledger",
+    `option "title" "${title}"`,
+    `option "operating_currency" "${currency}"`,
+    "",
+    'include "accounts/accounts.bean"',
+    "",
+  ];
+  if (period === "monthly") {
+    mainLines.push(`include "bills/${year}/${year}.bean"`, "");
+  } else if (period === "yearly") {
+    mainLines.push(`include "bills/${year}.bean"`, "");
+  } else {
+    mainLines.push(...starterTxLines);
+  }
+
+  const files: Record<string, string> = {
+    "main.bean": mainLines.join("\n"),
 
     "accounts/accounts.bean": [
       "; 账户总入口文件",
@@ -150,8 +186,10 @@ export function getStarterLedgerFiles(
       `${openDate} open Income:Other ; 其他收入`,
       "",
     ].join("\n"),
+  };
 
-    "bills/template.bean": [
+  if (period !== "single") {
+    files["bills/template.bean"] = [
       "; 月度账单模板 (复制为 YYYYMM.bean 使用)",
       "",
       "; === 收入 ===",
@@ -162,29 +200,17 @@ export function getStarterLedgerFiles(
       "",
       "; === Reconciliation ===",
       "",
-    ].join("\n"),
+    ].join("\n");
+  }
 
-    [`bills/${year}/${year}.bean`]: `include "${ym}.bean"\n`,
+  if (period === "monthly") {
+    files[`bills/${year}/${year}.bean`] = `include "${ym}.bean"\n`;
+    files[`bills/${year}/${ym}.bean`] = starterTxLines.join("\n");
+  } else if (period === "yearly") {
+    files[`bills/${year}.bean`] = starterTxLines.join("\n");
+  }
 
-    [`bills/${year}/${ym}.bean`]: [
-      `; ${year}-${month} 月度账单`,
-      "",
-      "; === 收入 ===",
-      `; ${year}-${month}-10 * "Employer" "工资"`,
-      `; \tAssets:Bank:CN:DemoBank:C0001 +0.00 ${currency}`,
-      "; \tIncome:Salary",
-      "",
-      "; === 转账调拨 ===",
-      "",
-      "; === 日常支出 ===",
-      `; ${year}-${month}-14 * "Merchant" "说明"`,
-      `; \tExpenses:Food 0.00 ${currency}`,
-      `; \tAssets:Wallet:Digital -0.00 ${currency}`,
-      "",
-      "; === Reconciliation ===",
-      "",
-    ].join("\n"),
-  };
+  return files;
 }
 
 function round2(n: number): number {
@@ -195,6 +221,7 @@ export function getDemoLedgerFiles(
   options?: Omit<ScaffoldOptions, "month" | "mode">
 ): Record<string, string> {
   const { title, currency, year } = sanitizeTitleCurrency(options);
+  const period: ScaffoldPeriod = options?.period ?? "monthly";
   const openDate = `${year}-01-01`;
   const initBalDate = `${year}-01-02`;
   const yy = year.slice(-2);
@@ -206,7 +233,11 @@ export function getDemoLedgerFiles(
       `option "operating_currency" "${currency}"`,
       "",
       'include "accounts/accounts.bean"',
-      `include "bills/${year}/${year}.bean"`,
+      ...(period === "monthly"
+        ? [`include "bills/${year}/${year}.bean"`]
+        : period === "yearly"
+          ? [`include "bills/${year}.bean"`]
+          : []),
       "",
     ].join("\n"),
 
@@ -304,6 +335,7 @@ export function getDemoLedgerFiles(
   };
 
   const monthIncludes: string[] = [];
+  const combinedLines: string[] = [];
   // Deterministic monthly variations across 12 months
   const fundPnL = [210.5, -180.2, 340.8, 195.4, 260.0, 412.6, 150.3, 288.9, -95.5, 420.3, 315.8, 512.4];
   const foodSpend = [285, 620, 240, 265, 310, 290, 275, 305, 255, 298, 376, 312];
@@ -463,10 +495,21 @@ export function getDemoLedgerFiles(
     lines.push(`${balCheckDate} balance Assets:Bank:CN:DemoBank:Checking ${checkingBal.toFixed(2)} ${currency}`);
     lines.push("");
 
-    files[`bills/${year}/${ym}.bean`] = lines.join("\n");
+    if (period === "monthly") {
+      files[`bills/${year}/${ym}.bean`] = lines.join("\n");
+    } else {
+      combinedLines.push(...lines);
+    }
   }
 
-  files[`bills/${year}/${year}.bean`] = `${monthIncludes.join("\n")}\n`;
+  if (period === "monthly") {
+    files[`bills/${year}/${year}.bean`] = `${monthIncludes.join("\n")}\n`;
+  } else if (period === "yearly") {
+    files[`bills/${year}.bean`] = combinedLines.join("\n");
+  } else {
+    delete files["bills/template.bean"];
+    files["main.bean"] = `${files["main.bean"]}\n${combinedLines.join("\n")}`;
+  }
   return files;
 }
 
@@ -520,16 +563,17 @@ export async function scaffoldLedger(
 
   const defaults = getDefaultYearMonth();
   const year = options?.year || defaults.year;
+  const period: ScaffoldPeriod = options?.period ?? "monthly";
   const files =
     options?.mode === "demo"
-      ? getDemoLedgerFiles({ ...options, year })
-      : getStarterLedgerFiles({ ...options, year });
+      ? getDemoLedgerFiles({ ...options, year, period })
+      : getStarterLedgerFiles({ ...options, year, period });
 
   const dirs = [
     rootDir,
     joinPath(rootDir, "accounts"),
-    joinPath(rootDir, "bills"),
-    joinPath(rootDir, `bills/${year}`),
+    ...(period !== "single" ? [joinPath(rootDir, "bills")] : []),
+    ...(period === "monthly" ? [joinPath(rootDir, `bills/${year}`)] : []),
     joinPath(rootDir, "datas/csv"),
     joinPath(rootDir, "datas/bean"),
     joinPath(rootDir, "importers"),

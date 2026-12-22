@@ -4,19 +4,29 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { parseBeancountFile } from "../src/parser/beancountParser";
 import { buildLedgerData } from "../src/parser/ledgerEngine";
-import { computeAnalytics } from "../src/analytics/metrics";
+import { computeAccountDetail, computeAnalytics } from "../src/analytics/metrics";
 import {
+  appendBalanceAssertion,
+  appendMultiTransaction,
+  appendNoteDirective,
   appendTransaction,
   batchUpdatePostings,
+  deleteTransaction,
+  formatTransactionBlock,
+  replaceTransaction,
   resolveEntryFilePath,
   restoreUndoEntries,
+  validateTransactionDraft,
   type BeanFileAdapter,
 } from "../src/writer/beanWriter";
 import {
+  getEntryFilePatternForPeriod,
   normalizeMainFilePath,
   scaffoldLedger,
   type ScaffoldAdapter,
 } from "../src/scaffold/ledgerTemplate";
+import { formatBeancountDocument } from "../src/editor/beancountFormat";
+import { lintBeancountDocument } from "../src/editor/beancountLintCore";
 import {
   addAccountDirective,
   addOpeningBalance,
@@ -513,4 +523,484 @@ test("scaffoldLedger demo mode creates full 12-month balanced year with no spill
   assert.ok(analytics.netWorth > 0);
   assert.ok(analytics.anomalies.length > 0);
   assert.equal(analytics.reviewItems.length, 2);
+});
+
+test("validateTransactionDraft, multi-posting append, replace, delete, balance & note round-trip", async () => {
+  // Validation: balanced
+  assert.equal(
+    validateTransactionDraft({
+      date: "2026-08-01",
+      flag: "*",
+      payee: "Market",
+      narration: "Split",
+      tags: ["groceries"],
+      links: ["inv-1"],
+      postings: [
+        { account: "Expenses:Food", amount: "30.00", currency: "CNY" },
+        { account: "Expenses:Home", amount: "20.00", currency: "CNY" },
+        { account: "Assets:Checking", amount: "-50.00", currency: "CNY" },
+      ],
+    }).valid,
+    true
+  );
+
+  // Validation: 1 elided posting auto-balances
+  const elidedRes = validateTransactionDraft({
+    date: "2026-08-01",
+    flag: "*",
+    payee: "Market",
+    narration: "Auto",
+    tags: [],
+    links: [],
+    postings: [
+      { account: "Expenses:Food", amount: "30.00", currency: "CNY" },
+      { account: "Assets:Checking", amount: "", currency: "CNY" },
+    ],
+  });
+  assert.equal(elidedRes.valid, true);
+  assert.equal(elidedRes.elidedCount, 1);
+  assert.equal(elidedRes.elidedIndex, 1);
+
+  // Validation: >1 elided posting rejected
+  assert.equal(
+    validateTransactionDraft({
+      date: "2026-08-01",
+      flag: "*",
+      payee: "",
+      narration: "Bad",
+      tags: [],
+      links: [],
+      postings: [
+        { account: "Expenses:Food", amount: "", currency: "CNY" },
+        { account: "Assets:Checking", amount: "", currency: "CNY" },
+      ],
+    }).valid,
+    false
+  );
+
+  // Validation: unbalanced rejected
+  assert.equal(
+    validateTransactionDraft({
+      date: "2026-08-01",
+      flag: "*",
+      payee: "",
+      narration: "Unbalanced",
+      tags: [],
+      links: [],
+      postings: [
+        { account: "Expenses:Food", amount: "30.00", currency: "CNY" },
+        { account: "Assets:Checking", amount: "-20.00", currency: "CNY" },
+      ],
+    }).valid,
+    false
+  );
+
+  const files = new Map<string, string>([
+    [
+      "l/main.bean",
+      [
+        'option "operating_currency" "CNY"',
+        "2026-01-01 open Equity:Opening-Balances",
+        "2026-01-01 open Assets:Checking CNY",
+        "2026-01-01 open Expenses:Food CNY",
+        "2026-01-01 open Expenses:Home CNY",
+        'include "202608.bean"',
+      ].join("\n"),
+    ],
+    ["l/202608.bean", ""],
+  ]);
+  const adapter: BeanFileAdapter = {
+    read: async (p) => files.get(p) ?? "",
+    write: async (p, c) => {
+      files.set(p, c);
+    },
+    exists: async (p) => files.has(p),
+  };
+  const reader = async (p: string) => files.get(p) ?? null;
+
+  // Append multi-posting split transaction with tags, links, comment
+  await appendMultiTransaction(adapter, "l/202608.bean", {
+    date: "2026-08-05",
+    flag: "*",
+    payee: "Supermarket",
+    narration: "Weekly shop",
+    tags: ["#weekly", "food"],
+    links: ["^receipt-42"],
+    meta: { orderId: "ORD-999" },
+    postings: [
+      { account: "Expenses:Food", amount: "65.50", currency: "CNY", comment: "fruit" },
+      { account: "Expenses:Home", amount: "34.50", currency: "CNY" },
+      { account: "Assets:Checking", amount: "-100.00", currency: "CNY" },
+    ],
+  });
+
+  // Append balance assertion with pad + note
+  await appendBalanceAssertion(adapter, "l/202608.bean", {
+    date: "2026-08-06",
+    account: "Assets:Checking",
+    amount: 500,
+    currency: "CNY",
+    padSourceAccount: "Equity:Opening-Balances",
+    comment: "reconciled",
+  });
+  await appendNoteDirective(adapter, "l/202608.bean", {
+    date: "2026-08-06",
+    account: "Assets:Checking",
+    comment: "Updated mobile banking limit",
+  });
+
+  let raw = await parseBeancountFile("l/main.bean", reader);
+  assert.equal(raw.errors.length, 0, JSON.stringify(raw.errors));
+  assert.equal(raw.transactions.length, 1);
+  assert.equal(raw.transactions[0].postings.length, 3);
+  assert.deepEqual(raw.transactions[0].tags, ["weekly", "food"]);
+  assert.deepEqual(raw.transactions[0].links, ["receipt-42"]);
+  assert.equal(raw.transactions[0].meta.orderId, "ORD-999");
+
+  const ledger = buildLedgerData(raw, { id: "t", name: "T", mainFile: "l/main.bean" });
+  assert.equal(ledger.balanceChecks.length, 1);
+  assert.equal(ledger.balanceChecks[0].ok, true);
+
+  // Replace transaction preserving metadata
+  const tx = raw.transactions[0];
+  const undoReplace = await replaceTransaction(adapter, tx, {
+    date: "2026-08-05",
+    flag: "!",
+    payee: "Supermarket",
+    narration: "Weekly shop (edited)",
+    tags: ["edited"],
+    links: [],
+    meta: { ...tx.meta },
+    postings: [
+      { account: "Expenses:Food", amount: "80.00", currency: "CNY" },
+      { account: "Assets:Checking", amount: "-80.00", currency: "CNY" },
+    ],
+  });
+  raw = await parseBeancountFile("l/main.bean", reader);
+  assert.equal(raw.errors.length, 0);
+  assert.equal(raw.transactions[0].flag, "!");
+  assert.equal(raw.transactions[0].narration, "Weekly shop (edited)");
+  assert.equal(raw.transactions[0].postings.length, 2);
+  assert.equal(raw.transactions[0].meta.orderId, "ORD-999");
+
+  // Delete transaction & undo
+  const undoDelete = await deleteTransaction(adapter, raw.transactions[0]);
+  raw = await parseBeancountFile("l/main.bean", reader);
+  assert.equal(raw.errors.length, 0);
+  assert.equal(raw.transactions.length, 0);
+
+  await restoreUndoEntries(adapter, [undoDelete]);
+  raw = await parseBeancountFile("l/main.bean", reader);
+  assert.equal(raw.transactions.length, 1);
+
+  await restoreUndoEntries(adapter, [undoReplace]);
+  raw = await parseBeancountFile("l/main.bean", reader);
+  assert.equal(raw.transactions[0].postings.length, 3);
+
+  const preview = formatTransactionBlock(
+    {
+      date: "2026-08-07",
+      flag: "*",
+      payee: "",
+      narration: "Solo",
+      tags: [],
+      links: [],
+      postings: [
+        { account: "Expenses:Food", amount: "10", currency: "CNY" },
+        { account: "Assets:Checking", amount: "", currency: "CNY" },
+      ],
+    },
+    "\n",
+    true
+  );
+  assert.ok(preview.includes('2026-08-07 * "Solo"'));
+  assert.ok(preview.includes("\tExpenses:Food 10.00 CNY"));
+  assert.ok(preview.includes("\tAssets:Checking"));
+});
+
+test("scaffoldLedger supports yearly and single-file layouts and .beancount extension", async () => {
+  assert.equal(
+    normalizeMainFilePath("Finances/ledger.beancount"),
+    "Finances/ledger.beancount"
+  );
+  assert.equal(getEntryFilePatternForPeriod("monthly"), "bills/{YYYY}/{YYYY}{MM}.bean");
+  assert.equal(getEntryFilePatternForPeriod("yearly"), "bills/{YYYY}.bean");
+  assert.equal(getEntryFilePatternForPeriod("single"), "");
+
+  for (const period of ["yearly", "single"] as const) {
+    for (const mode of ["empty", "demo"] as const) {
+      const dirs = new Set<string>();
+      const files = new Map<string, string>();
+      const adapter: ScaffoldAdapter = {
+        exists: async (p) => dirs.has(p) || files.has(p),
+        isDirEmpty: async (dir) => {
+          const prefix = `${dir}/`;
+          for (const k of files.keys()) if (k.startsWith(prefix)) return false;
+          for (const d of dirs) if (d.startsWith(prefix)) return false;
+          return true;
+        },
+        mkdir: async (d) => {
+          dirs.add(d);
+        },
+        write: async (f, c) => {
+          files.set(f, c);
+        },
+      };
+
+      const folder = `Finances/${mode}-${period}`;
+      const res = await scaffoldLedger(adapter, folder, {
+        mode,
+        period,
+        title: `TEST_${mode}_${period}`,
+        currency: "USD",
+        year: "2026",
+      });
+      assert.equal(res.created, true);
+
+      if (period === "yearly") {
+        assert.ok(files.has(`${folder}/bills/2026.bean`));
+        assert.ok(!files.has(`${folder}/bills/2026/202601.bean`));
+      } else {
+        assert.ok(!files.has(`${folder}/bills/2026.bean`));
+        assert.ok(!dirs.has(`${folder}/bills`));
+      }
+
+      const raw = await parseBeancountFile(res.mainFile, async (p) => files.get(p) ?? null);
+      assert.equal(raw.errors.length, 0, `${mode}/${period}: ${JSON.stringify(raw.errors)}`);
+
+      const ledger = buildLedgerData(raw, {
+        id: `${mode}-${period}`,
+        name: "Test",
+        mainFile: res.mainFile,
+      });
+      assert.equal(ledger.operatingCurrency, "USD");
+
+      if (mode === "demo") {
+        assert.equal(ledger.availableMonths.length, 12);
+        assert.ok(
+          ledger.balanceChecks.every((c) => c.ok),
+          `${mode}/${period} balance checks failed`
+        );
+      }
+    }
+  }
+});
+
+test("formatBeancountDocument aligns amounts, preserves CRLF/comments, and is idempotent", () => {
+  const input = [
+    "; Header comment",
+    '2026-08-01 * "Cafe" "Morning"',
+    "\tExpenses:Food 25.50 CNY ; latte",
+    "\tAssets:Bank:Checking -25.50 CNY",
+    "",
+    '2026-08-02 * "Market" "Auto"',
+    "\tExpenses:Home 100.00 CNY",
+    "\tAssets:Bank:Checking",
+  ].join("\r\n");
+
+  const formatted = formatBeancountDocument(input);
+  assert.ok(formatted.includes("\r\n"));
+  assert.ok(formatted.includes("; latte"));
+
+  const lines = formatted.split("\r\n");
+  const cnyIdx1 = lines[2].indexOf("CNY");
+  const cnyIdx2 = lines[3].indexOf("CNY");
+  assert.equal(cnyIdx1, cnyIdx2, `Expected aligned CNY column:\n${formatted}`);
+  assert.ok(lines[7].trim() === "Assets:Bank:Checking");
+
+  // Idempotent
+  assert.equal(formatBeancountDocument(formatted), formatted);
+});
+
+test("lintBeancountDocument detects unbalanced, multi-elided, undefined, closed accounts, and bad directives", async () => {
+  const accounts = new Map([
+    [
+      "Assets:Checking",
+      {
+        name: "Assets:Checking",
+        kind: "Assets" as const,
+        openDate: "2026-01-01",
+        currencies: ["CNY"],
+        displayName: "活期",
+        meta: {},
+        filePath: "accounts.bean",
+        lineNumber: 1,
+      },
+    ],
+    [
+      "Expenses:Food",
+      {
+        name: "Expenses:Food",
+        kind: "Expenses" as const,
+        openDate: "2026-01-01",
+        currencies: ["CNY"],
+        displayName: "餐饮",
+        meta: {},
+        filePath: "accounts.bean",
+        lineNumber: 2,
+      },
+    ],
+    [
+      "Assets:Old",
+      {
+        name: "Assets:Old",
+        kind: "Assets" as const,
+        openDate: "2025-01-01",
+        closeDate: "2026-05-01",
+        currencies: ["CNY"],
+        displayName: "旧卡",
+        meta: {},
+        filePath: "accounts.bean",
+        lineNumber: 3,
+      },
+    ],
+  ]);
+
+  // Valid balanced
+  const okText = [
+    '2026-06-01 * "Cafe" "Tea"',
+    "\tExpenses:Food 20.00 CNY",
+    "\tAssets:Checking -20.00 CNY",
+  ].join("\n");
+  assert.equal(lintBeancountDocument(okText, accounts).length, 0);
+
+  // Unbalanced error
+  const unbalText = [
+    '2026-06-01 * "Cafe" "Tea"',
+    "\tExpenses:Food 20.00 CNY",
+    "\tAssets:Checking -15.00 CNY",
+  ].join("\n");
+  const unbalDiags = lintBeancountDocument(unbalText, accounts);
+  assert.equal(unbalDiags.length, 1);
+  assert.equal(unbalDiags[0].severity, "error");
+  assert.ok(unbalDiags[0].message.includes("借贷不平衡"));
+
+  // >1 elided error
+  const multiElided = [
+    '2026-06-01 * "Cafe" "Tea"',
+    "\tExpenses:Food",
+    "\tAssets:Checking",
+  ].join("\n");
+  const elidedDiags = lintBeancountDocument(multiElided, accounts);
+  assert.equal(elidedDiags.length, 1);
+  assert.equal(elidedDiags[0].severity, "error");
+
+  // Undefined + closed warnings
+  const warnText = [
+    '2026-06-01 * "Shop" "Misc"',
+    "\tExpenses:Unknown 10.00 CNY",
+    "\tAssets:Old -10.00 CNY",
+  ].join("\n");
+  const warnDiags = lintBeancountDocument(warnText, accounts);
+  assert.equal(warnDiags.length, 2);
+  assert.ok(warnDiags.every((d) => d.severity === "warning"));
+
+  // Bad top-level directive
+  const badDir = lintBeancountDocument("this is invalid", accounts);
+  assert.equal(badDir.length, 1);
+  assert.equal(badDir[0].severity, "error");
+});
+
+test("computeAnalytics builds netWorthHistory, income/expense trees, and computeAccountDetail", async () => {
+  const files: Record<string, string> = {
+    "nw/main.bean": [
+      'option "operating_currency" "CNY"',
+      "2026-01-01 open Equity:Opening-Balances",
+      "2026-01-01 open Assets:Checking CNY",
+      "2026-01-01 open Liabilities:Card CNY",
+      "2026-01-01 open Income:Salary CNY",
+      "2026-01-01 open Expenses:Food:Lunch CNY",
+      "2026-01-01 open Expenses:Food:Coffee CNY",
+      "2026-01-01 open Expenses:Rent CNY",
+      '2026-01-05 * "Employer" "Jan Salary"',
+      "\tAssets:Checking 10000.00 CNY",
+      "\tIncome:Salary -10000.00 CNY",
+      '2026-01-10 * "Cafe" "Lunch" #dining',
+      "\tExpenses:Food:Lunch 60.00 CNY",
+      "\tLiabilities:Card -60.00 CNY",
+      '2026-02-05 * "Employer" "Feb Salary"',
+      "\tAssets:Checking 10000.00 CNY",
+      "\tIncome:Salary -10000.00 CNY",
+      '2026-02-08 * "Cafe" "Coffee" #dining',
+      "\tExpenses:Food:Coffee 30.00 CNY",
+      "\tLiabilities:Card -30.00 CNY",
+      '2026-02-15 * "Landlord" "Rent"',
+      "\tExpenses:Rent 3000.00 CNY",
+      "\tAssets:Checking -3000.00 CNY",
+      "2026-02-28 balance Assets:Checking 17000.00 CNY",
+    ].join("\n"),
+  };
+
+  const raw = await parseBeancountFile("nw/main.bean", makeMemoryReader(files));
+  assert.equal(raw.errors.length, 0);
+  const ledger = buildLedgerData(raw, {
+    id: "nw",
+    name: "NW",
+    mainFile: "nw/main.bean",
+  });
+
+  const analytics = computeAnalytics(ledger, {
+    period: "year",
+    selectedYear: 2026,
+    selectedMonth: "2026-02",
+    anomalyThreshold: 500,
+    anomalyMultiplier: 3,
+  });
+
+  assert.equal(analytics.netWorthHistory.length, 2);
+  assert.equal(analytics.netWorthHistory[0].month, "2026-01");
+  assert.equal(analytics.netWorthHistory[0].netWorth, 9940);
+  assert.equal(analytics.netWorthHistory[1].month, "2026-02");
+  assert.equal(analytics.netWorthHistory[1].assets, 17000);
+  assert.equal(analytics.netWorthHistory[1].liabilities, 90);
+  assert.equal(analytics.netWorthHistory[1].netWorth, 16910);
+
+  // Tree rollup: Expenses:Food rolls up Lunch + Coffee
+  const foodNode = analytics.expenseTree.find((n) => n.account === "Expenses:Food");
+  assert.ok(foodNode);
+  assert.equal(foodNode.amount, 90);
+  assert.equal(foodNode.children.length, 2);
+  assert.equal(analytics.incomeTree.length, 1);
+  assert.equal(analytics.incomeTree[0].amount, 20000);
+
+  // Account detail
+  const detail = computeAccountDetail(ledger, "Assets:Checking");
+  assert.equal(detail.currentBalance, 17000);
+  assert.equal(detail.totalInflow, 20000);
+  assert.equal(detail.totalOutflow, 3000);
+  assert.equal(detail.monthlyBalances.length, 2);
+  assert.equal(detail.lastBalanceCheck?.ok, true);
+  assert.equal(detail.recentTransactions.length, 3);
+  assert.equal(detail.recentTransactions[0].tx.date, "2026-02-15");
+
+  // Monthly comparison (2026-02 vs 2026-01), pace, tagBreakdown, debtRatio, reconcile metadata
+  const feb = computeAnalytics(ledger, {
+    period: "month",
+    selectedYear: 2026,
+    selectedMonth: "2026-02",
+    anomalyThreshold: 500,
+    anomalyMultiplier: 3,
+  });
+  assert.ok(feb.comparison);
+  assert.equal(feb.comparison.prevLabel, "2026-01");
+  assert.equal(feb.comparison.prevNetWorth, 9940);
+  assert.equal(feb.comparison.netWorthDelta, 6970);
+  assert.equal(feb.comparison.prevIncome, 10000);
+  assert.equal(feb.comparison.prevExpense, 60);
+  assert.equal(feb.expenseTree[0]?.account, "Expenses:Rent");
+  const febFood = feb.expenseTree.find((n) => n.account === "Expenses:Food");
+  assert.equal(febFood?.prevAmount, 60);
+  assert.equal(febFood?.delta, -30);
+
+  assert.equal(feb.pace.expenseTxCount, 2);
+  assert.equal(feb.pace.maxTxExpense, 3000);
+  assert.equal(feb.tagBreakdown.length, 1);
+  assert.equal(feb.tagBreakdown[0].tag, "dining");
+  assert.equal(feb.tagBreakdown[0].amount, 30);
+  assert.ok(Math.abs(feb.debtRatio - 90 / 17000) < 1e-6);
+
+  const chkBal = feb.balanceAccounts.find((a) => a.account === "Assets:Checking");
+  assert.equal(chkBal?.lastCheckDate, "2026-02-28");
+  assert.equal(chkBal?.lastCheckOk, true);
+  assert.equal(feb.failedBalanceCheckCount, 0);
 });

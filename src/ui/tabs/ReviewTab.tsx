@@ -13,6 +13,7 @@ interface ReviewTabProps {
   onBatchUpdate: (updates: PostingAccountUpdate[]) => Promise<void>;
   onUndo: () => Promise<void>;
   onOpenQuickEntry: () => void;
+  onEditTransaction: (tx: Transaction) => void;
   onOpenSource: (tx: Transaction) => void;
 }
 
@@ -33,6 +34,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
   onBatchUpdate,
   onUndo,
   onOpenQuickEntry,
+  onEditTransaction,
   onOpenSource,
 }) => {
   const [selectedMerchant, setSelectedMerchant] = useState<string>("");
@@ -220,7 +222,15 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
                             ))}
                           </select>
                         </td>
-                        <td>
+                        <td className="bcs-row-actions">
+                          {!item.tx.isSynthetic && (
+                            <button
+                              className="bcs-btn-link"
+                              onClick={() => onEditTransaction(item.tx)}
+                            >
+                              编辑
+                            </button>
+                          )}
                           <button
                             className="bcs-btn-link"
                             onClick={() => onOpenSource(item.tx)}
