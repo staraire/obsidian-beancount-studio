@@ -17,6 +17,12 @@ import {
   type CsvDetectionResult,
   type ImportPreviewRow,
 } from "../../importer/csvImporter";
+import {
+  applyDegRules,
+  parseDegYaml,
+  type DegConfig,
+  type DegRule,
+} from "../../importer/degRules";
 import { getAccountLabel } from "../../analytics/metrics";
 import { formatMoney } from "../format";
 import { AccountSearchInput } from "./AccountSearchInput";
@@ -25,12 +31,15 @@ interface ImportCsvModalOptions {
   ledger: LedgerData;
   accountAliases: Record<string, string>;
   vaultCsvFiles: string[];
+  ledgerRuleFiles: string[];
   categoryRules: ImportCategoryRule[];
   accountMaps: ImportAccountMapRule[];
   onSaveRules: (
     categoryRules: ImportCategoryRule[],
     accountMaps: ImportAccountMapRule[]
   ) => Promise<void>;
+  onAppendRuleToYaml: (yamlPath: string, rule: DegRule) => Promise<void>;
+  onOpenRuleFile: (yamlPath: string) => void;
   onImport: (drafts: TransactionDraft[]) => Promise<void>;
 }
 
@@ -83,9 +92,12 @@ const ImportCsvContent: React.FC<ContentProps> = ({
   ledger,
   accountAliases,
   vaultCsvFiles,
+  ledgerRuleFiles,
   categoryRules: initialCatRules,
   accountMaps: initialAccMaps,
   onSaveRules,
+  onAppendRuleToYaml,
+  onOpenRuleFile,
   onImport,
   onClose,
 }) => {
@@ -139,6 +151,8 @@ const ImportCsvContent: React.FC<ContentProps> = ({
 
   const [catRules, setCatRules] = useState<ImportCategoryRule[]>(initialCatRules);
   const [accMaps, setAccMaps] = useState<ImportAccountMapRule[]>(initialAccMaps);
+  const [selectedRuleFile, setSelectedRuleFile] = useState<string>("");
+  const [degConfig, setDegConfig] = useState<DegConfig | undefined>(undefined);
   const [newKw, setNewKw] = useState("");
   const [newKwAcct, setNewKwAcct] = useState(
     expenseAccounts[0]?.name || "Expenses:Food"
@@ -149,6 +163,29 @@ const ImportCsvContent: React.FC<ContentProps> = ({
     "all" | "selected" | "dup" | "uncat"
   >("all");
   const [busy, setBusy] = useState(false);
+
+  const loadRuleFile = async (yamlPath: string) => {
+    setSelectedRuleFile(yamlPath);
+    if (!yamlPath) {
+      setDegConfig(undefined);
+      return;
+    }
+    try {
+      const content = await app.vault.adapter.read(yamlPath);
+      const parsed = parseDegYaml(content);
+      setDegConfig(parsed);
+      if (parsed.defaultMinusAccount) {
+        setDefaultPayment(parsed.defaultMinusAccount);
+      }
+      if (parsed.defaultPlusAccount) {
+        setDefaultExpense(parsed.defaultPlusAccount);
+      }
+      new Notice(`已加载规则文件（${parsed.rules.length} 条规则）`);
+    } catch (err) {
+      setDegConfig(undefined);
+      new Notice(`读取规则文件失败: ${(err as Error).message}`);
+    }
+  };
 
   const loadCsvText = (name: string, text: string) => {
     const rows = parseCsvRows(text);
@@ -161,6 +198,19 @@ const ImportCsvContent: React.FC<ContentProps> = ({
     setDetection(det);
     setMapping(det.mapping);
     new Notice(`已识别为「${PRESET_LABEL[det.preset]}」，共 ${det.dataRows.length} 行数据`);
+
+    // Auto-select matching per-ledger YAML rule file
+    if (ledgerRuleFiles.length > 0) {
+      let autoMatch = "";
+      if (det.preset === "alipay") {
+        autoMatch = ledgerRuleFiles.find((p) => /alipay/i.test(p)) || "";
+      } else if (det.preset === "wechat") {
+        autoMatch = ledgerRuleFiles.find((p) => /wechat/i.test(p)) || "";
+      }
+      if (autoMatch) {
+        void loadRuleFile(autoMatch);
+      }
+    }
   };
 
   const handleLocalFile = async (file: File) => {
@@ -198,12 +248,30 @@ const ImportCsvContent: React.FC<ContentProps> = ({
       next.push({ id: `map-${Date.now()}-${Math.random()}`, methodKeyword, account });
     }
     setAccMaps(next);
-    await onSaveRules(catRules, next);
+    if (selectedRuleFile) {
+      await onAppendRuleToYaml(selectedRuleFile, {
+        method: methodKeyword,
+        fullMatch: false,
+        methodAccount: account,
+      });
+      await loadRuleFile(selectedRuleFile);
+    } else {
+      await onSaveRules(catRules, next);
+    }
   };
 
   const addCategoryRule = async () => {
     const kw = newKw.trim();
     if (!kw || !newKwAcct.trim()) return;
+    if (selectedRuleFile) {
+      await onAppendRuleToYaml(selectedRuleFile, {
+        peer: kw,
+        targetAccount: newKwAcct.trim(),
+      });
+      setNewKw("");
+      await loadRuleFile(selectedRuleFile);
+      return;
+    }
     const next: ImportCategoryRule[] = [
       ...catRules,
       { id: `rule-${Date.now()}`, keyword: kw, account: newKwAcct.trim(), direction: "any" },
@@ -233,6 +301,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
       categoryRules: catRules,
       accountMaps: accMaps,
       existingTransactions: ledger.rawTransactions,
+      degConfig,
     });
     setPreviewRows(rows);
     setStep(3);
@@ -382,6 +451,42 @@ const ImportCsvContent: React.FC<ContentProps> = ({
 
       {step === 2 && detection && mapping && (
         <div className="bcs-onboard-body">
+          {ledgerRuleFiles.length > 0 && (
+            <div className="bcs-card">
+              <div className="bcs-card-header">
+                <h3>当前账本规则文件 (double-entry-generator YAML)</h3>
+                {selectedRuleFile && (
+                  <button
+                    type="button"
+                    className="bcs-btn-link"
+                    onClick={() => onOpenRuleFile(selectedRuleFile)}
+                  >
+                    打开规则文件
+                  </button>
+                )}
+              </div>
+              <div className="bcs-rule-row">
+                <select
+                  className="bcs-select"
+                  value={selectedRuleFile}
+                  onChange={(e) => void loadRuleFile(e.target.value)}
+                >
+                  <option value="">（不使用 YAML 规则文件）</option>
+                  {ledgerRuleFiles.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
+                <span className="bcs-muted">
+                  {degConfig
+                    ? `已加载 ${degConfig.rules.length} 条规则（修改下方映射将自动追加到该文件）`
+                    : "未启用 YAML 规则，将使用插件内规则"}
+                </span>
+              </div>
+            </div>
+          )}
+
           <div className="bcs-card">
             <div className="bcs-card-header">
               <h3>列映射（{PRESET_LABEL[detection.preset]}）</h3>
@@ -458,15 +563,32 @@ const ImportCsvContent: React.FC<ContentProps> = ({
               </div>
               <div className="bcs-rule-list">
                 {detectedMethods.map((method) => {
-                  const matched = accMaps.find((r) =>
-                    method.toLowerCase().includes(r.methodKeyword.toLowerCase())
-                  );
+                  const degMatch = degConfig
+                    ? applyDegRules(
+                        {
+                          rawType: "",
+                          rawCategory: "",
+                          peer: "",
+                          item: "",
+                          method,
+                          amount: 0,
+                          time: "",
+                        },
+                        degConfig.rules
+                      )
+                    : null;
+                  const matchedAcct =
+                    degMatch?.methodAccount ||
+                    accMaps.find((r) =>
+                      method.toLowerCase().includes(r.methodKeyword.toLowerCase())
+                    )?.account ||
+                    "";
                   return (
                     <div key={method} className="bcs-rule-row">
                       <span className="bcs-mono">{method}</span>
                       <select
                         className="bcs-select"
-                        value={matched?.account ?? ""}
+                        value={matchedAcct}
                         onChange={(e) => {
                           if (e.target.value) {
                             void setMethodAccount(method, e.target.value);

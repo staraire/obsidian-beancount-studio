@@ -4,6 +4,7 @@ import type {
   Transaction,
   TransactionDraft,
 } from "../types";
+import { applyDegRules, type DegConfig } from "./degRules";
 
 export type CsvPresetId = "wechat" | "alipay" | "custom";
 export type ImportDirection = "expense" | "income" | "transfer";
@@ -36,6 +37,7 @@ export interface ImportPreviewOptions {
   categoryRules: ImportCategoryRule[];
   accountMaps: ImportAccountMapRule[];
   existingTransactions: Transaction[];
+  degConfig?: DegConfig;
 }
 
 export interface ImportPreviewRow {
@@ -246,6 +248,12 @@ function normalizeDate(raw: string): string {
   return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
 }
 
+function extractTimeHHMM(raw: string): string {
+  const m = /(\d{1,2}):(\d{2})/.exec(raw.trim());
+  if (!m) return "";
+  return `${m[1].padStart(2, "0")}:${m[2]}`;
+}
+
 function parseAmount(raw: string): number {
   const cleaned = raw.replace(/[¥￥$,\s]/g, "");
   const num = Number(cleaned);
@@ -308,7 +316,9 @@ export function buildImportPreview(
   const preview: ImportPreviewRow[] = [];
 
   dataRows.forEach((row, idx) => {
-    const date = normalizeDate(getCell(row, mapping.dateCol));
+    const rawDateStr = getCell(row, mapping.dateCol);
+    const date = normalizeDate(rawDateStr);
+    const rawTime = extractTimeHHMM(rawDateStr);
     const amtRaw = parseAmount(getCell(row, mapping.amountCol));
     if (!date || Number.isNaN(amtRaw) || Math.abs(amtRaw) < 0.005) {
       return;
@@ -326,9 +336,26 @@ export function buildImportPreview(
 
     const closedReason = isClosedStatus(rawStatus);
 
-    // Match payment account via saved method rules
-    let paymentAccount = options.defaultPaymentAccount;
-    if (method) {
+    // 1. Apply double-entry-generator YAML rules first (if loaded for this ledger)
+    const degRes = options.degConfig
+      ? applyDegRules(
+          {
+            rawType: rawDir,
+            rawCategory,
+            peer: payee,
+            item: narration,
+            method,
+            amount: absAmt,
+            time: rawTime,
+          },
+          options.degConfig.rules
+        )
+      : null;
+
+    // Match payment account: DEG YAML -> plugin accountMaps -> default
+    let paymentAccount =
+      degRes?.methodAccount || options.defaultPaymentAccount;
+    if (!degRes?.methodAccount && method) {
       const mLower = method.toLowerCase();
       const matchedMap = options.accountMaps.find(
         (r) =>
@@ -338,29 +365,33 @@ export function buildImportPreview(
       if (matchedMap) paymentAccount = matchedMap.account;
     }
 
-    // Match category account via saved keyword rules
+    // Match category account: DEG YAML -> plugin categoryRules -> default
     let targetAccount =
-      direction === "income"
+      degRes?.targetAccount ||
+      (direction === "income"
         ? options.defaultIncomeAccount
         : direction === "transfer"
           ? options.defaultPaymentAccount
-          : options.defaultExpenseAccount;
-    let matchedRule = false;
-    const ruleHay = `${payee} ${narration} ${rawCategory}`.toLowerCase();
-    for (const rule of options.categoryRules) {
-      const kw = rule.keyword.trim().toLowerCase();
-      if (!kw) continue;
-      if (
-        rule.direction &&
-        rule.direction !== "any" &&
-        rule.direction !== direction
-      ) {
-        continue;
-      }
-      if (ruleHay.includes(kw)) {
-        targetAccount = rule.account;
-        matchedRule = true;
-        break;
+          : options.defaultExpenseAccount);
+    let matchedRule = Boolean(degRes?.targetAccount);
+
+    if (!matchedRule) {
+      const ruleHay = `${payee} ${narration} ${rawCategory}`.toLowerCase();
+      for (const rule of options.categoryRules) {
+        const kw = rule.keyword.trim().toLowerCase();
+        if (!kw) continue;
+        if (
+          rule.direction &&
+          rule.direction !== "any" &&
+          rule.direction !== direction
+        ) {
+          continue;
+        }
+        if (ruleHay.includes(kw)) {
+          targetAccount = rule.account;
+          matchedRule = true;
+          break;
+        }
       }
     }
 
@@ -381,11 +412,18 @@ export function buildImportPreview(
       }
     }
 
+    const hasExplicitDegPair =
+      Boolean(degRes?.targetAccount) &&
+      Boolean(degRes?.methodAccount) &&
+      degRes?.targetAccount !== degRes?.methodAccount;
+
     const skipReason = closedReason
       ? `状态: ${closedReason}`
-      : direction === "transfer"
-        ? "不计收支/转账"
-        : undefined;
+      : degRes?.ignore
+        ? "规则忽略 (ignore)"
+        : direction === "transfer" && !hasExplicitDegPair
+          ? "不计收支/转账"
+          : undefined;
 
     preview.push({
       rowIndex: idx,

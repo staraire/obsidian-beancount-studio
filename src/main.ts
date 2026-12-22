@@ -60,6 +60,7 @@ import {
 import { AccountDetailModal } from "./ui/components/AccountDetailModal";
 import { ImportCsvModal } from "./ui/components/ImportCsvModal";
 import { BeanSourceModal } from "./ui/components/BeanSourceModal";
+import { appendDegRuleToYaml, type DegRule } from "./importer/degRules";
 import type {
   AccountInfo,
   BalanceAssertionDraft,
@@ -438,21 +439,62 @@ export default class BeancountStudioPlugin extends Plugin {
       .sort((a, b) => a.localeCompare(b));
   }
 
+  listLedgerRuleFiles(mainFile: string): string[] {
+    const rootDir = dirname(normalizeMainFilePath(mainFile));
+    const prefix = rootDir ? `${rootDir}/` : "";
+    return this.app.vault
+      .getFiles()
+      .filter((f) => {
+        const ext = f.extension.toLowerCase();
+        if (ext !== "yaml" && ext !== "yml") return false;
+        if (prefix && !f.path.startsWith(prefix)) return false;
+        if (/^dashboards\.(yaml|yml)$/i.test(f.name)) return false;
+        return true;
+      })
+      .map((f) => f.path)
+      .sort((a, b) => {
+        const aCfg = /config_(alipay|wechat)/i.test(a) ? 0 : 1;
+        const bCfg = /config_(alipay|wechat)/i.test(b) ? 0 : 1;
+        if (aCfg !== bCfg) return aCfg - bCfg;
+        return a.localeCompare(b);
+      });
+  }
+
+  async appendRuleToYamlFile(yamlPath: string, rule: DegRule): Promise<void> {
+    const adapter = this.app.vault.adapter;
+    const prev = await adapter.read(yamlPath);
+    const next = appendDegRuleToYaml(prev, rule);
+    await adapter.write(yamlPath, next);
+    new Notice(`已将规则写入 ${yamlPath}`);
+  }
+
   openImportCsvModal(): void {
     if (!this.currentLedger) {
       new Notice("请先打开 Beancount Studio 并加载账本");
       return;
     }
+    const mainFile = this.currentLedger.config.mainFile;
     new ImportCsvModal(this.app, {
       ledger: this.currentLedger,
       accountAliases: this.settings.accountAliases,
-      vaultCsvFiles: this.listVaultCsvFiles(this.currentLedger.config.mainFile),
+      vaultCsvFiles: this.listVaultCsvFiles(mainFile),
+      ledgerRuleFiles: this.listLedgerRuleFiles(mainFile),
       categoryRules: this.settings.importCategoryRules,
       accountMaps: this.settings.importAccountMaps,
       onSaveRules: async (categoryRules, accountMaps) => {
         this.settings.importCategoryRules = categoryRules;
         this.settings.importAccountMaps = accountMaps;
         await this.saveSettings();
+      },
+      onAppendRuleToYaml: (yamlPath, rule) =>
+        this.appendRuleToYamlFile(yamlPath, rule),
+      onOpenRuleFile: (yamlPath) => {
+        const file = this.app.vault.getAbstractFileByPath(yamlPath);
+        if (file instanceof TFile) {
+          void this.app.workspace.getLeaf("tab").openFile(file);
+        } else {
+          this.openBeanFileAtLine(yamlPath, 1);
+        }
       },
       onImport: (drafts) => this.importCsvTransactions(drafts),
     }).open();

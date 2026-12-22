@@ -35,6 +35,12 @@ import {
   parseCsvRows,
 } from "../src/importer/csvImporter";
 import {
+  appendDegRuleToYaml,
+  applyDegRules,
+  matchTimeWindow,
+  parseDegYaml,
+} from "../src/importer/degRules";
+import {
   addAccountDirective,
   addOpeningBalance,
   closeAccountDirective,
@@ -1127,4 +1133,123 @@ test("csvImporter detects WeChat/Alipay presets, applies rules, deduplicates, an
     ].join("\n")
   );
   assert.equal(detectCsvPresetAndHeader(alipayRows).preset, "alipay");
+});
+
+test("degRules parses alipay/wechat YAML rules, applies last-match-wins, time windows, and ignore", () => {
+  const alipayYaml = [
+    "defaultMinusAccount: Assets:FIXME",
+    "defaultPlusAccount: Expenses:FIXME",
+    "defaultCurrency: CNY",
+    "alipay:",
+    "  rules:",
+    "    - type: 收入 # generic income",
+    "      targetAccount: Income:Other",
+    "      methodAccount: Assets:Alipay",
+    "    - type: 收入 # specific override",
+    "      item: 商品",
+    "      targetAccount: Income:Alipay:ShouKuanMa",
+    "      methodAccount: Assets:Alipay",
+    "    - category: 餐饮美食",
+    "      targetAccount: Expenses:CateringFruits",
+    "    - category: 投资理财",
+    "      ignore: true",
+    "    - method: 支付宝小荷包(消费荷包)",
+    "      fullMatch: false",
+    "      methodAccount: Assets:Web:Alipay:Purse:Consume",
+  ].join("\n");
+
+  const cfg = parseDegYaml(alipayYaml);
+  assert.equal(cfg.provider, "alipay");
+  assert.equal(cfg.defaultMinusAccount, "Assets:FIXME");
+  assert.equal(cfg.rules.length, 5);
+
+  // Generic + specific override (last-match-wins)
+  const incomeRes = applyDegRules(
+    {
+      rawType: "收入",
+      rawCategory: "其他",
+      peer: "客户",
+      item: "商品A",
+      method: "余额宝",
+      amount: 50,
+      time: "12:00",
+    },
+    cfg.rules
+  );
+  assert.equal(incomeRes.targetAccount, "Income:Alipay:ShouKuanMa");
+  assert.equal(incomeRes.methodAccount, "Assets:Alipay");
+
+  // Substring method match + category match
+  const foodRes = applyDegRules(
+    {
+      rawType: "支出",
+      rawCategory: "餐饮美食",
+      peer: "美团",
+      item: "外卖",
+      method: "支付宝小荷包(消费荷包)&红包",
+      amount: 32,
+      time: "12:30",
+    },
+    cfg.rules
+  );
+  assert.equal(foodRes.targetAccount, "Expenses:CateringFruits");
+  assert.equal(foodRes.methodAccount, "Assets:Web:Alipay:Purse:Consume");
+  assert.equal(foodRes.ignore, false);
+
+  // Ignore rule
+  const ignoreRes = applyDegRules(
+    {
+      rawType: "不计收支",
+      rawCategory: "投资理财",
+      peer: "基金",
+      item: "买入",
+      method: "余额宝",
+      amount: 1000,
+      time: "15:00",
+    },
+    cfg.rules
+  );
+  assert.equal(ignoreRes.ignore, true);
+
+  // Time windows including cross-midnight
+  assert.equal(matchTimeWindow("12:30", "11:00-15:00"), true);
+  assert.equal(matchTimeWindow("16:00", "11:00-15:00"), false);
+  assert.equal(matchTimeWindow("23:58", "23:55-00:10"), true);
+  assert.equal(matchTimeWindow("00:05", "23:55-00:10"), true);
+  assert.equal(matchTimeWindow("12:00", "23:55-00:10"), false);
+
+  // End-to-end buildImportPreview using degConfig
+  const rows = parseCsvRows(
+    [
+      "交易时间,交易分类,交易对方,对方账号,商品说明,收/支,金额,收/付款方式,交易状态,交易订单号,商家订单号,备注",
+      "2026-08-10 12:15:00,餐饮美食,瑞幸咖啡,r@x,拿铁,支出,18.00,支付宝小荷包(消费荷包)&红包,交易成功,ALI9001,S1,/",
+      "2026-08-10 15:00:00,投资理财,蚂蚁基金,f@x,买入,不计收支,500.00,余额宝,交易成功,ALI9002,S2,/",
+    ].join("\n")
+  );
+  const det = detectCsvPresetAndHeader(rows);
+  const preview = buildImportPreview(det.dataRows, det.mapping, {
+    currency: "CNY",
+    defaultPaymentAccount: "Assets:FIXME",
+    defaultExpenseAccount: "Expenses:FIXME",
+    defaultIncomeAccount: "Income:Other",
+    categoryRules: [],
+    accountMaps: [],
+    existingTransactions: [],
+    degConfig: cfg,
+  });
+  assert.equal(preview[0].selected, true);
+  assert.equal(preview[0].paymentAccount, "Assets:Web:Alipay:Purse:Consume");
+  assert.equal(preview[0].targetAccount, "Expenses:CateringFruits");
+  assert.equal(preview[1].selected, false);
+  assert.ok(preview[1].skipReason?.includes("ignore"));
+
+  // Append rule round-trip
+  const updatedYaml = appendDegRuleToYaml(alipayYaml, {
+    method: "招商银行储蓄卡(3967)",
+    fullMatch: false,
+    methodAccount: "Assets:Bank:CN:CMB:C3967",
+  });
+  const cfg2 = parseDegYaml(updatedYaml);
+  assert.equal(cfg2.rules.length, 6);
+  assert.equal(cfg2.rules[5].methodAccount, "Assets:Bank:CN:CMB:C3967");
 });
