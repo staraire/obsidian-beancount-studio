@@ -30,7 +30,10 @@ export function ChartCanvas<T extends ChartType = ChartType>({
     const baseConfig = config as unknown as ChartConfiguration;
     const baseOptions = (baseConfig.options ?? {}) as Record<string, unknown>;
     const basePlugins = (baseOptions.plugins ?? {}) as Record<string, unknown>;
+    const baseLegend = (basePlugins.legend ?? {}) as Record<string, unknown>;
+    const baseTooltip = (basePlugins.tooltip ?? {}) as Record<string, unknown>;
     const baseScales = baseOptions.scales as Record<string, unknown> | undefined;
+    const isDoughnut = baseConfig.type === "doughnut" || baseConfig.type === "pie";
 
     const mergedConfig: ChartConfiguration = {
       ...baseConfig,
@@ -38,23 +41,66 @@ export function ChartCanvas<T extends ChartType = ChartType>({
         responsive: true,
         maintainAspectRatio: false,
         color: textMuted,
+        ...(isDoughnut
+          ? {}
+          : {
+              interaction: {
+                mode: "index",
+                intersect: false,
+              },
+            }),
         ...baseOptions,
         plugins: {
-          legend: {
-            labels: { color: textMuted, boxWidth: 12, padding: 12 },
-          },
           ...basePlugins,
+          legend: {
+            ...baseLegend,
+            labels: {
+              color: textMuted,
+              usePointStyle: true,
+              pointStyle: "circle",
+              boxWidth: 8,
+              boxHeight: 8,
+              padding: 14,
+              font: { size: 12 },
+              ...((baseLegend.labels as object) ?? {}),
+            },
+          },
+          tooltip: {
+            padding: 10,
+            cornerRadius: 8,
+            boxPadding: 4,
+            usePointStyle: true,
+            ...baseTooltip,
+          },
         },
         scales: baseScales
           ? Object.fromEntries(
-              Object.entries(baseScales).map(([key, scale]) => [
-                key,
-                {
-                  grid: { color: borderCol },
-                  ticks: { color: textMuted },
-                  ...(scale as object),
-                },
-              ])
+              Object.entries(baseScales).map(([key, scale]) => {
+                const s = (scale ?? {}) as Record<string, unknown>;
+                return [
+                  key,
+                  {
+                    ...s,
+                    border: {
+                      display: false,
+                      ...((s.border as object) ?? {}),
+                    },
+                    grid:
+                      key === "x"
+                        ? { display: false, ...((s.grid as object) ?? {}) }
+                        : {
+                            color: borderCol,
+                            drawTicks: false,
+                            ...((s.grid as object) ?? {}),
+                          },
+                    ticks: {
+                      color: textMuted,
+                      padding: 6,
+                      ...((s.ticks as object) ?? {}),
+                    },
+                  },
+                ];
+              })
             )
           : undefined,
       } as ChartConfiguration["options"],
