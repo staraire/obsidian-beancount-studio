@@ -457,8 +457,8 @@ export default class BeancountStudioPlugin extends Plugin {
         const aInRules = a.startsWith(rulesPrefix) ? 0 : 1;
         const bInRules = b.startsWith(rulesPrefix) ? 0 : 1;
         if (aInRules !== bInRules) return aInRules - bInRules;
-        const aCfg = /config_(alipay|wechat)/i.test(a) ? 0 : 1;
-        const bCfg = /config_(alipay|wechat)/i.test(b) ? 0 : 1;
+        const aCfg = /(^|\/)(config_)?(alipay|wechat)\.(yaml|yml)$/i.test(a) ? 0 : 1;
+        const bCfg = /(^|\/)(config_)?(alipay|wechat)\.(yaml|yml)$/i.test(b) ? 0 : 1;
         if (aCfg !== bCfg) return aCfg - bCfg;
         return a.localeCompare(b);
       });

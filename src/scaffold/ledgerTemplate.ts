@@ -216,7 +216,7 @@ export function getStarterLedgerFiles(
 
 function getStarterRuleFiles(currency: string, title: string): Record<string, string> {
   return {
-    "rules/config_alipay.yaml": [
+    "rules/alipay.yaml": [
       `defaultMinusAccount: Assets:Wallet:Digital`,
       `defaultPlusAccount: Expenses:Uncategorized`,
       `defaultCurrency: ${currency}`,
@@ -238,7 +238,7 @@ function getStarterRuleFiles(currency: string, title: string): Record<string, st
       "      ignore: true",
       "",
     ].join("\n"),
-    "rules/config_wechat.yaml": [
+    "rules/wechat.yaml": [
       `defaultMinusAccount: Assets:Wallet:Digital`,
       `defaultPlusAccount: Expenses:Uncategorized`,
       `defaultCurrency: ${currency}`,

@@ -463,7 +463,7 @@ const OnboardingWizard: React.FC<WizardProps> = ({
                   <div className="bcs-tree-item bcs-tree-l1">
                     📁 rules/{" "}
                     <span className="bcs-tree-note">
-                      config_alipay.yaml · config_wechat.yaml
+                      alipay.yaml · wechat.yaml
                     </span>
                   </div>
                   <div className="bcs-tree-item bcs-tree-l1 bcs-muted">
