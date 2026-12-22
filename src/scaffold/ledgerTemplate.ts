@@ -210,7 +210,49 @@ export function getStarterLedgerFiles(
     files[`bills/${year}.bean`] = starterTxLines.join("\n");
   }
 
+  Object.assign(files, getStarterRuleFiles(currency, title));
   return files;
+}
+
+function getStarterRuleFiles(currency: string, title: string): Record<string, string> {
+  return {
+    "rules/config_alipay.yaml": [
+      `defaultMinusAccount: Assets:Wallet:Digital`,
+      `defaultPlusAccount: Expenses:Uncategorized`,
+      `defaultCurrency: ${currency}`,
+      `title: ${title || "MY_LEDGER"}`,
+      "alipay:",
+      "  rules:",
+      "    - type: 收入",
+      "      targetAccount: Income:Other",
+      "      methodAccount: Assets:Wallet:Digital",
+      "    - category: 餐饮美食",
+      "      targetAccount: Expenses:Food",
+      "    - category: 交通出行",
+      "      targetAccount: Expenses:Transport",
+      "    - category: 日用百货",
+      "      targetAccount: Expenses:DailyGoods",
+      "    - category: 医疗健康",
+      "      targetAccount: Expenses:HealthCare",
+      "    - category: 投资理财",
+      "      ignore: true",
+      "",
+    ].join("\n"),
+    "rules/config_wechat.yaml": [
+      `defaultMinusAccount: Assets:Wallet:Digital`,
+      `defaultPlusAccount: Expenses:Uncategorized`,
+      `defaultCurrency: ${currency}`,
+      `title: ${title || "MY_LEDGER"}`,
+      "wechat:",
+      "  rules:",
+      "    - type: 收入",
+      "      targetAccount: Income:Other",
+      "      methodAccount: Assets:Wallet:Digital",
+      "    - method: 零钱",
+      "      methodAccount: Assets:Wallet:Digital",
+      "",
+    ].join("\n"),
+  };
 }
 
 function round2(n: number): number {
@@ -510,6 +552,7 @@ export function getDemoLedgerFiles(
     delete files["bills/template.bean"];
     files["main.bean"] = `${files["main.bean"]}\n${combinedLines.join("\n")}`;
   }
+  Object.assign(files, getStarterRuleFiles(currency, title));
   return files;
 }
 
@@ -574,6 +617,7 @@ export async function scaffoldLedger(
     joinPath(rootDir, "accounts"),
     ...(period !== "single" ? [joinPath(rootDir, "bills")] : []),
     ...(period === "monthly" ? [joinPath(rootDir, `bills/${year}`)] : []),
+    joinPath(rootDir, "rules"),
     joinPath(rootDir, "datas/csv"),
     joinPath(rootDir, "datas/bean"),
     joinPath(rootDir, "importers"),

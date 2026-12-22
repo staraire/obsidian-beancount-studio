@@ -442,6 +442,7 @@ export default class BeancountStudioPlugin extends Plugin {
   listLedgerRuleFiles(mainFile: string): string[] {
     const rootDir = dirname(normalizeMainFilePath(mainFile));
     const prefix = rootDir ? `${rootDir}/` : "";
+    const rulesPrefix = rootDir ? `${rootDir}/rules/` : "rules/";
     return this.app.vault
       .getFiles()
       .filter((f) => {
@@ -453,6 +454,9 @@ export default class BeancountStudioPlugin extends Plugin {
       })
       .map((f) => f.path)
       .sort((a, b) => {
+        const aInRules = a.startsWith(rulesPrefix) ? 0 : 1;
+        const bInRules = b.startsWith(rulesPrefix) ? 0 : 1;
+        if (aInRules !== bInRules) return aInRules - bInRules;
         const aCfg = /config_(alipay|wechat)/i.test(a) ? 0 : 1;
         const bCfg = /config_(alipay|wechat)/i.test(b) ? 0 : 1;
         if (aCfg !== bCfg) return aCfg - bCfg;
