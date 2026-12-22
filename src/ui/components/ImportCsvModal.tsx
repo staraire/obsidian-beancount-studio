@@ -39,6 +39,11 @@ interface ImportCsvModalOptions {
     accountMaps: ImportAccountMapRule[]
   ) => Promise<void>;
   onAppendRuleToYaml: (yamlPath: string, rule: DegRule) => Promise<void>;
+  onUpdateRuleInYaml: (
+    yamlPath: string,
+    ruleIndex: number,
+    rule: DegRule
+  ) => Promise<void>;
   onRemoveRuleFromYaml: (yamlPath: string, ruleIndex: number) => Promise<void>;
   onOpenRuleFile: (yamlPath: string) => void;
   onInitRuleFiles: () => Promise<string[]>;
@@ -99,6 +104,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
   accountMaps: initialAccMaps,
   onSaveRules,
   onAppendRuleToYaml,
+  onUpdateRuleInYaml,
   onRemoveRuleFromYaml,
   onOpenRuleFile,
   onInitRuleFiles,
@@ -158,9 +164,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
   const [ruleFiles, setRuleFiles] = useState<string[]>(ledgerRuleFiles);
   const [selectedRuleFile, setSelectedRuleFile] = useState<string>("");
   const [degConfig, setDegConfig] = useState<DegConfig | undefined>(undefined);
-  const [newKwField, setNewKwField] = useState<"peer" | "item" | "category">(
-    "peer"
-  );
+  const [newKwField, setNewKwField] = useState<"peer" | "item">("peer");
   const [newKw, setNewKw] = useState("");
   const [newKwAcct, setNewKwAcct] = useState(
     expenseAccounts[0]?.name || "Expenses:Food"
@@ -266,6 +270,78 @@ const ImportCsvContent: React.FC<ContentProps> = ({
     }
     return Array.from(set).sort().slice(0, 20);
   }, [detection, mapping]);
+
+  const detectedCategories = useMemo(() => {
+    if (!detection || !mapping || mapping.categoryCol < 0) return [];
+    const set = new Set<string>();
+    for (const r of detection.dataRows) {
+      const val = (r[mapping.categoryCol] ?? "").trim();
+      if (val && val !== "/" && val !== "-") set.add(val);
+    }
+    return Array.from(set).sort().slice(0, 30);
+  }, [detection, mapping]);
+
+  const setCategoryMapping = async (category: string, value: string) => {
+    if (!value) return;
+    if (selectedRuleFile) {
+      const existingIdx = degConfig
+        ? degConfig.rules.findIndex(
+            (r) =>
+              r.category === category &&
+              !r.peer &&
+              !r.item &&
+              !r.method &&
+              !r.type
+          )
+        : -1;
+      const existingRule =
+        existingIdx >= 0 && degConfig ? degConfig.rules[existingIdx] : undefined;
+      const newRule: DegRule =
+        value === "__IGNORE__"
+          ? {
+              ...(existingRule?.minPrice !== undefined
+                ? { minPrice: existingRule.minPrice }
+                : {}),
+              ...(existingRule?.maxPrice !== undefined
+                ? { maxPrice: existingRule.maxPrice }
+                : {}),
+              category,
+              ignore: true,
+            }
+          : {
+              ...(existingRule?.minPrice !== undefined
+                ? { minPrice: existingRule.minPrice }
+                : {}),
+              ...(existingRule?.maxPrice !== undefined
+                ? { maxPrice: existingRule.maxPrice }
+                : {}),
+              category,
+              targetAccount: value,
+            };
+      if (existingIdx >= 0) {
+        await onUpdateRuleInYaml(selectedRuleFile, existingIdx, newRule);
+      } else {
+        await onAppendRuleToYaml(selectedRuleFile, newRule);
+      }
+      await loadRuleFile(selectedRuleFile);
+      return;
+    }
+    if (value === "__IGNORE__") return;
+    const next = [...catRules];
+    const idx = next.findIndex((r) => r.keyword === category);
+    if (idx !== -1) {
+      next[idx] = { ...next[idx], account: value };
+    } else {
+      next.push({
+        id: `cat-${Date.now()}-${Math.random()}`,
+        keyword: category,
+        account: value,
+        direction: "any",
+      });
+    }
+    setCatRules(next);
+    await onSaveRules(next, accMaps);
+  };
 
   const setMethodAccount = async (methodKeyword: string, account: string) => {
     const next = [...accMaps];
@@ -658,9 +734,73 @@ const ImportCsvContent: React.FC<ContentProps> = ({
             </div>
           )}
 
+          {detectedCategories.length > 0 && (
+            <div className="bcs-card">
+              <div className="bcs-card-header">
+                <h3>消费分类 → 科目映射（自动保存）</h3>
+              </div>
+              <div className="bcs-rule-list">
+                {detectedCategories.map((category) => {
+                  const degMatch = degConfig
+                    ? applyDegRules(
+                        {
+                          rawType: "支出",
+                          rawCategory: category,
+                          peer: "",
+                          item: "",
+                          method: "",
+                          amount: 1,
+                          time: "",
+                        },
+                        degConfig.rules
+                      )
+                    : null;
+                  const matchedValue = degMatch?.ignore
+                    ? "__IGNORE__"
+                    : degMatch?.targetAccount ||
+                      catRules.find((r) =>
+                        category.toLowerCase().includes(r.keyword.toLowerCase())
+                      )?.account ||
+                      "";
+                  return (
+                    <div key={category} className="bcs-rule-row">
+                      <span className="bcs-mono">{category}</span>
+                      <select
+                        className="bcs-select"
+                        value={matchedValue}
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            void setCategoryMapping(category, e.target.value);
+                          }
+                        }}
+                      >
+                        <option value="">（使用默认支出分类）</option>
+                        <option value="__IGNORE__">（忽略此分类）</option>
+                        {allAccounts
+                          .filter(
+                            (a) => a.kind === "Expenses" || a.kind === "Income"
+                          )
+                          .map((a) => (
+                            <option key={a.name} value={a.name}>
+                              {getAccountLabel(
+                                a.name,
+                                ledger.accounts,
+                                accountAliases
+                              )}{" "}
+                              ({a.name})
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <div className="bcs-card">
             <div className="bcs-card-header">
-              <h3>消费分类 / 关键词 → 分类规则（自动保存）</h3>
+              <h3>补充商户 / 商品关键词规则（可选）</h3>
             </div>
             <div className="bcs-rule-add">
               {selectedRuleFile && (
@@ -668,14 +808,11 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                   className="bcs-select"
                   value={newKwField}
                   onChange={(e) =>
-                    setNewKwField(
-                      e.target.value as "peer" | "item" | "category"
-                    )
+                    setNewKwField(e.target.value as "peer" | "item")
                   }
                 >
                   <option value="peer">商户 (peer)</option>
                   <option value="item">商品 (item)</option>
-                  <option value="category">原始分类 (category)</option>
                 </select>
               )}
               <input
@@ -710,14 +847,14 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                 {degConfig.rules
                   .map((rule, idx) => ({ rule, idx }))
                   .filter(
-                    ({ rule }) => Boolean(rule.targetAccount) || rule.ignore
+                    ({ rule }) =>
+                      Boolean(rule.peer || rule.item) &&
+                      (Boolean(rule.targetAccount) || rule.ignore)
                   )
                   .map(({ rule, idx }) => {
                     const labelParts: string[] = [];
-                    if (rule.category) labelParts.push(`分类:${rule.category}`);
                     if (rule.peer) labelParts.push(`商户:${rule.peer}`);
                     if (rule.item) labelParts.push(`商品:${rule.item}`);
-                    if (rule.txType) labelParts.push(`类型:${rule.txType}`);
                     if (rule.type) labelParts.push(`收支:${rule.type}`);
                     const targetLabel = rule.ignore
                       ? "忽略"

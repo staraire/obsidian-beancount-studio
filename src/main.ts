@@ -64,6 +64,7 @@ import { BeanSourceModal } from "./ui/components/BeanSourceModal";
 import {
   appendDegRuleToYaml,
   removeDegRuleFromYaml,
+  updateDegRuleInYaml,
   type DegRule,
 } from "./importer/degRules";
 import type {
@@ -537,6 +538,18 @@ export default class BeancountStudioPlugin extends Plugin {
     new Notice(`已将规则写入 ${yamlPath}`);
   }
 
+  async updateRuleInYamlFile(
+    yamlPath: string,
+    ruleIndex: number,
+    rule: DegRule
+  ): Promise<void> {
+    const adapter = this.app.vault.adapter;
+    const prev = await adapter.read(yamlPath);
+    const next = updateDegRuleInYaml(prev, ruleIndex, rule);
+    await adapter.write(yamlPath, next);
+    new Notice(`已更新 ${yamlPath} 中的规则`);
+  }
+
   async removeRuleFromYamlFile(
     yamlPath: string,
     ruleIndex: number
@@ -568,6 +581,8 @@ export default class BeancountStudioPlugin extends Plugin {
       },
       onAppendRuleToYaml: (yamlPath, rule) =>
         this.appendRuleToYamlFile(yamlPath, rule),
+      onUpdateRuleInYaml: (yamlPath, ruleIndex, rule) =>
+        this.updateRuleInYamlFile(yamlPath, ruleIndex, rule),
       onRemoveRuleFromYaml: (yamlPath, ruleIndex) =>
         this.removeRuleFromYamlFile(yamlPath, ruleIndex),
       onOpenRuleFile: (yamlPath) => this.openRuleFile(yamlPath),
