@@ -32,6 +32,8 @@ export interface PluginSettings {
   favaPort: number;
   templates: TransactionTemplate[];
   onboardingCompleted?: boolean;
+  importCategoryRules: ImportCategoryRule[];
+  importAccountMaps: ImportAccountMapRule[];
 }
 
 export interface AccountInfo {
@@ -203,6 +205,19 @@ export interface TransactionTemplate {
   tags: string[];
   links: string[];
   postings: PostingDraft[];
+}
+
+export interface ImportCategoryRule {
+  id: string;
+  keyword: string;
+  account: string;
+  direction?: "expense" | "income" | "any";
+}
+
+export interface ImportAccountMapRule {
+  id: string;
+  methodKeyword: string;
+  account: string;
 }
 
 export interface PostingAccountUpdate {

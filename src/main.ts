@@ -15,6 +15,7 @@ import {
   appendNoteDirective,
   batchUpdatePostings,
   deleteTransaction,
+  importTransactionsBatch,
   replaceTransaction,
   resolveEntryFilePath,
   restoreUndoEntries,
@@ -57,10 +58,13 @@ import {
   type OnboardingSubmitParams,
 } from "./ui/components/OnboardingModal";
 import { AccountDetailModal } from "./ui/components/AccountDetailModal";
+import { ImportCsvModal } from "./ui/components/ImportCsvModal";
 import { BeanSourceModal } from "./ui/components/BeanSourceModal";
 import type {
   AccountInfo,
   BalanceAssertionDraft,
+  ImportAccountMapRule,
+  ImportCategoryRule,
   LedgerData,
   NoteDirectiveDraft,
   PluginSettings,
@@ -144,6 +148,14 @@ export default class BeancountStudioPlugin extends Plugin {
       name: "快速添加账户备注 (note)",
       callback: () => {
         this.openTransactionModal(undefined, "note");
+      },
+    });
+
+    this.addCommand({
+      id: "import-csv-statements",
+      name: "导入账单 CSV（微信 / 支付宝 / 银行）",
+      callback: () => {
+        this.openImportCsvModal();
       },
     });
 
@@ -254,6 +266,12 @@ export default class BeancountStudioPlugin extends Plugin {
           }))
         : [],
       onboardingCompleted: Boolean(saved?.onboardingCompleted),
+      importCategoryRules: Array.isArray(saved?.importCategoryRules)
+        ? saved.importCategoryRules.map((r) => ({ ...r }))
+        : [],
+      importAccountMaps: Array.isArray(saved?.importAccountMaps)
+        ? saved.importAccountMaps.map((r) => ({ ...r }))
+        : [],
     };
   }
 
@@ -405,6 +423,55 @@ export default class BeancountStudioPlugin extends Plugin {
       .filter((f) => f.name.toLowerCase() === "main.bean")
       .map((f) => f.path)
       .sort((a, b) => a.localeCompare(b));
+  }
+
+  listVaultCsvFiles(): string[] {
+    return this.app.vault
+      .getFiles()
+      .filter((f) => f.extension.toLowerCase() === "csv")
+      .map((f) => f.path)
+      .sort((a, b) => a.localeCompare(b));
+  }
+
+  openImportCsvModal(): void {
+    if (!this.currentLedger) {
+      new Notice("请先打开 Beancount Studio 并加载账本");
+      return;
+    }
+    new ImportCsvModal(this.app, {
+      ledger: this.currentLedger,
+      accountAliases: this.settings.accountAliases,
+      vaultCsvFiles: this.listVaultCsvFiles(),
+      categoryRules: this.settings.importCategoryRules,
+      accountMaps: this.settings.importAccountMaps,
+      onSaveRules: async (categoryRules, accountMaps) => {
+        this.settings.importCategoryRules = categoryRules;
+        this.settings.importAccountMaps = accountMaps;
+        await this.saveSettings();
+      },
+      onImport: (drafts) => this.importCsvTransactions(drafts),
+    }).open();
+  }
+
+  async importCsvTransactions(drafts: TransactionDraft[]): Promise<void> {
+    if (!this.currentLedger || drafts.length === 0) return;
+    const ledger = this.currentLedger;
+    this.suppressWatcherUntil = Date.now() + 2000;
+    const res = await importTransactionsBatch(
+      this.getFileAdapter(),
+      ledger.config.mainFile,
+      ledger.config.entryFilePattern,
+      ledger.config.insertBeforeMarker,
+      drafts
+    );
+    if (res.undoEntries.length > 0) {
+      this.undoStack.push(res.undoEntries);
+      if (this.undoStack.length > 20) this.undoStack.shift();
+    }
+    new Notice(
+      `已导入 ${res.count} 笔交易至 ${res.writtenFiles.length} 个文件（可在审核页撤销）`
+    );
+    await this.reloadLedger();
   }
 
   openOnboardingWizard(

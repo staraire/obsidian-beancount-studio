@@ -70,6 +70,7 @@ export class BeancountStudioView extends ItemView {
         onOpenOnboarding: (context) =>
           this.plugin.openOnboardingWizard(context ?? "add"),
         onOpenQuickEntry: () => this.plugin.openQuickEntry(),
+        onOpenImportCsv: () => this.plugin.openImportCsvModal(),
         onOpenAccountDetail: (account, onDrill) =>
           this.plugin.openAccountDetail(account, onDrill),
         onEditTransaction: (tx) => this.plugin.openTransactionModal(tx, "tx"),

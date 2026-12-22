@@ -32,6 +32,8 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   favaPort: 5000,
   templates: [],
   onboardingCompleted: false,
+  importCategoryRules: [],
+  importAccountMaps: [],
 };
 
 type SettingsTabId = "ledgers" | "rules" | "aliases" | "general";

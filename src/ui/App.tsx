@@ -45,6 +45,7 @@ interface AppProps {
   onInitTemplate: () => Promise<boolean>;
   onOpenOnboarding: (context?: "welcome" | "add") => void;
   onOpenQuickEntry: () => void;
+  onOpenImportCsv: () => void;
   onOpenAccountDetail: (
     account: string,
     onDrill: (account: string) => void
@@ -91,6 +92,7 @@ export const App: React.FC<AppProps> = ({
   onInitTemplate,
   onOpenOnboarding,
   onOpenQuickEntry,
+  onOpenImportCsv,
   onOpenAccountDetail,
   onEditTransaction,
   onUpdatePosting,
@@ -300,6 +302,13 @@ export const App: React.FC<AppProps> = ({
               </button>
             )
           )}
+          <button
+            className="bcs-btn"
+            onClick={onOpenImportCsv}
+            disabled={!ledger}
+          >
+            导入 CSV
+          </button>
           <button
             className="bcs-btn bcs-btn-primary"
             onClick={onOpenQuickEntry}

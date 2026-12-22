@@ -13,6 +13,7 @@ import {
   batchUpdatePostings,
   deleteTransaction,
   formatTransactionBlock,
+  importTransactionsBatch,
   replaceTransaction,
   resolveEntryFilePath,
   restoreUndoEntries,
@@ -27,6 +28,12 @@ import {
 } from "../src/scaffold/ledgerTemplate";
 import { formatBeancountDocument } from "../src/editor/beancountFormat";
 import { lintBeancountDocument } from "../src/editor/beancountLintCore";
+import {
+  buildImportPreview,
+  detectCsvPresetAndHeader,
+  importRowToTransactionDraft,
+  parseCsvRows,
+} from "../src/importer/csvImporter";
 import {
   addAccountDirective,
   addOpeningBalance,
@@ -1003,4 +1010,121 @@ test("computeAnalytics builds netWorthHistory, income/expense trees, and compute
   assert.equal(chkBal?.lastCheckDate, "2026-02-28");
   assert.equal(chkBal?.lastCheckOk, true);
   assert.equal(feb.failedBalanceCheckCount, 0);
+});
+
+test("csvImporter detects WeChat/Alipay presets, applies rules, deduplicates, and batch writes with undo", async () => {
+  const wechatCsv = [
+    "微信支付账单明细",
+    "昵称：[Demo]",
+    "----------------------微信支付账单明细列表--------------------",
+    "交易时间,交易类型,交易对方,商品,收/支,金额(元),支付方式,当前状态,交易单号,商户单号,备注",
+    '2026-08-01 12:30:00,商户消费,瑞幸咖啡,"冰美式, 大杯",支出,¥18.50,零钱,支付成功,WX1001,M1,/',
+    "2026-08-02 09:00:00,商户消费,地铁出行,通勤,支出,¥4.00,招商银行储蓄卡,支付成功,WX1002,M2,/",
+    "2026-08-03 18:00:00,商户消费,某店,已关闭订单,支出,¥99.00,零钱,交易关闭,WX1003,M3,/",
+    "2026-08-04 10:00:00,红包,张三,转账,收入,¥100.00,/,已存入零钱,WX1004,M4,/",
+  ].join("\r\n");
+
+  const rows = parseCsvRows(wechatCsv);
+  const det = detectCsvPresetAndHeader(rows);
+  assert.equal(det.preset, "wechat");
+  assert.equal(det.dataRows.length, 4);
+
+  const preview = buildImportPreview(det.dataRows, det.mapping, {
+    currency: "CNY",
+    defaultPaymentAccount: "Assets:Wallet:Digital",
+    defaultExpenseAccount: "Expenses:Uncategorized",
+    defaultIncomeAccount: "Income:Other",
+    categoryRules: [
+      { id: "r1", keyword: "瑞幸", account: "Expenses:Food:Coffee", direction: "expense" },
+    ],
+    accountMaps: [
+      { id: "m1", methodKeyword: "招商银行", account: "Assets:Bank:CMB" },
+    ],
+    existingTransactions: [
+      {
+        id: "ex1",
+        date: "2026-08-02",
+        flag: "*",
+        payee: "地铁出行",
+        narration: "通勤",
+        tags: [],
+        links: [],
+        meta: { orderId: "WX1002" },
+        postings: [
+          { account: "Expenses:Transport", amount: 4, currency: "CNY", meta: {}, lineNumber: 2 },
+          { account: "Assets:Bank:CMB", amount: -4, currency: "CNY", meta: {}, lineNumber: 3 },
+        ],
+        filePath: "l/bills/2026/202608.bean",
+        startLine: 1,
+        endLine: 3,
+      },
+    ],
+  });
+
+  assert.equal(preview.length, 4);
+  // Row 0: matched category rule, selected
+  assert.equal(preview[0].selected, true);
+  assert.equal(preview[0].targetAccount, "Expenses:Food:Coffee");
+  assert.equal(preview[0].narration, "冰美式, 大杯");
+  // Row 1: duplicate orderId -> deselected
+  assert.equal(preview[1].selected, false);
+  assert.equal(preview[1].duplicateReason, "单号已存在");
+  assert.equal(preview[1].paymentAccount, "Assets:Bank:CMB");
+  // Row 2: closed status -> skipped
+  assert.equal(preview[2].selected, false);
+  assert.ok(preview[2].skipReason);
+  // Row 3: income -> selected
+  assert.equal(preview[3].selected, true);
+  assert.equal(preview[3].direction, "income");
+
+  // Batch write selected drafts & round-trip parse + undo
+  const files = new Map<string, string>([
+    [
+      "l/main.bean",
+      [
+        'option "operating_currency" "CNY"',
+        "2026-01-01 open Assets:Wallet:Digital CNY",
+        "2026-01-01 open Expenses:Food:Coffee CNY",
+        "2026-01-01 open Income:Other CNY",
+        'include "bills/2026/202608.bean"',
+      ].join("\n"),
+    ],
+    ["l/bills/2026/202608.bean", "; 2026-08\n"],
+  ]);
+  const adapter: BeanFileAdapter = {
+    read: async (p) => files.get(p) ?? "",
+    write: async (p, c) => {
+      files.set(p, c);
+    },
+    exists: async (p) => files.has(p),
+  };
+
+  const drafts = preview
+    .filter((r) => r.selected)
+    .map((r) => importRowToTransactionDraft(r, "CNY"));
+  const res = await importTransactionsBatch(
+    adapter,
+    "l/main.bean",
+    "bills/{YYYY}/{YYYY}{MM}.bean",
+    undefined,
+    drafts
+  );
+  assert.equal(res.count, 2);
+  assert.equal(res.writtenFiles.length, 1);
+
+  const raw = await parseBeancountFile("l/main.bean", async (p) => files.get(p) ?? null);
+  assert.equal(raw.errors.length, 0, JSON.stringify(raw.errors));
+  assert.equal(raw.transactions.length, 2);
+
+  await restoreUndoEntries(adapter, res.undoEntries);
+  assert.equal(files.get("l/bills/2026/202608.bean"), "; 2026-08\n");
+
+  // Alipay preset detection
+  const alipayRows = parseCsvRows(
+    [
+      "交易时间,交易分类,交易对方,对方账号,商品说明,收/支,金额,收/付款方式,交易状态,交易订单号,商家订单号,备注",
+      "2026-08-05 14:00:00,餐饮美食,星巴克,sb@x,拿铁,支出,35.00,余额宝,交易成功,ALI2001,S1,/",
+    ].join("\n")
+  );
+  assert.equal(detectCsvPresetAndHeader(alipayRows).preset, "alipay");
 });

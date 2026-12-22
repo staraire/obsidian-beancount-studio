@@ -1,0 +1,446 @@
+import type {
+  ImportAccountMapRule,
+  ImportCategoryRule,
+  Transaction,
+  TransactionDraft,
+} from "../types";
+
+export type CsvPresetId = "wechat" | "alipay" | "custom";
+export type ImportDirection = "expense" | "income" | "transfer";
+
+export interface CsvColumnMapping {
+  dateCol: number;
+  payeeCol: number;
+  narrationCol: number;
+  amountCol: number;
+  directionCol: number; // -1 if absent
+  methodCol: number; // -1 if absent
+  orderIdCol: number; // -1 if absent
+  categoryCol: number; // -1 if absent
+  statusCol: number; // -1 if absent
+}
+
+export interface CsvDetectionResult {
+  preset: CsvPresetId;
+  headerRowIndex: number;
+  headers: string[];
+  dataRows: string[][];
+  mapping: CsvColumnMapping;
+}
+
+export interface ImportPreviewOptions {
+  currency: string;
+  defaultPaymentAccount: string;
+  defaultExpenseAccount: string;
+  defaultIncomeAccount: string;
+  categoryRules: ImportCategoryRule[];
+  accountMaps: ImportAccountMapRule[];
+  existingTransactions: Transaction[];
+}
+
+export interface ImportPreviewRow {
+  rowIndex: number;
+  date: string;
+  payee: string;
+  narration: string;
+  rawAmount: number;
+  direction: ImportDirection;
+  method: string;
+  orderId: string;
+  rawCategory: string;
+  rawStatus: string;
+  paymentAccount: string;
+  targetAccount: string;
+  duplicateReason?: string;
+  skipReason?: string;
+  selected: boolean;
+  needsCategory: boolean;
+}
+
+export function decodeCsvBytes(buffer: ArrayBuffer): string {
+  const bytes = new Uint8Array(buffer);
+  let utf8 = new TextDecoder("utf-8").decode(bytes);
+  if (utf8.charCodeAt(0) === 0xfeff) {
+    utf8 = utf8.slice(1);
+  }
+  if (!utf8.includes("\uFFFD")) {
+    return utf8;
+  }
+  for (const enc of ["gb18030", "gbk"]) {
+    try {
+      let decoded = new TextDecoder(enc).decode(bytes);
+      if (decoded.charCodeAt(0) === 0xfeff) {
+        decoded = decoded.slice(1);
+      }
+      return decoded;
+    } catch {
+      // Try next decoder
+    }
+  }
+  return utf8;
+}
+
+export function parseCsvRows(text: string): string[][] {
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let field = "";
+  let inQuotes = false;
+  let i = 0;
+  const len = text.length;
+
+  while (i < len) {
+    const ch = text[i];
+    if (inQuotes) {
+      if (ch === '"') {
+        if (i + 1 < len && text[i + 1] === '"') {
+          field += '"';
+          i += 2;
+          continue;
+        }
+        inQuotes = false;
+        i++;
+        continue;
+      }
+      field += ch;
+      i++;
+      continue;
+    }
+
+    if (ch === '"') {
+      inQuotes = true;
+      i++;
+      continue;
+    }
+    if (ch === ",") {
+      row.push(field.trim());
+      field = "";
+      i++;
+      continue;
+    }
+    if (ch === "\r") {
+      row.push(field.trim());
+      field = "";
+      rows.push(row);
+      row = [];
+      if (i + 1 < len && text[i + 1] === "\n") i += 2;
+      else i++;
+      continue;
+    }
+    if (ch === "\n") {
+      row.push(field.trim());
+      field = "";
+      rows.push(row);
+      row = [];
+      i++;
+      continue;
+    }
+    field += ch;
+    i++;
+  }
+
+  if (field.length > 0 || row.length > 0) {
+    row.push(field.trim());
+    rows.push(row);
+  }
+
+  return rows.filter((r) => r.some((cell) => cell !== ""));
+}
+
+function findCol(headers: string[], patterns: RegExp[]): number {
+  for (const re of patterns) {
+    const idx = headers.findIndex((h) => re.test(h.trim()));
+    if (idx !== -1) return idx;
+  }
+  return -1;
+}
+
+export function detectCsvPresetAndHeader(rows: string[][]): CsvDetectionResult {
+  const scanLimit = Math.min(rows.length, 40);
+  let headerRowIndex = 0;
+  let preset: CsvPresetId = "custom";
+
+  for (let i = 0; i < scanLimit; i++) {
+    const joined = rows[i].join(" ");
+    if (
+      joined.includes("交易时间") &&
+      joined.includes("交易对方") &&
+      (joined.includes("金额(元)") || joined.includes("交易单号"))
+    ) {
+      headerRowIndex = i;
+      preset = "wechat";
+      break;
+    }
+    if (
+      joined.includes("交易时间") &&
+      joined.includes("商品说明") &&
+      (joined.includes("收/付款方式") || joined.includes("交易分类"))
+    ) {
+      headerRowIndex = i;
+      preset = "alipay";
+      break;
+    }
+  }
+
+  if (preset === "custom") {
+    for (let i = 0; i < scanLimit; i++) {
+      const cells = rows[i];
+      if (cells.length < 3) continue;
+      const hasDate = cells.some((c) => /date|日期|时间/i.test(c));
+      const hasAmt = cells.some((c) => /amount|金额|支出|收入/i.test(c));
+      if (hasDate && hasAmt) {
+        headerRowIndex = i;
+        break;
+      }
+    }
+  }
+
+  const headers = rows[headerRowIndex] ?? [];
+  const dataRows = rows.slice(headerRowIndex + 1).filter((r) => r.length >= 2);
+
+  let mapping: CsvColumnMapping;
+  if (preset === "wechat") {
+    mapping = {
+      dateCol: findCol(headers, [/交易时间/]),
+      payeeCol: findCol(headers, [/交易对方/]),
+      narrationCol: findCol(headers, [/商品/]),
+      amountCol: findCol(headers, [/金额\(元\)/, /金额/]),
+      directionCol: findCol(headers, [/收\/支/]),
+      methodCol: findCol(headers, [/支付方式/]),
+      orderIdCol: findCol(headers, [/交易单号/]),
+      categoryCol: findCol(headers, [/交易类型/]),
+      statusCol: findCol(headers, [/当前状态/]),
+    };
+  } else if (preset === "alipay") {
+    mapping = {
+      dateCol: findCol(headers, [/交易时间/]),
+      payeeCol: findCol(headers, [/交易对方/]),
+      narrationCol: findCol(headers, [/商品说明/, /商品名称/]),
+      amountCol: findCol(headers, [/金额/]),
+      directionCol: findCol(headers, [/收\/支/]),
+      methodCol: findCol(headers, [/收\/付款方式/, /支付方式/]),
+      orderIdCol: findCol(headers, [/交易订单号/, /交易号/]),
+      categoryCol: findCol(headers, [/交易分类/, /类型/]),
+      statusCol: findCol(headers, [/交易状态/]),
+    };
+  } else {
+    mapping = {
+      dateCol: findCol(headers, [/交易时间/, /日期/, /时间/, /^date$/i]),
+      payeeCol: findCol(headers, [/交易对方/, /商户/, /对方/, /payee/i, /merchant/i]),
+      narrationCol: findCol(headers, [/商品/, /说明/, /摘要/, /备注/, /desc/i, /narration/i, /memo/i]),
+      amountCol: findCol(headers, [/金额/, /amount/i]),
+      directionCol: findCol(headers, [/收\/支/, /方向/, /类型/, /direction/i]),
+      methodCol: findCol(headers, [/支付方式/, /付款方式/, /账户/, /method/i, /account/i]),
+      orderIdCol: findCol(headers, [/单号/, /流水号/, /order/i, /id$/i]),
+      categoryCol: findCol(headers, [/分类/, /category/i]),
+      statusCol: findCol(headers, [/状态/, /status/i]),
+    };
+  }
+
+  return { preset, headerRowIndex, headers, dataRows, mapping };
+}
+
+function normalizeDate(raw: string): string {
+  const s = raw.trim();
+  const m = /(\d{4})[\/\-年.](\d{1,2})[\/\-月.](\d{1,2})/.exec(s);
+  if (!m) return "";
+  return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+}
+
+function parseAmount(raw: string): number {
+  const cleaned = raw.replace(/[¥￥$,\s]/g, "");
+  const num = Number(cleaned);
+  return Number.isFinite(num) ? num : NaN;
+}
+
+function inferDirection(
+  rawDirection: string,
+  signedAmount: number
+): ImportDirection {
+  const d = rawDirection.trim();
+  if (/支出|debit|expense|out/i.test(d)) return "expense";
+  if (/收入|credit|income|in/i.test(d)) return "income";
+  if (/不计收支|转账|互转|中性|transfer/i.test(d)) return "transfer";
+  if (signedAmount < 0) return "expense";
+  if (signedAmount > 0) return "income";
+  return "expense";
+}
+
+function isClosedStatus(rawStatus: string): string | undefined {
+  const s = rawStatus.trim();
+  if (!s) return undefined;
+  if (/交易关闭|已关闭|失败|已撤销/.test(s)) return s;
+  return undefined;
+}
+
+function cleanText(raw: string): string {
+  const s = raw.trim();
+  return s === "/" || s === "-" ? "" : s;
+}
+
+export function buildImportPreview(
+  dataRows: string[][],
+  mapping: CsvColumnMapping,
+  options: ImportPreviewOptions
+): ImportPreviewRow[] {
+  const existingOrderIds = new Set<string>();
+  const existingFuzzy: Array<{ date: string; amount: number; hay: string }> = [];
+
+  for (const tx of options.existingTransactions) {
+    if (tx.isSynthetic) continue;
+    if (tx.meta.orderId) {
+      existingOrderIds.add(tx.meta.orderId.trim());
+    }
+    const exp = tx.postings.find((p) => p.account.startsWith("Expenses:"));
+    const inc = tx.postings.find((p) => p.account.startsWith("Income:"));
+    const primary = exp || inc || tx.postings[0];
+    if (primary && primary.amount !== null) {
+      existingFuzzy.push({
+        date: tx.date,
+        amount: Math.abs(primary.amount),
+        hay: `${tx.payee} ${tx.narration}`.toLowerCase(),
+      });
+    }
+  }
+
+  const getCell = (row: string[], col: number) =>
+    col >= 0 && col < row.length ? row[col] : "";
+
+  const preview: ImportPreviewRow[] = [];
+
+  dataRows.forEach((row, idx) => {
+    const date = normalizeDate(getCell(row, mapping.dateCol));
+    const amtRaw = parseAmount(getCell(row, mapping.amountCol));
+    if (!date || Number.isNaN(amtRaw) || Math.abs(amtRaw) < 0.005) {
+      return;
+    }
+
+    const payee = cleanText(getCell(row, mapping.payeeCol));
+    const narration = cleanText(getCell(row, mapping.narrationCol));
+    const rawDir = getCell(row, mapping.directionCol);
+    const direction = inferDirection(rawDir, amtRaw);
+    const absAmt = Math.abs(amtRaw);
+    const method = cleanText(getCell(row, mapping.methodCol));
+    const orderId = cleanText(getCell(row, mapping.orderIdCol));
+    const rawCategory = cleanText(getCell(row, mapping.categoryCol));
+    const rawStatus = cleanText(getCell(row, mapping.statusCol));
+
+    const closedReason = isClosedStatus(rawStatus);
+
+    // Match payment account via saved method rules
+    let paymentAccount = options.defaultPaymentAccount;
+    if (method) {
+      const mLower = method.toLowerCase();
+      const matchedMap = options.accountMaps.find(
+        (r) =>
+          r.methodKeyword.trim() &&
+          mLower.includes(r.methodKeyword.trim().toLowerCase())
+      );
+      if (matchedMap) paymentAccount = matchedMap.account;
+    }
+
+    // Match category account via saved keyword rules
+    let targetAccount =
+      direction === "income"
+        ? options.defaultIncomeAccount
+        : direction === "transfer"
+          ? options.defaultPaymentAccount
+          : options.defaultExpenseAccount;
+    let matchedRule = false;
+    const ruleHay = `${payee} ${narration} ${rawCategory}`.toLowerCase();
+    for (const rule of options.categoryRules) {
+      const kw = rule.keyword.trim().toLowerCase();
+      if (!kw) continue;
+      if (
+        rule.direction &&
+        rule.direction !== "any" &&
+        rule.direction !== direction
+      ) {
+        continue;
+      }
+      if (ruleHay.includes(kw)) {
+        targetAccount = rule.account;
+        matchedRule = true;
+        break;
+      }
+    }
+
+    // Deduplication
+    let duplicateReason: string | undefined;
+    if (orderId && existingOrderIds.has(orderId)) {
+      duplicateReason = "单号已存在";
+    } else if (payee) {
+      const pLower = payee.toLowerCase();
+      const fuzzyHit = existingFuzzy.find(
+        (ex) =>
+          ex.date === date &&
+          Math.abs(ex.amount - absAmt) < 0.01 &&
+          (ex.hay.includes(pLower) || pLower.includes(ex.hay.trim()))
+      );
+      if (fuzzyHit) {
+        duplicateReason = "日期/金额/商户相似";
+      }
+    }
+
+    const skipReason = closedReason
+      ? `状态: ${closedReason}`
+      : direction === "transfer"
+        ? "不计收支/转账"
+        : undefined;
+
+    preview.push({
+      rowIndex: idx,
+      date,
+      payee,
+      narration,
+      rawAmount: absAmt,
+      direction,
+      method,
+      orderId,
+      rawCategory,
+      rawStatus,
+      paymentAccount,
+      targetAccount,
+      duplicateReason,
+      skipReason,
+      selected: !duplicateReason && !skipReason,
+      needsCategory: direction === "expense" && !matchedRule,
+    });
+  });
+
+  return preview;
+}
+
+export function importRowToTransactionDraft(
+  row: ImportPreviewRow,
+  currency: string
+): TransactionDraft {
+  const amt = Math.abs(row.rawAmount).toFixed(2);
+  const ccy = (currency || "CNY").toUpperCase();
+  const meta: Record<string, string> = {
+    source: "BeancountStudio:CSV",
+  };
+  if (row.orderId) meta.orderId = row.orderId;
+  if (row.method) meta.method = row.method;
+
+  const isIncome = row.direction === "income";
+  const postings = isIncome
+    ? [
+        { account: row.paymentAccount, amount: amt, currency: ccy },
+        { account: row.targetAccount, amount: `-${amt}`, currency: ccy },
+      ]
+    : [
+        { account: row.targetAccount, amount: amt, currency: ccy },
+        { account: row.paymentAccount, amount: `-${amt}`, currency: ccy },
+      ];
+
+  return {
+    date: row.date,
+    flag: row.needsCategory ? "!" : "*",
+    payee: row.payee,
+    narration: row.narration || row.rawCategory || "CSV 导入",
+    tags: [],
+    links: [],
+    meta,
+    postings,
+  };
+}

@@ -485,3 +485,49 @@ export async function appendNoteDirective(
   const block = formatNoteDirective(draft, eol);
   return insertBlockIntoFile(adapter, targetFilePath, block, insertBeforeMarker);
 }
+
+export async function importTransactionsBatch(
+  adapter: BeanFileAdapter,
+  mainFile: string,
+  entryFilePattern: string | undefined,
+  insertBeforeMarker: string | undefined,
+  drafts: TransactionDraft[]
+): Promise<{ undoEntries: UndoEntry[]; writtenFiles: string[]; count: number }> {
+  if (drafts.length === 0) {
+    return { undoEntries: [], writtenFiles: [], count: 0 };
+  }
+
+  const byFile = new Map<string, TransactionDraft[]>();
+  for (const d of drafts) {
+    const target = resolveEntryFilePath(mainFile, d.date, entryFilePattern);
+    const list = byFile.get(target) ?? [];
+    list.push(d);
+    byFile.set(target, list);
+  }
+
+  const undoEntries: UndoEntry[] = [];
+  const writtenFiles: string[] = [];
+
+  for (const [targetFile, fileDrafts] of byFile.entries()) {
+    const sorted = [...fileDrafts].sort((a, b) =>
+      a.date < b.date ? -1 : a.date > b.date ? 1 : 0
+    );
+    const exists = adapter.exists ? await adapter.exists(targetFile) : true;
+    const previousContent = exists ? await adapter.read(targetFile) : "";
+    const eol = previousContent ? detectEol(previousContent) : "\r\n";
+    const block = sorted
+      .map((d) => formatTransactionBlock(d, eol, true))
+      .join(`${eol}${eol}`);
+
+    const undo = await insertBlockIntoFile(
+      adapter,
+      targetFile,
+      block,
+      insertBeforeMarker
+    );
+    undoEntries.push(undo);
+    writtenFiles.push(targetFile);
+  }
+
+  return { undoEntries, writtenFiles, count: drafts.length };
+}

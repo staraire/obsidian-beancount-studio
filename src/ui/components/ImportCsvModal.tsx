@@ -1,0 +1,769 @@
+import React, { useMemo, useRef, useState } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { App, Modal, Notice } from "obsidian";
+import type {
+  ImportAccountMapRule,
+  ImportCategoryRule,
+  LedgerData,
+  TransactionDraft,
+} from "../../types";
+import {
+  buildImportPreview,
+  decodeCsvBytes,
+  detectCsvPresetAndHeader,
+  importRowToTransactionDraft,
+  parseCsvRows,
+  type CsvColumnMapping,
+  type CsvDetectionResult,
+  type ImportPreviewRow,
+} from "../../importer/csvImporter";
+import { getAccountLabel } from "../../analytics/metrics";
+import { formatMoney } from "../format";
+import { AccountSearchInput } from "./AccountSearchInput";
+
+interface ImportCsvModalOptions {
+  ledger: LedgerData;
+  accountAliases: Record<string, string>;
+  vaultCsvFiles: string[];
+  categoryRules: ImportCategoryRule[];
+  accountMaps: ImportAccountMapRule[];
+  onSaveRules: (
+    categoryRules: ImportCategoryRule[],
+    accountMaps: ImportAccountMapRule[]
+  ) => Promise<void>;
+  onImport: (drafts: TransactionDraft[]) => Promise<void>;
+}
+
+export class ImportCsvModal extends Modal {
+  private opts: ImportCsvModalOptions;
+  private root: Root | null = null;
+
+  constructor(app: App, opts: ImportCsvModalOptions) {
+    super(app);
+    this.opts = opts;
+  }
+
+  onOpen(): void {
+    const { contentEl, modalEl } = this;
+    modalEl.addClass("bcs-import-modal");
+    contentEl.empty();
+
+    this.root = createRoot(contentEl);
+    this.root.render(
+      React.createElement(ImportCsvContent, {
+        ...this.opts,
+        app: this.app,
+        onClose: () => this.close(),
+      })
+    );
+  }
+
+  onClose(): void {
+    if (this.root) {
+      this.root.unmount();
+      this.root = null;
+    }
+    this.contentEl.empty();
+  }
+}
+
+interface ContentProps extends ImportCsvModalOptions {
+  app: App;
+  onClose: () => void;
+}
+
+const PRESET_LABEL: Record<CsvDetectionResult["preset"], string> = {
+  wechat: "微信支付账单",
+  alipay: "支付宝账单",
+  custom: "自定义 CSV",
+};
+
+const ImportCsvContent: React.FC<ContentProps> = ({
+  app,
+  ledger,
+  accountAliases,
+  vaultCsvFiles,
+  categoryRules: initialCatRules,
+  accountMaps: initialAccMaps,
+  onSaveRules,
+  onImport,
+  onClose,
+}) => {
+  const ccy = ledger.operatingCurrency || "CNY";
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const allAccounts = useMemo(
+    () =>
+      Array.from(ledger.accounts.values())
+        .filter((a) => !a.closeDate)
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    [ledger.accounts]
+  );
+
+  const expenseAccounts = useMemo(
+    () => allAccounts.filter((a) => a.kind === "Expenses"),
+    [allAccounts]
+  );
+  const incomeAccounts = useMemo(
+    () => allAccounts.filter((a) => a.kind === "Income"),
+    [allAccounts]
+  );
+  const paymentAccounts = useMemo(
+    () =>
+      allAccounts.filter(
+        (a) => a.kind === "Assets" || a.kind === "Liabilities"
+      ),
+    [allAccounts]
+  );
+
+  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [fileName, setFileName] = useState("");
+  const [detection, setDetection] = useState<CsvDetectionResult | null>(null);
+  const [mapping, setMapping] = useState<CsvColumnMapping | null>(null);
+  const [dragging, setDragging] = useState(false);
+
+  const [defaultPayment, setDefaultPayment] = useState(
+    ledger.config.defaultFromAccount ||
+      paymentAccounts[0]?.name ||
+      "Assets:Wallet:Digital"
+  );
+  const [defaultExpense, setDefaultExpense] = useState(
+    expenseAccounts.find((a) => /uncategorized|unknown|fixme/i.test(a.name))
+      ?.name ||
+      expenseAccounts[0]?.name ||
+      "Expenses:Uncategorized"
+  );
+  const [defaultIncome, setDefaultIncome] = useState(
+    incomeAccounts[0]?.name || "Income:Other"
+  );
+
+  const [catRules, setCatRules] = useState<ImportCategoryRule[]>(initialCatRules);
+  const [accMaps, setAccMaps] = useState<ImportAccountMapRule[]>(initialAccMaps);
+  const [newKw, setNewKw] = useState("");
+  const [newKwAcct, setNewKwAcct] = useState(
+    expenseAccounts[0]?.name || "Expenses:Food"
+  );
+
+  const [previewRows, setPreviewRows] = useState<ImportPreviewRow[]>([]);
+  const [filterMode, setFilterMode] = useState<
+    "all" | "selected" | "dup" | "uncat"
+  >("all");
+  const [busy, setBusy] = useState(false);
+
+  const loadCsvText = (name: string, text: string) => {
+    const rows = parseCsvRows(text);
+    if (rows.length < 2) {
+      new Notice("CSV 文件内容为空或格式不正确");
+      return;
+    }
+    const det = detectCsvPresetAndHeader(rows);
+    setFileName(name);
+    setDetection(det);
+    setMapping(det.mapping);
+    new Notice(`已识别为「${PRESET_LABEL[det.preset]}」，共 ${det.dataRows.length} 行数据`);
+  };
+
+  const handleLocalFile = async (file: File) => {
+    const buf = await file.arrayBuffer();
+    const text = decodeCsvBytes(buf);
+    loadCsvText(file.name, text);
+  };
+
+  const handleVaultCsv = async (vaultPath: string) => {
+    try {
+      const buf = await app.vault.adapter.readBinary(vaultPath);
+      const text = decodeCsvBytes(buf);
+      loadCsvText(vaultPath, text);
+    } catch (err) {
+      new Notice(`读取失败: ${(err as Error).message}`);
+    }
+  };
+
+  const detectedMethods = useMemo(() => {
+    if (!detection || !mapping || mapping.methodCol < 0) return [];
+    const set = new Set<string>();
+    for (const r of detection.dataRows) {
+      const val = (r[mapping.methodCol] ?? "").trim();
+      if (val && val !== "/" && val !== "-") set.add(val);
+    }
+    return Array.from(set).sort().slice(0, 20);
+  }, [detection, mapping]);
+
+  const setMethodAccount = async (methodKeyword: string, account: string) => {
+    const next = [...accMaps];
+    const idx = next.findIndex((r) => r.methodKeyword === methodKeyword);
+    if (idx !== -1) {
+      next[idx] = { ...next[idx], account };
+    } else {
+      next.push({ id: `map-${Date.now()}-${Math.random()}`, methodKeyword, account });
+    }
+    setAccMaps(next);
+    await onSaveRules(catRules, next);
+  };
+
+  const addCategoryRule = async () => {
+    const kw = newKw.trim();
+    if (!kw || !newKwAcct.trim()) return;
+    const next: ImportCategoryRule[] = [
+      ...catRules,
+      { id: `rule-${Date.now()}`, keyword: kw, account: newKwAcct.trim(), direction: "any" },
+    ];
+    setCatRules(next);
+    setNewKw("");
+    await onSaveRules(next, accMaps);
+  };
+
+  const removeCategoryRule = async (id: string) => {
+    const next = catRules.filter((r) => r.id !== id);
+    setCatRules(next);
+    await onSaveRules(next, accMaps);
+  };
+
+  const goToPreview = () => {
+    if (!detection || !mapping) return;
+    if (mapping.dateCol < 0 || mapping.amountCol < 0) {
+      new Notice("请至少指定「日期」和「金额」列");
+      return;
+    }
+    const rows = buildImportPreview(detection.dataRows, mapping, {
+      currency: ccy,
+      defaultPaymentAccount: defaultPayment,
+      defaultExpenseAccount: defaultExpense,
+      defaultIncomeAccount: defaultIncome,
+      categoryRules: catRules,
+      accountMaps: accMaps,
+      existingTransactions: ledger.rawTransactions,
+    });
+    setPreviewRows(rows);
+    setStep(3);
+  };
+
+  const updateRow = (rowIndex: number, patch: Partial<ImportPreviewRow>) => {
+    setPreviewRows((prev) =>
+      prev.map((r) => (r.rowIndex === rowIndex ? { ...r, ...patch } : r))
+    );
+  };
+
+  const selectedCount = previewRows.filter((r) => r.selected).length;
+  const dupCount = previewRows.filter((r) => r.duplicateReason).length;
+  const skipCount = previewRows.filter((r) => r.skipReason).length;
+
+  const visibleRows = useMemo(() => {
+    if (filterMode === "selected") return previewRows.filter((r) => r.selected);
+    if (filterMode === "dup") return previewRows.filter((r) => r.duplicateReason);
+    if (filterMode === "uncat") return previewRows.filter((r) => r.needsCategory);
+    return previewRows;
+  }, [previewRows, filterMode]);
+
+  const handleConfirmImport = async () => {
+    const selected = previewRows.filter((r) => r.selected);
+    if (selected.length === 0) {
+      new Notice("请至少勾选 1 笔交易");
+      return;
+    }
+    setBusy(true);
+    try {
+      const drafts = selected.map((r) => importRowToTransactionDraft(r, ccy));
+      await onImport(drafts);
+      onClose();
+    } catch (err) {
+      new Notice(`导入失败: ${(err as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const colOptions = (detection?.headers ?? []).map((h, idx) => (
+    <option key={idx} value={idx}>
+      {idx + 1}. {h || "(空)"}
+    </option>
+  ));
+
+  return (
+    <div className="bcs-onboard-inner">
+      <div className="bcs-onboard-header">
+        <h2>导入账单 CSV（微信 / 支付宝 / 银行）</h2>
+        <p className="bcs-onboard-sub">
+          纯本地解析 · 自动识别 UTF-8 / GBK 编码 · 智能去重后批量写入 .bean
+        </p>
+      </div>
+
+      <div className="bcs-modal-tabs">
+        <span className={`bcs-modal-tab ${step === 1 ? "active" : ""}`}>
+          1 选择文件
+        </span>
+        <span className={`bcs-modal-tab ${step === 2 ? "active" : ""}`}>
+          2 映射与规则
+        </span>
+        <span className={`bcs-modal-tab ${step === 3 ? "active" : ""}`}>
+          3 预览与导入
+        </span>
+      </div>
+
+      {step === 1 && (
+        <div className="bcs-onboard-body">
+          <div
+            role="button"
+            tabIndex={0}
+            className={`bcs-dropzone ${dragging ? "dragging" : ""}`}
+            onClick={() => fileInputRef.current?.click()}
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragging(true);
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              const f = e.dataTransfer.files?.[0];
+              if (f) void handleLocalFile(f);
+            }}
+          >
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept=".csv,.txt"
+              style={{ display: "none" }}
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) void handleLocalFile(f);
+              }}
+            />
+            <div className="bcs-dropzone-icon">📄</div>
+            <div className="bcs-dropzone-title">
+              点击选择或拖拽 CSV 账单文件到此处
+            </div>
+            <div className="bcs-muted">
+              支持微信支付、支付宝导出的 CSV 以及通用银行对账单
+            </div>
+          </div>
+
+          {detection && (
+            <div className="bcs-tree-card">
+              <div className="bcs-tree-header">
+                <strong>已加载：{fileName}</strong>
+                <span className="bcs-tree-badge">
+                  {PRESET_LABEL[detection.preset]}
+                </span>
+              </div>
+              <div className="bcs-muted">
+                共识别 {detection.dataRows.length} 行数据 · 表头位于第{" "}
+                {detection.headerRowIndex + 1} 行 · 列：
+                {detection.headers.slice(0, 6).join(" / ")}
+                {detection.headers.length > 6 ? " …" : ""}
+              </div>
+            </div>
+          )}
+
+          {vaultCsvFiles.length > 0 && (
+            <div className="bcs-tree-card">
+              <div className="bcs-tree-header">
+                <strong>Vault 中发现的 CSV 文件</strong>
+                <span className="bcs-muted">{vaultCsvFiles.length} 个</span>
+              </div>
+              <div className="bcs-vault-file-list">
+                {vaultCsvFiles.slice(0, 20).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    className={`bcs-vault-file-item ${
+                      fileName === f ? "selected" : ""
+                    }`}
+                    onClick={() => void handleVaultCsv(f)}
+                  >
+                    <span className="bcs-mono">{f}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {step === 2 && detection && mapping && (
+        <div className="bcs-onboard-body">
+          <div className="bcs-card">
+            <div className="bcs-card-header">
+              <h3>列映射（{PRESET_LABEL[detection.preset]}）</h3>
+            </div>
+            <div className="bcs-mapping-grid">
+              {(
+                [
+                  ["dateCol", "日期 *"],
+                  ["amountCol", "金额 *"],
+                  ["payeeCol", "商户 / 对方"],
+                  ["narrationCol", "说明 / 商品"],
+                  ["directionCol", "收 / 支"],
+                  ["methodCol", "支付方式"],
+                  ["orderIdCol", "交易单号"],
+                  ["categoryCol", "原始分类"],
+                ] as Array<[keyof CsvColumnMapping, string]>
+              ).map(([key, label]) => (
+                <label key={key}>
+                  {label}
+                  <select
+                    className="bcs-select"
+                    value={mapping[key]}
+                    onChange={(e) =>
+                      setMapping({ ...mapping, [key]: Number(e.target.value) })
+                    }
+                  >
+                    <option value={-1}>（不使用）</option>
+                    {colOptions}
+                  </select>
+                </label>
+              ))}
+            </div>
+          </div>
+
+          <div className="bcs-card">
+            <div className="bcs-card-header">
+              <h3>默认回退账户</h3>
+            </div>
+            <div className="bcs-mapping-grid">
+              <label>
+                默认支付账户
+                <AccountSearchInput
+                  value={defaultPayment}
+                  onChange={setDefaultPayment}
+                  accounts={paymentAccounts}
+                  accountAliases={accountAliases}
+                />
+              </label>
+              <label>
+                默认支出分类
+                <AccountSearchInput
+                  value={defaultExpense}
+                  onChange={setDefaultExpense}
+                  accounts={expenseAccounts}
+                  accountAliases={accountAliases}
+                />
+              </label>
+              <label>
+                默认收入分类
+                <AccountSearchInput
+                  value={defaultIncome}
+                  onChange={setDefaultIncome}
+                  accounts={incomeAccounts}
+                  accountAliases={accountAliases}
+                />
+              </label>
+            </div>
+          </div>
+
+          {detectedMethods.length > 0 && (
+            <div className="bcs-card">
+              <div className="bcs-card-header">
+                <h3>支付方式 → 账户映射（自动保存）</h3>
+              </div>
+              <div className="bcs-rule-list">
+                {detectedMethods.map((method) => {
+                  const matched = accMaps.find((r) =>
+                    method.toLowerCase().includes(r.methodKeyword.toLowerCase())
+                  );
+                  return (
+                    <div key={method} className="bcs-rule-row">
+                      <span className="bcs-mono">{method}</span>
+                      <select
+                        className="bcs-select"
+                        value={matched?.account ?? ""}
+                        onChange={(e) => {
+                          if (e.target.value) {
+                            void setMethodAccount(method, e.target.value);
+                          }
+                        }}
+                      >
+                        <option value="">（使用默认支付账户）</option>
+                        {paymentAccounts.map((a) => (
+                          <option key={a.name} value={a.name}>
+                            {getAccountLabel(a.name, ledger.accounts, accountAliases)} ({a.name})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          <div className="bcs-card">
+            <div className="bcs-card-header">
+              <h3>关键词 → 分类规则（自动保存）</h3>
+            </div>
+            <div className="bcs-rule-add">
+              <input
+                className="bcs-input"
+                placeholder="商户或商品关键词，如 瑞幸 / 美团"
+                value={newKw}
+                onChange={(e) => setNewKw(e.target.value)}
+              />
+              <select
+                className="bcs-select"
+                value={newKwAcct}
+                onChange={(e) => setNewKwAcct(e.target.value)}
+              >
+                {allAccounts
+                  .filter((a) => a.kind === "Expenses" || a.kind === "Income")
+                  .map((a) => (
+                    <option key={a.name} value={a.name}>
+                      {getAccountLabel(a.name, ledger.accounts, accountAliases)} ({a.name})
+                    </option>
+                  ))}
+              </select>
+              <button
+                type="button"
+                className="bcs-btn"
+                onClick={() => void addCategoryRule()}
+              >
+                + 添加
+              </button>
+            </div>
+            {catRules.length > 0 && (
+              <div className="bcs-rule-chips">
+                {catRules.map((r) => (
+                  <span key={r.id} className="bcs-tpl-chip">
+                    <span className="bcs-tpl-apply">
+                      {r.keyword} →{" "}
+                      {getAccountLabel(r.account, ledger.accounts, accountAliases)}
+                    </span>
+                    <button
+                      type="button"
+                      className="bcs-tpl-del"
+                      onClick={() => void removeCategoryRule(r.id)}
+                    >
+                      ×
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {step === 3 && (
+        <div className="bcs-onboard-body">
+          <div className="bcs-import-summary">
+            <div className="bcs-btn-group">
+              <button
+                type="button"
+                className={`bcs-chip-btn ${filterMode === "all" ? "active" : ""}`}
+                onClick={() => setFilterMode("all")}
+              >
+                全部 ({previewRows.length})
+              </button>
+              <button
+                type="button"
+                className={`bcs-chip-btn ${filterMode === "selected" ? "active" : ""}`}
+                onClick={() => setFilterMode("selected")}
+              >
+                已选 ({selectedCount})
+              </button>
+              <button
+                type="button"
+                className={`bcs-chip-btn ${filterMode === "dup" ? "active" : ""}`}
+                onClick={() => setFilterMode("dup")}
+              >
+                重复 ({dupCount})
+              </button>
+              <button
+                type="button"
+                className={`bcs-chip-btn ${filterMode === "uncat" ? "active" : ""}`}
+                onClick={() => setFilterMode("uncat")}
+              >
+                未匹配规则
+              </button>
+            </div>
+            <div className="bcs-btn-group">
+              <button
+                type="button"
+                className="bcs-btn-link"
+                onClick={() =>
+                  setPreviewRows((prev) =>
+                    prev.map((r) => ({
+                      ...r,
+                      selected: !r.duplicateReason && !r.skipReason,
+                    }))
+                  )
+                }
+              >
+                全选有效项
+              </button>
+              <button
+                type="button"
+                className="bcs-btn-link"
+                onClick={() =>
+                  setPreviewRows((prev) =>
+                    prev.map((r) => ({ ...r, selected: false }))
+                  )
+                }
+              >
+                清空勾选
+              </button>
+            </div>
+          </div>
+
+          <div className="bcs-table-wrap bcs-import-table-scroll">
+            <table className="bcs-table">
+              <thead>
+                <tr>
+                  <th style={{ width: 32 }} />
+                  <th>日期</th>
+                  <th>商户 / 说明</th>
+                  <th>分类账户</th>
+                  <th>支付账户</th>
+                  <th className="num">金额</th>
+                  <th>状态</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visibleRows.slice(0, 200).map((row) => (
+                  <tr
+                    key={row.rowIndex}
+                    className={!row.selected ? "bcs-muted" : ""}
+                  >
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={row.selected}
+                        onChange={(e) =>
+                          updateRow(row.rowIndex, { selected: e.target.checked })
+                        }
+                      />
+                    </td>
+                    <td className="bcs-mono">{row.date}</td>
+                    <td className="bcs-ellipsis" title={`${row.payee} ${row.narration}`}>
+                      <div>{row.payee || row.narration || "（无标题）"}</div>
+                      {row.payee && row.narration && (
+                        <div className="bcs-tx-sub">{row.narration}</div>
+                      )}
+                    </td>
+                    <td>
+                      <select
+                        className="bcs-select-inline"
+                        value={row.targetAccount}
+                        onChange={(e) =>
+                          updateRow(row.rowIndex, {
+                            targetAccount: e.target.value,
+                            needsCategory: false,
+                          })
+                        }
+                      >
+                        {(row.direction === "income"
+                          ? incomeAccounts
+                          : expenseAccounts
+                        ).map((a) => (
+                          <option key={a.name} value={a.name}>
+                            {getAccountLabel(a.name, ledger.accounts, accountAliases)}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td>
+                      <select
+                        className="bcs-select-inline"
+                        value={row.paymentAccount}
+                        onChange={(e) =>
+                          updateRow(row.rowIndex, {
+                            paymentAccount: e.target.value,
+                          })
+                        }
+                      >
+                        {paymentAccounts.map((a) => (
+                          <option key={a.name} value={a.name}>
+                            {getAccountLabel(a.name, ledger.accounts, accountAliases)}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
+                    <td
+                      className={`num bcs-mono ${
+                        row.direction === "income" ? "bcs-pos" : "bcs-neg"
+                      }`}
+                    >
+                      {row.direction === "income" ? "+" : "-"}
+                      {formatMoney(row.rawAmount, ccy)}
+                    </td>
+                    <td>
+                      {row.duplicateReason ? (
+                        <span className="bcs-badge bcs-badge-warn" title={row.duplicateReason}>
+                          重复
+                        </span>
+                      ) : row.skipReason ? (
+                        <span className="bcs-badge bcs-badge-muted" title={row.skipReason}>
+                          跳过
+                        </span>
+                      ) : (
+                        <span className="bcs-badge bcs-badge-green">可导入</span>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {skipCount > 0 && (
+            <div className="bcs-muted" style={{ fontSize: 11.5 }}>
+              提示：已自动取消勾选 {dupCount} 条重复项和 {skipCount} 条关闭/转账项，如需导入可手动勾选。
+            </div>
+          )}
+        </div>
+      )}
+
+      <div className="bcs-modal-footer bcs-modal-footer-split">
+        <div>
+          {step > 1 && (
+            <button
+              type="button"
+              className="bcs-btn"
+              disabled={busy}
+              onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
+            >
+              ← 上一步
+            </button>
+          )}
+        </div>
+        <div className="bcs-btn-group">
+          <button
+            type="button"
+            className="bcs-btn"
+            disabled={busy}
+            onClick={onClose}
+          >
+            取消
+          </button>
+          {step === 1 && (
+            <button
+              type="button"
+              className="bcs-btn bcs-btn-primary"
+              disabled={!detection}
+              onClick={() => setStep(2)}
+            >
+              下一步 →
+            </button>
+          )}
+          {step === 2 && (
+            <button
+              type="button"
+              className="bcs-btn bcs-btn-primary"
+              onClick={goToPreview}
+            >
+              预览与去重 →
+            </button>
+          )}
+          {step === 3 && (
+            <button
+              type="button"
+              className="bcs-btn bcs-btn-primary"
+              disabled={busy || selectedCount === 0}
+              onClick={() => void handleConfirmImport()}
+            >
+              {busy ? "写入中…" : `导入选中的 ${selectedCount} 笔交易`}
+            </button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
