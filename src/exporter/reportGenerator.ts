@@ -70,8 +70,9 @@ function fmtCompact(amount: number, currency: string): string {
 
 function fmtPct(pct: number | null | undefined): string {
   if (pct === null || pct === undefined || !Number.isFinite(pct)) return "—";
-  const sign = pct > 0 ? "+" : "";
-  return `${sign}${pct.toFixed(1)}%`;
+  const val = pct * 100;
+  const sign = val > 0 ? "+" : "";
+  return `${sign}${val.toFixed(1)}%`;
 }
 
 function maskPrivacyText(text: string, privacyMode: boolean): string {
@@ -84,7 +85,7 @@ function maskPrivacyText(text: string, privacyMode: boolean): string {
 
 export function buildReportFileName(
   periodLabel: string,
-  ext: "html" = "html"
+  ext: "html" | "pdf" = "html"
 ): string {
   const raw = (periodLabel || "report").trim();
   const safe = /全部/.test(raw)
@@ -103,7 +104,7 @@ export function generateReportInsights(
   const insights: string[] = [];
 
   if (snapshot.income > 0 || snapshot.expense > 0) {
-    const rate = snapshot.savingsRate.toFixed(1);
+    const rate = (snapshot.savingsRate * 100).toFixed(1);
     const status =
       snapshot.savings >= 0 ? `净结余 ${fmtMoney(snapshot.savings, currency)}` : `超支 ${fmtMoney(Math.abs(snapshot.savings), currency)}`;
     insights.push(
@@ -312,7 +313,7 @@ export function generateHtmlReport(
     {
       label: "净结余 / 储蓄率",
       value: fmtMoney(snapshot.savings, ccy),
-      sub: `储蓄率 ${snapshot.savingsRate.toFixed(1)}%`,
+      sub: `储蓄率 ${(snapshot.savingsRate * 100).toFixed(1)}%`,
       accent: "#0ea5e9",
     },
   ];

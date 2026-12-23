@@ -611,6 +611,149 @@ export default class BeancountStudioPlugin extends Plugin {
     return targetPath;
   }
 
+  async exportPdfReportToLedger(
+    html: string,
+    pdfFileName: string
+  ): Promise<string> {
+    if (!this.currentLedger) {
+      throw new Error("未加载账本");
+    }
+    const adapter = this.app.vault.adapter;
+    if (!Platform.isDesktopApp || !(adapter instanceof FileSystemAdapter)) {
+      new Notice("移动端暂不支持直接生成 PDF，请使用「导出 HTML」");
+      throw new Error("当前平台不支持直接生成 PDF");
+    }
+
+    const rootDir = dirname(
+      normalizeMainFilePath(this.currentLedger.config.mainFile)
+    );
+    const reportsDir = rootDir ? `${rootDir}/reports` : "reports";
+    if (!(await adapter.exists(reportsDir))) {
+      await adapter.mkdir(reportsDir);
+    }
+    const targetPath = `${reportsDir}/${pdfFileName}`;
+    const absPdfPath = adapter.getFullPath(targetPath);
+
+    const req = (
+      window as unknown as {
+        require?: (name: string) => any;
+      }
+    ).require;
+    if (!req) {
+      throw new Error("无法访问桌面端导出接口");
+    }
+
+    const fs = req("fs") as typeof import("fs");
+    const os = req("os") as typeof import("os");
+    const pathMod = req("path") as typeof import("path");
+    const urlMod = req("url") as typeof import("url");
+    const cp = req("child_process") as typeof import("child_process");
+
+    const tmpHtmlPath = pathMod.join(
+      os.tmpdir(),
+      `bcs-report-${Date.now()}.html`
+    );
+    fs.writeFileSync(tmpHtmlPath, html, "utf8");
+
+    try {
+      let exported = false;
+
+      // Tier 1: Electron remote BrowserWindow.webContents.printToPDF
+      try {
+        const electronMod = req("electron");
+        let BrowserWindow = electronMod?.remote?.BrowserWindow;
+        if (!BrowserWindow) {
+          try {
+            BrowserWindow = req("@electron/remote")?.BrowserWindow;
+          } catch {
+            // @electron/remote not present
+          }
+        }
+        if (BrowserWindow) {
+          const win = new BrowserWindow({
+            show: false,
+            width: 1024,
+            height: 800,
+          });
+          try {
+            await win.loadFile(tmpHtmlPath);
+            const pdfBuffer: Uint8Array = await win.webContents.printToPDF({
+              pageSize: "A4",
+              printBackground: true,
+              preferCSSPageSize: true,
+            });
+            fs.writeFileSync(absPdfPath, pdfBuffer);
+            exported = true;
+          } finally {
+            if (!win.isDestroyed()) win.destroy();
+          }
+        }
+      } catch {
+        // Fallback to headless browser below
+      }
+
+      // Tier 2: Silent headless Edge / Chrome fallback
+      if (!exported) {
+        const candidates = [
+          "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+          "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+          "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+          "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+          "/usr/bin/google-chrome",
+          "/usr/bin/chromium",
+          "/usr/bin/chromium-browser",
+        ];
+        const browserPath = candidates.find((p) => fs.existsSync(p));
+        if (!browserPath) {
+          throw new Error(
+            "未检测到 Edge / Chrome，无法直接生成 PDF，请改用「导出 HTML」"
+          );
+        }
+        const fileUrl = urlMod.pathToFileURL(tmpHtmlPath).href;
+        await new Promise<void>((resolve, reject) => {
+          cp.execFile(
+            browserPath,
+            [
+              "--headless=new",
+              "--disable-gpu",
+              "--no-pdf-header-footer",
+              `--print-to-pdf=${absPdfPath}`,
+              fileUrl,
+            ],
+            { windowsHide: true, timeout: 30000 },
+            (err) => {
+              if (err) reject(err);
+              else resolve();
+            }
+          );
+        });
+        exported = true;
+      }
+
+      if (!exported || !fs.existsSync(absPdfPath) || fs.statSync(absPdfPath).size === 0) {
+        throw new Error("PDF 文件生成失败或为空");
+      }
+
+      new Notice(`已导出 PDF 至 ${targetPath}`);
+      try {
+        const electronMod = req("electron");
+        if (electronMod?.shell?.openPath) {
+          void electronMod.shell.openPath(absPdfPath);
+        }
+      } catch {
+        // Ignore if shell openPath unavailable
+      }
+      return targetPath;
+    } finally {
+      try {
+        if (fs.existsSync(tmpHtmlPath)) fs.unlinkSync(tmpHtmlPath);
+      } catch {
+        // Ignore cleanup failure
+      }
+    }
+  }
+
   openExportReportModal(initialPeriod?: {
     period: PeriodMode;
     selectedYear: number;
@@ -645,6 +788,8 @@ export default class BeancountStudioPlugin extends Plugin {
       },
       onSaveHtml: (html, fileName) =>
         this.saveHtmlReportToLedger(html, fileName),
+      onExportPdf: (html, pdfFileName) =>
+        this.exportPdfReportToLedger(html, pdfFileName),
     }).open();
   }
 

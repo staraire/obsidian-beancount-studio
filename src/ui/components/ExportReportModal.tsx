@@ -24,6 +24,7 @@ export interface ExportReportModalOptions {
     selectedMonth: string;
   };
   onSaveHtml: (html: string, fileName: string) => Promise<string>;
+  onExportPdf: (html: string, pdfFileName: string) => Promise<string>;
 }
 
 export class ExportReportModal extends Modal {
@@ -88,6 +89,7 @@ const ExportReportContent: React.FC<ContentProps> = ({
   baseFilter,
   initialPeriod,
   onSaveHtml,
+  onExportPdf,
   onClose,
 }) => {
   const ccy = ledger.operatingCurrency || "CNY";
@@ -129,6 +131,10 @@ const ExportReportContent: React.FC<ContentProps> = ({
     () => buildReportFileName(snapshot.periodLabel, "html"),
     [snapshot.periodLabel]
   );
+  const pdfFileName = useMemo(
+    () => buildReportFileName(snapshot.periodLabel, "pdf"),
+    [snapshot.periodLabel]
+  );
 
   const toggle = (key: keyof ReportOptions) => {
     setOptions((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -147,40 +153,17 @@ const ExportReportContent: React.FC<ContentProps> = ({
     }
   };
 
-  const handlePrintPdf = () => {
-    const html = generateHtmlReport(ledger, snapshot, options);
-    const iframe = document.createElement("iframe");
-    iframe.style.position = "fixed";
-    iframe.style.right = "0";
-    iframe.style.bottom = "0";
-    iframe.style.width = "0";
-    iframe.style.height = "0";
-    iframe.style.border = "0";
-
-    const cleanup = () => {
-      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-    };
-
-    iframe.onload = () => {
-      try {
-        const win = iframe.contentWindow;
-        if (!win) {
-          cleanup();
-          new Notice("无法打开打印窗口，请改用「保存 HTML 并打开」后打印为 PDF");
-          return;
-        }
-        win.addEventListener("afterprint", cleanup, { once: true });
-        win.focus();
-        win.print();
-        window.setTimeout(cleanup, 60000);
-      } catch (err) {
-        cleanup();
-        new Notice(`打印失败: ${(err as Error).message}`);
-      }
-    };
-
-    iframe.srcdoc = html;
-    document.body.appendChild(iframe);
+  const handleExportPdf = async () => {
+    setBusy(true);
+    try {
+      const html = generateHtmlReport(ledger, snapshot, options);
+      await onExportPdf(html, pdfFileName);
+      onClose();
+    } catch (err) {
+      new Notice(`导出 PDF 失败: ${(err as Error).message}`);
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -188,7 +171,7 @@ const ExportReportContent: React.FC<ContentProps> = ({
       <div className="bcs-onboard-header">
         <h2>导出财务报告（HTML / PDF）</h2>
         <div className="bcs-muted">
-          纯本地生成单文件 HTML（含 SVG 图表与 A4 打印样式），归档至账本 <code>reports/{fileName}</code>
+          纯本地生成单文件 HTML 或 PDF，自动归档至账本 <code>reports/{fileName}</code> / <code>reports/{pdfFileName}</code>
         </div>
       </div>
 
@@ -255,7 +238,7 @@ const ExportReportContent: React.FC<ContentProps> = ({
             </div>
             <div>
               <div className="bcs-kpi-label">储蓄率</div>
-              <div className="bcs-mono"><strong>{snapshot.savingsRate.toFixed(1)}%</strong></div>
+              <div className="bcs-mono"><strong>{(snapshot.savingsRate * 100).toFixed(1)}%</strong></div>
             </div>
           </div>
         </div>
@@ -307,15 +290,15 @@ const ExportReportContent: React.FC<ContentProps> = ({
             disabled={busy}
             onClick={() => void handleSaveHtml()}
           >
-            {busy ? "正在保存…" : "保存 HTML 并打开"}
+            {busy ? "处理中…" : "导出 HTML"}
           </button>
           <button
             type="button"
             className="bcs-btn bcs-btn-primary"
             disabled={busy}
-            onClick={handlePrintPdf}
+            onClick={() => void handleExportPdf()}
           >
-            直接打印 / 导出 PDF
+            {busy ? "正在生成 PDF…" : "导出 PDF"}
           </button>
         </div>
       </div>

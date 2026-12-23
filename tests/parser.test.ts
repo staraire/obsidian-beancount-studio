@@ -1513,6 +1513,7 @@ test("importTransactionsBatch auto-registers missing monthly and yearly include 
 test("reportGenerator outputs self-contained printable HTML with inline SVG and privacy masking", async () => {
   assert.equal(buildReportFileName("2026-12"), "2026-12.html");
   assert.equal(buildReportFileName("2026 年"), "2026.html");
+  assert.equal(buildReportFileName("2026", "pdf"), "2026.pdf");
   assert.equal(buildReportFileName("全部"), "all.html");
 
   const files = new Map<string, string>();
