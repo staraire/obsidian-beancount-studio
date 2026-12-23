@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import type {
   AccountInfo,
+  BalanceAssertionDraft,
   LedgerConfig,
   LedgerData,
   PostingAccountUpdate,
@@ -63,6 +64,7 @@ interface AppProps {
     newAccount: string
   ) => Promise<void>;
   onBatchUpdate: (updates: PostingAccountUpdate[]) => Promise<void>;
+  onSaveBalanceBatch: (drafts: BalanceAssertionDraft[]) => Promise<void>;
   onUndo: () => Promise<void>;
   onOpenSource: (tx: Transaction) => void;
   onAddAccount: (draft: NewAccountDraft, targetFile: string) => Promise<void>;
@@ -109,6 +111,7 @@ export const App: React.FC<AppProps> = ({
   onEditTransaction,
   onUpdatePosting,
   onBatchUpdate,
+  onSaveBalanceBatch,
   onUndo,
   onOpenSource,
   onAddAccount,
@@ -496,6 +499,10 @@ export const App: React.FC<AppProps> = ({
                 canUndo={canUndo}
                 onUpdateSingle={onUpdatePosting}
                 onBatchUpdate={onBatchUpdate}
+                onSaveBalanceBatch={onSaveBalanceBatch}
+                onInspectAccount={(acct) =>
+                  onOpenAccountDetail(acct, handleDrillAccount)
+                }
                 onUndo={onUndo}
                 onOpenQuickEntry={onOpenQuickEntry}
                 onEditTransaction={onEditTransaction}

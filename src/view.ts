@@ -84,6 +84,8 @@ export class BeancountStudioView extends ItemView {
         onUpdatePosting: (tx, idx, newAcc) =>
           this.plugin.updatePosting(tx, idx, newAcc),
         onBatchUpdate: (updates) => this.plugin.batchUpdate(updates),
+        onSaveBalanceBatch: (drafts) =>
+          this.plugin.saveBalanceAssertionsBatch(drafts),
         onUndo: () => this.plugin.undoLastChange(),
         onOpenSource: (tx) => this.plugin.openSourceAtLine(tx),
         onAddAccount: (draft, targetFile) =>

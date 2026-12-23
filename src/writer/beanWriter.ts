@@ -626,3 +626,50 @@ export async function importTransactionsBatch(
 
   return { undoEntries, writtenFiles, count: drafts.length };
 }
+
+export async function appendBalanceAssertionsBatch(
+  adapter: BeanFileAdapter,
+  mainFile: string,
+  entryFilePattern: string | undefined,
+  insertBeforeMarker: string | undefined,
+  drafts: BalanceAssertionDraft[]
+): Promise<{ undoEntries: UndoEntry[]; writtenFiles: string[]; count: number }> {
+  if (drafts.length === 0) {
+    return { undoEntries: [], writtenFiles: [], count: 0 };
+  }
+
+  const byFile = new Map<string, BalanceAssertionDraft[]>();
+  for (const d of drafts) {
+    const target = resolveEntryFilePath(mainFile, d.date, entryFilePattern);
+    const list = byFile.get(target) ?? [];
+    list.push(d);
+    byFile.set(target, list);
+  }
+
+  const undoEntries: UndoEntry[] = [];
+  const writtenFiles: string[] = [];
+
+  for (const [targetFile, fileDrafts] of Array.from(byFile.entries()).sort(
+    ([a], [b]) => a.localeCompare(b)
+  )) {
+    const exists = adapter.exists ? await adapter.exists(targetFile) : true;
+    const previousContent = exists ? await adapter.read(targetFile) : "";
+    const eol = previousContent ? detectEol(previousContent) : "\r\n";
+    const block = fileDrafts
+      .map((d) => formatBalanceAssertion(d, eol))
+      .join(`${eol}${eol}`);
+
+    const undo = await insertBlockIntoFile(
+      adapter,
+      targetFile,
+      block,
+      insertBeforeMarker
+    );
+    undoEntries.push(undo);
+    const incUndos = await ensureIncludeChain(adapter, mainFile, targetFile);
+    undoEntries.push(...incUndos);
+    writtenFiles.push(targetFile);
+  }
+
+  return { undoEntries, writtenFiles, count: drafts.length };
+}

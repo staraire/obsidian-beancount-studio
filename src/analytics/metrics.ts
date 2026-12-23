@@ -993,3 +993,79 @@ export function computeAccountDetail(
     lastBalanceCheck: matchingChecks[matchingChecks.length - 1],
   };
 }
+
+export interface AccountReconcileRow {
+  account: string;
+  displayName: string;
+  kind: "Assets" | "Liabilities";
+  currency: string;
+  bookBalance: number;
+  lastCheckDate?: string;
+  lastCheckOk?: boolean;
+  daysSinceCheck: number | null;
+  isOverdue: boolean;
+}
+
+function diffDaysISO(fromDate: string, toDate: string): number | null {
+  const m1 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(fromDate.trim());
+  const m2 = /^(\d{4})-(\d{2})-(\d{2})$/.exec(toDate.trim());
+  if (!m1 || !m2) return null;
+  const t1 = Date.UTC(Number(m1[1]), Number(m1[2]) - 1, Number(m1[3]));
+  const t2 = Date.UTC(Number(m2[1]), Number(m2[2]) - 1, Number(m2[3]));
+  return Math.round((t2 - t1) / 86400000);
+}
+
+export function computeReconciliationSnapshot(
+  ledger: LedgerData,
+  balanceDate: string,
+  accountAliases?: Record<string, string>
+): AccountReconcileRow[] {
+  const ccy = ledger.operatingCurrency || "CNY";
+  const balances = new Map<string, number>();
+
+  for (const tx of ledger.transactions) {
+    // Beancount evaluates balance assertions at the START of balanceDate (strictly <)
+    if (tx.date >= balanceDate) continue;
+    for (const p of tx.postings) {
+      if (p.amount === null) continue;
+      if ((p.currency || ccy) !== ccy) continue;
+      if (!p.account.startsWith("Assets:") && !p.account.startsWith("Liabilities:")) {
+        continue;
+      }
+      balances.set(p.account, (balances.get(p.account) ?? 0) + p.amount);
+    }
+  }
+
+  const latestCheck = new Map<string, BalanceCheckResult>();
+  for (const chk of ledger.balanceChecks) {
+    const prev = latestCheck.get(chk.account);
+    if (!prev || chk.date >= prev.date) {
+      latestCheck.set(chk.account, chk);
+    }
+  }
+
+  const rows: AccountReconcileRow[] = [];
+  for (const info of ledger.accounts.values()) {
+    if (info.kind !== "Assets" && info.kind !== "Liabilities") continue;
+    if (info.closeDate && info.closeDate <= balanceDate) continue;
+    const chk = latestCheck.get(info.name);
+    const days = chk ? diffDaysISO(chk.date, balanceDate) : null;
+    rows.push({
+      account: info.name,
+      displayName: getAccountLabel(info.name, ledger.accounts, accountAliases),
+      kind: info.kind,
+      currency: ccy,
+      bookBalance: round2(balances.get(info.name) ?? 0),
+      lastCheckDate: chk?.date,
+      lastCheckOk: chk?.ok,
+      daysSinceCheck: days,
+      isOverdue: days === null || days > 30,
+    });
+  }
+
+  rows.sort((a, b) => {
+    if (a.kind !== b.kind) return a.kind === "Assets" ? -1 : 1;
+    return a.account.localeCompare(b.account);
+  });
+  return rows;
+}

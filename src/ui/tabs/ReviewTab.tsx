@@ -1,7 +1,14 @@
 import React, { useMemo, useState } from "react";
-import type { LedgerData, PostingAccountUpdate, ReviewItem, Transaction } from "../../types";
+import type {
+  BalanceAssertionDraft,
+  LedgerData,
+  PostingAccountUpdate,
+  ReviewItem,
+  Transaction,
+} from "../../types";
 import { getAccountLabel } from "../../analytics/metrics";
 import { formatMoney } from "../format";
+import { ReconciliationWorkbench } from "../components/ReconciliationWorkbench";
 
 interface ReviewTabProps {
   ledger: LedgerData;
@@ -11,6 +18,8 @@ interface ReviewTabProps {
   canUndo: boolean;
   onUpdateSingle: (tx: Transaction, postingIndex: number, newAccount: string) => Promise<void>;
   onBatchUpdate: (updates: PostingAccountUpdate[]) => Promise<void>;
+  onSaveBalanceBatch: (drafts: BalanceAssertionDraft[]) => Promise<void>;
+  onInspectAccount: (account: string) => void;
   onUndo: () => Promise<void>;
   onOpenQuickEntry: () => void;
   onEditTransaction: (tx: Transaction) => void;
@@ -32,11 +41,16 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
   canUndo,
   onUpdateSingle,
   onBatchUpdate,
+  onSaveBalanceBatch,
+  onInspectAccount,
   onUndo,
   onOpenQuickEntry,
   onEditTransaction,
   onOpenSource,
 }) => {
+  const [subTab, setSubTab] = useState<"reconcile" | "queue" | "history">(
+    reviewItems.length > 0 ? "queue" : "reconcile"
+  );
   const [selectedMerchant, setSelectedMerchant] = useState<string>("");
   const [batchTarget, setBatchTarget] = useState<string>("");
   const [busy, setBusy] = useState(false);
@@ -82,6 +96,43 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
 
   return (
     <div className="bcs-tab-stack">
+      <div className="bcs-subtabs">
+        <button
+          type="button"
+          className={`bcs-chip-btn ${subTab === "reconcile" ? "active" : ""}`}
+          onClick={() => setSubTab("reconcile")}
+        >
+          逐账户核账
+        </button>
+        <button
+          type="button"
+          className={`bcs-chip-btn ${subTab === "queue" ? "active" : ""}`}
+          onClick={() => setSubTab("queue")}
+        >
+          待审核队列 ({reviewItems.length})
+        </button>
+        <button
+          type="button"
+          className={`bcs-chip-btn ${subTab === "history" ? "active" : ""}`}
+          onClick={() => setSubTab("history")}
+        >
+          历史断言 ({ledger.balanceChecks.length})
+        </button>
+      </div>
+
+      {subTab === "reconcile" && (
+        <ReconciliationWorkbench
+          ledger={ledger}
+          accountAliases={accountAliases}
+          uncategorizedAccounts={uncategorizedAccounts}
+          canUndo={canUndo}
+          onSaveBalanceBatch={onSaveBalanceBatch}
+          onUndo={onUndo}
+          onInspectAccount={onInspectAccount}
+        />
+      )}
+
+      {subTab === "queue" && (
       <div className="bcs-card">
         <div className="bcs-card-header">
           <div>
@@ -246,7 +297,9 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
           </>
         )}
       </div>
+      )}
 
+      {subTab === "history" && (
       <div className="bcs-card">
         <div className="bcs-card-header">
           <h3>对账平账检查 (Pad &amp; Balance)</h3>
@@ -299,6 +352,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
           </table>
         </div>
       </div>
+      )}
     </div>
   );
 };

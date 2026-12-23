@@ -506,9 +506,8 @@ export function getDemoLedgerFiles(
       lines.push("");
     }
 
-    // Reconciliation
+    // Reconciliation (exact balance matches, so omit pad to avoid Fava "Unused Pad entry")
     lines.push("; === Reconciliation ===");
-    lines.push(`${padDate} pad Assets:Bank:CN:DemoBank:Checking Equity:Opening-Balances`);
     lines.push(`${balCheckDate} balance Assets:Bank:CN:DemoBank:Checking ${checkingBal.toFixed(2)} ${currency}`);
     lines.push("");
 

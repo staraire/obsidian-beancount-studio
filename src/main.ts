@@ -11,6 +11,7 @@ import { dirname, parseBeancountFile } from "./parser/beancountParser";
 import { buildLedgerData } from "./parser/ledgerEngine";
 import {
   appendBalanceAssertion,
+  appendBalanceAssertionsBatch,
   appendMultiTransaction,
   appendNoteDirective,
   batchUpdatePostings,
@@ -1416,6 +1417,29 @@ export default class BeancountStudioPlugin extends Plugin {
     this.undoStack.push([undo]);
     if (this.undoStack.length > 20) this.undoStack.shift();
     new Notice(`已删除交易: ${tx.filePath}:${tx.startLine}`);
+    await this.reloadLedger();
+  }
+
+  async saveBalanceAssertionsBatch(
+    drafts: BalanceAssertionDraft[]
+  ): Promise<void> {
+    if (!this.currentLedger || drafts.length === 0) return;
+    const ledger = this.currentLedger;
+    this.suppressWatcherUntil = Date.now() + 2000;
+    const res = await appendBalanceAssertionsBatch(
+      this.getFileAdapter(),
+      ledger.config.mainFile,
+      ledger.config.entryFilePattern,
+      ledger.config.insertBeforeMarker,
+      drafts
+    );
+    if (res.undoEntries.length > 0) {
+      this.undoStack.push(res.undoEntries);
+      if (this.undoStack.length > 20) this.undoStack.shift();
+    }
+    new Notice(
+      `已写入 ${res.count} 条核账记录至 ${res.writtenFiles.join(", ")}`
+    );
     await this.reloadLedger();
   }
 

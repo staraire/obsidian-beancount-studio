@@ -4,9 +4,14 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { parseBeancountFile } from "../src/parser/beancountParser";
 import { buildLedgerData } from "../src/parser/ledgerEngine";
-import { computeAccountDetail, computeAnalytics } from "../src/analytics/metrics";
+import {
+  computeAccountDetail,
+  computeAnalytics,
+  computeReconciliationSnapshot,
+} from "../src/analytics/metrics";
 import {
   appendBalanceAssertion,
+  appendBalanceAssertionsBatch,
   appendMultiTransaction,
   appendNoteDirective,
   appendTransaction,
@@ -1561,4 +1566,84 @@ test("reportGenerator outputs self-contained printable HTML with inline SVG and 
   const masked = generateHtmlReport(ledger, snap, { privacyMode: true });
   assert.ok(masked.includes("隐私脱敏"));
   assert.ok(masked.includes("****"));
+});
+
+test("computeReconciliationSnapshot uses strict < balanceDate and appendBalanceAssertionsBatch omits pad on exact match", async () => {
+  const store = new Map<string, string>([
+    [
+      "Rec/main.bean",
+      'option "title" "REC"\noption "operating_currency" "CNY"\n2026-01-01 open Assets:Bank:Card CNY\n2026-01-01 open Equity:Opening-Balances\n2026-01-01 open Expenses:Food\ninclude "bills/2026/2026.bean"\n',
+    ],
+    ["Rec/bills/2026/2026.bean", 'include "202612.bean"\n'],
+    [
+      "Rec/bills/2026/202612.bean",
+      [
+        '2026-12-01 * "Init"',
+        "  Assets:Bank:Card 1000.00 CNY",
+        "  Equity:Opening-Balances -1000.00 CNY",
+        "",
+        '2026-12-20 * "Lunch"',
+        "  Expenses:Food 50.00 CNY",
+        "  Assets:Bank:Card -50.00 CNY",
+        "",
+      ].join("\n"),
+    ],
+  ]);
+
+  const raw = await parseBeancountFile("Rec/main.bean", async (p) => store.get(p) ?? null);
+  const ledger = buildLedgerData(raw, {
+    id: "rec",
+    name: "REC",
+    mainFile: "Rec/main.bean",
+  });
+
+  // Start of 2026-12-20 excludes 2026-12-20 Lunch
+  const snapBefore = computeReconciliationSnapshot(ledger, "2026-12-20");
+  assert.equal(snapBefore.length, 1);
+  assert.equal(snapBefore[0].bookBalance, 1000);
+  assert.equal(snapBefore[0].isOverdue, true);
+
+  // Start of 2026-12-21 includes 2026-12-20 Lunch
+  const snapAfter = computeReconciliationSnapshot(ledger, "2026-12-21");
+  assert.equal(snapAfter[0].bookBalance, 950);
+
+  const adapter = {
+    exists: async (p: string) => store.has(p),
+    mkdir: async () => {},
+    read: async (p: string) => store.get(p) ?? "",
+    write: async (p: string, c: string) => {
+      store.set(p, c);
+    },
+  };
+
+  // Batch: 1 exact balance (no pad) + 1 padded balance
+  const res = await appendBalanceAssertionsBatch(
+    adapter,
+    "Rec/main.bean",
+    "bills/{YYYY}/{YYYY}{MM}.bean",
+    undefined,
+    [
+      {
+        date: "2026-12-21",
+        account: "Assets:Bank:Card",
+        amount: 950,
+        currency: "CNY",
+      },
+      {
+        date: "2027-01-01",
+        account: "Assets:Bank:Card",
+        amount: 900,
+        currency: "CNY",
+        padSourceAccount: "Expenses:Food",
+      },
+    ]
+  );
+  assert.equal(res.count, 2);
+  const dec = store.get("Rec/bills/2026/202612.bean") ?? "";
+  assert.ok(!dec.includes(" pad "));
+  assert.ok(dec.includes("2026-12-21 balance Assets:Bank:Card 950.00 CNY"));
+  const jan = store.get("Rec/bills/2027/202701.bean") ?? "";
+  assert.ok(jan.includes("2026-12-31 pad Assets:Bank:Card Expenses:Food"));
+  assert.ok(jan.includes("2027-01-01 balance Assets:Bank:Card 900.00 CNY"));
+  assert.ok((store.get("Rec/main.bean") ?? "").includes('include "bills/2027/2027.bean"'));
 });
