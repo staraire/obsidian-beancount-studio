@@ -1435,3 +1435,73 @@ test("csvImporter smart refund pairing skips closed originals and reverses parti
   assert.equal(preview[4].direction, "refund");
   assert.equal(preview[4].targetAccount, "Expenses:DressUp");
 });
+
+test("importTransactionsBatch auto-registers missing monthly and yearly include directives idempotently", async () => {
+  const store = new Map<string, string>([
+    [
+      "Ledger/main.bean",
+      'option "title" "T"\ninclude "accounts/accounts.bean"\ninclude "bills/2026/2026.bean"\n',
+    ],
+    ["Ledger/bills/2026/2026.bean", 'include "202607.bean"\n'],
+  ]);
+  const adapter = {
+    exists: async (p: string) => store.has(p),
+    mkdir: async () => {},
+    read: async (p: string) => store.get(p) ?? "",
+    write: async (p: string, c: string) => {
+      store.set(p, c);
+    },
+  };
+  const drafts = [
+    {
+      date: "2026-08-05",
+      flag: "*" as const,
+      payee: "A",
+      narration: "aug",
+      tags: [],
+      links: [],
+      meta: {},
+      postings: [
+        { account: "Expenses:Food", amount: "10.00", currency: "CNY" },
+        { account: "Assets:Alipay", amount: "-10.00", currency: "CNY" },
+      ],
+    },
+    {
+      date: "2027-01-02",
+      flag: "*" as const,
+      payee: "B",
+      narration: "jan",
+      tags: [],
+      links: [],
+      meta: {},
+      postings: [
+        { account: "Expenses:Food", amount: "20.00", currency: "CNY" },
+        { account: "Assets:Alipay", amount: "-20.00", currency: "CNY" },
+      ],
+    },
+  ];
+
+  await importTransactionsBatch(
+    adapter,
+    "Ledger/main.bean",
+    "bills/{YYYY}/{YYYY}{MM}.bean",
+    undefined,
+    drafts
+  );
+  assert.ok(store.get("Ledger/bills/2026/2026.bean")?.includes('include "202608.bean"'));
+  assert.ok(store.get("Ledger/bills/2027/2027.bean")?.includes('include "202701.bean"'));
+  assert.ok(store.get("Ledger/main.bean")?.includes('include "bills/2027/2027.bean"'));
+
+  // Run again — no duplicate include lines
+  await importTransactionsBatch(
+    adapter,
+    "Ledger/main.bean",
+    "bills/{YYYY}/{YYYY}{MM}.bean",
+    undefined,
+    drafts
+  );
+  const y26 = store.get("Ledger/bills/2026/2026.bean") ?? "";
+  assert.equal((y26.match(/include "202608\.bean"/g) ?? []).length, 1);
+  const mainTxt = store.get("Ledger/main.bean") ?? "";
+  assert.equal((mainTxt.match(/include "bills\/2027\/2027\.bean"/g) ?? []).length, 1);
+});

@@ -15,6 +15,7 @@ import {
   appendNoteDirective,
   batchUpdatePostings,
   deleteTransaction,
+  ensureIncludeChain,
   importTransactionsBatch,
   replaceTransaction,
   resolveEntryFilePath,
@@ -1155,7 +1156,12 @@ export default class BeancountStudioPlugin extends Plugin {
       draft,
       ledger.config.insertBeforeMarker
     );
-    this.undoStack.push([undo]);
+    const incUndos = await ensureIncludeChain(
+      this.getFileAdapter(),
+      ledger.config.mainFile,
+      targetFile
+    );
+    this.undoStack.push([undo, ...incUndos]);
     if (this.undoStack.length > 20) this.undoStack.shift();
     new Notice(`已写入 ${targetFile}`);
     await this.reloadLedger();
@@ -1197,7 +1203,12 @@ export default class BeancountStudioPlugin extends Plugin {
       draft,
       ledger.config.insertBeforeMarker
     );
-    this.undoStack.push([undo]);
+    const incUndos = await ensureIncludeChain(
+      this.getFileAdapter(),
+      ledger.config.mainFile,
+      targetFile
+    );
+    this.undoStack.push([undo, ...incUndos]);
     if (this.undoStack.length > 20) this.undoStack.shift();
     new Notice(`已写入余额断言至 ${targetFile}`);
     await this.reloadLedger();
@@ -1218,7 +1229,12 @@ export default class BeancountStudioPlugin extends Plugin {
       draft,
       ledger.config.insertBeforeMarker
     );
-    this.undoStack.push([undo]);
+    const incUndos = await ensureIncludeChain(
+      this.getFileAdapter(),
+      ledger.config.mainFile,
+      targetFile
+    );
+    this.undoStack.push([undo, ...incUndos]);
     if (this.undoStack.length > 20) this.undoStack.shift();
     new Notice(`已写入备注至 ${targetFile}`);
     await this.reloadLedger();

@@ -1,4 +1,4 @@
-import { dirname, joinPath } from "../parser/beancountParser";
+import { dirname, joinPath, normalizePath } from "../parser/beancountParser";
 import type {
   BalanceAssertionDraft,
   NewTransactionDraft,
@@ -31,6 +31,7 @@ export interface BeanFileAdapter {
   read: (filePath: string) => Promise<string>;
   write: (filePath: string, content: string) => Promise<void>;
   exists?: (filePath: string) => Promise<boolean>;
+  mkdir?: (dirPath: string) => Promise<void>;
 }
 
 function detectEol(content: string): "\r\n" | "\n" {
@@ -486,6 +487,95 @@ export async function appendNoteDirective(
   return insertBlockIntoFile(adapter, targetFilePath, block, insertBeforeMarker);
 }
 
+async function ensureIncludeLine(
+  adapter: BeanFileAdapter,
+  includeFilePath: string,
+  includeTargetRel: string
+): Promise<UndoEntry | null> {
+  const exists = adapter.exists ? await adapter.exists(includeFilePath) : false;
+  const previousContent = exists ? await adapter.read(includeFilePath) : "";
+  const escaped = includeTargetRel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const alreadyRe = new RegExp(`^\\s*include\\s+"${escaped}"`, "m");
+  if (alreadyRe.test(previousContent)) {
+    return null;
+  }
+
+  const eol = previousContent ? detectEol(previousContent) : "\n";
+  const incLine = `include "${includeTargetRel}"`;
+  let nextContent: string;
+
+  if (!previousContent.trim()) {
+    nextContent = `${incLine}${eol}`;
+  } else {
+    const lines = previousContent.split(/\r?\n/);
+    let lastIncIdx = -1;
+    for (let i = 0; i < lines.length; i++) {
+      if (/^\s*include\s+"/.test(lines[i])) {
+        lastIncIdx = i;
+      }
+    }
+    if (lastIncIdx >= 0) {
+      lines.splice(lastIncIdx + 1, 0, incLine);
+      nextContent = lines.join(eol);
+    } else {
+      const trimmedEnd = previousContent.replace(/(\r?\n)*$/, "");
+      nextContent = `${trimmedEnd}${eol}${incLine}${eol}`;
+    }
+  }
+
+  if (adapter.exists && adapter.mkdir) {
+    const parent = dirname(includeFilePath);
+    if (parent && !(await adapter.exists(parent))) {
+      await adapter.mkdir(parent);
+    }
+  }
+  await adapter.write(includeFilePath, nextContent);
+  return { filePath: includeFilePath, previousContent };
+}
+
+export async function ensureIncludeChain(
+  adapter: BeanFileAdapter,
+  mainFile: string,
+  targetFile: string
+): Promise<UndoEntry[]> {
+  const normMain = normalizePath(mainFile);
+  const normTarget = normalizePath(targetFile);
+  if (!normMain || !normTarget || normMain === normTarget) {
+    return [];
+  }
+
+  const rootDir = dirname(normMain);
+  const prefix = rootDir ? `${rootDir}/` : "";
+  if (prefix && !normTarget.startsWith(prefix)) {
+    return [];
+  }
+  const relFromRoot = prefix ? normTarget.slice(prefix.length) : normTarget;
+  const undos: UndoEntry[] = [];
+
+  const monthlyMatch = /^bills\/(\d{4})\/([^/]+\.(?:bean|beancount))$/i.exec(
+    relFromRoot
+  );
+  if (
+    monthlyMatch &&
+    monthlyMatch[2].toLowerCase() !== `${monthlyMatch[1]}.bean` &&
+    monthlyMatch[2].toLowerCase() !== `${monthlyMatch[1]}.beancount`
+  ) {
+    const year = monthlyMatch[1];
+    const fileName = monthlyMatch[2];
+    const yearRel = `bills/${year}/${year}.bean`;
+    const yearFile = rootDir ? joinPath(rootDir, yearRel) : yearRel;
+    const u1 = await ensureIncludeLine(adapter, yearFile, fileName);
+    if (u1) undos.push(u1);
+    const u2 = await ensureIncludeLine(adapter, normMain, yearRel);
+    if (u2) undos.push(u2);
+  } else {
+    const u = await ensureIncludeLine(adapter, normMain, relFromRoot);
+    if (u) undos.push(u);
+  }
+
+  return undos;
+}
+
 export async function importTransactionsBatch(
   adapter: BeanFileAdapter,
   mainFile: string,
@@ -508,7 +598,10 @@ export async function importTransactionsBatch(
   const undoEntries: UndoEntry[] = [];
   const writtenFiles: string[] = [];
 
-  for (const [targetFile, fileDrafts] of byFile.entries()) {
+  const sortedEntries = Array.from(byFile.entries()).sort(([a], [b]) =>
+    a.localeCompare(b)
+  );
+  for (const [targetFile, fileDrafts] of sortedEntries) {
     const sorted = [...fileDrafts].sort((a, b) =>
       a.date < b.date ? -1 : a.date > b.date ? 1 : 0
     );
@@ -526,6 +619,8 @@ export async function importTransactionsBatch(
       insertBeforeMarker
     );
     undoEntries.push(undo);
+    const incUndos = await ensureIncludeChain(adapter, mainFile, targetFile);
+    undoEntries.push(...incUndos);
     writtenFiles.push(targetFile);
   }
 
