@@ -60,7 +60,9 @@ import {
   type OnboardingSubmitParams,
 } from "./ui/components/OnboardingModal";
 import { AccountDetailModal } from "./ui/components/AccountDetailModal";
+import { ExportReportModal } from "./ui/components/ExportReportModal";
 import { ImportCsvModal } from "./ui/components/ImportCsvModal";
+import type { PeriodMode } from "./analytics/metrics";
 import { BeanSourceModal } from "./ui/components/BeanSourceModal";
 import {
   appendDegRuleToYaml,
@@ -164,6 +166,14 @@ export default class BeancountStudioPlugin extends Plugin {
       name: "导入账单 CSV（微信 / 支付宝 / 银行）",
       callback: () => {
         this.openImportCsvModal();
+      },
+    });
+
+    this.addCommand({
+      id: "export-html-pdf-report",
+      name: "导出财务报告（HTML / PDF）",
+      callback: () => {
+        this.openExportReportModal();
       },
     });
 
@@ -560,6 +570,82 @@ export default class BeancountStudioPlugin extends Plugin {
     const next = removeDegRuleFromYaml(prev, ruleIndex);
     await adapter.write(yamlPath, next);
     new Notice(`已从 ${yamlPath} 删除规则`);
+  }
+
+  async saveHtmlReportToLedger(
+    html: string,
+    fileName: string
+  ): Promise<string> {
+    if (!this.currentLedger) {
+      throw new Error("未加载账本");
+    }
+    const adapter = this.app.vault.adapter;
+    const rootDir = dirname(
+      normalizeMainFilePath(this.currentLedger.config.mainFile)
+    );
+    const reportsDir = rootDir ? `${rootDir}/reports` : "reports";
+    if (!(await adapter.exists(reportsDir))) {
+      await adapter.mkdir(reportsDir);
+    }
+    const targetPath = `${reportsDir}/${fileName}`;
+    await adapter.write(targetPath, html);
+    new Notice(`已导出报告至 ${targetPath}`);
+
+    if (Platform.isDesktopApp && adapter instanceof FileSystemAdapter) {
+      try {
+        const absPath = adapter.getFullPath(targetPath);
+        const electronMod = (
+          window as unknown as {
+            require?: (name: string) => {
+              shell?: { openPath?: (p: string) => Promise<string> };
+            };
+          }
+        ).require?.("electron");
+        if (electronMod?.shell?.openPath) {
+          void electronMod.shell.openPath(absPath);
+        }
+      } catch {
+        // Ignore if electron shell is unavailable
+      }
+    }
+    return targetPath;
+  }
+
+  openExportReportModal(initialPeriod?: {
+    period: PeriodMode;
+    selectedYear: number;
+    selectedMonth: string;
+  }): void {
+    if (!this.currentLedger) {
+      new Notice("请先打开 Beancount Studio 并加载账本");
+      return;
+    }
+    const ledger = this.currentLedger;
+    const fallbackYear =
+      ledger.availableYears[0] ?? new Date().getFullYear();
+    const fallbackMonth =
+      ledger.availableMonths[0] ??
+      `${fallbackYear}-${String(new Date().getMonth() + 1).padStart(2, "0")}`;
+
+    new ExportReportModal(this.app, {
+      ledger,
+      baseFilter: {
+        anomalyThreshold: this.settings.anomalyThreshold,
+        anomalyMultiplier: this.settings.anomalyMultiplier,
+        expenseGroupDepth: this.settings.expenseGroupDepth,
+        balanceGroupDepth: this.settings.balanceGroupDepth,
+        uncategorizedAccounts: this.settings.uncategorizedAccounts,
+        reviewKeywords: this.settings.reviewKeywords,
+        accountAliases: this.settings.accountAliases,
+      },
+      initialPeriod: initialPeriod ?? {
+        period: "month",
+        selectedYear: fallbackYear,
+        selectedMonth: fallbackMonth,
+      },
+      onSaveHtml: (html, fileName) =>
+        this.saveHtmlReportToLedger(html, fileName),
+    }).open();
   }
 
   openImportCsvModal(): void {

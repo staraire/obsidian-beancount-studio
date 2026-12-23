@@ -49,6 +49,10 @@ import {
   reopenAccountDirective,
   updateAccountDisplayName,
 } from "../src/writer/accountWriter";
+import {
+  buildReportFileName,
+  generateHtmlReport,
+} from "../src/exporter/reportGenerator";
 
 function makeMemoryReader(files: Record<string, string>) {
   return async (relPath: string): Promise<string | null> => {
@@ -1504,4 +1508,56 @@ test("importTransactionsBatch auto-registers missing monthly and yearly include 
   assert.equal((y26.match(/include "202608\.bean"/g) ?? []).length, 1);
   const mainTxt = store.get("Ledger/main.bean") ?? "";
   assert.equal((mainTxt.match(/include "bills\/2027\/2027\.bean"/g) ?? []).length, 1);
+});
+
+test("reportGenerator outputs self-contained printable HTML with inline SVG and privacy masking", async () => {
+  assert.equal(buildReportFileName("2026-12"), "2026-12.html");
+  assert.equal(buildReportFileName("2026 年"), "2026.html");
+  assert.equal(buildReportFileName("全部"), "all.html");
+
+  const files = new Map<string, string>();
+  const dirs = new Set<string>();
+  const adapter: ScaffoldAdapter = {
+    exists: async (p) => files.has(p) || dirs.has(p),
+    isDirEmpty: async () => true,
+    mkdir: async (d) => {
+      dirs.add(d);
+    },
+    write: async (p, c) => {
+      files.set(p, c);
+    },
+  };
+  const res = await scaffoldLedger(adapter, "Finances/Demo", {
+    title: "DEMO_REPORT",
+    currency: "CNY",
+    year: "2026",
+    mode: "demo",
+  });
+  assert.equal(res.created, true);
+  const raw = await parseBeancountFile(res.mainFile, async (p) => files.get(p) ?? null);
+  const ledger = buildLedgerData(raw, {
+    id: "demo",
+    name: "示例账本",
+    mainFile: res.mainFile,
+  });
+  const snap = computeAnalytics(ledger, {
+    period: "year",
+    selectedYear: 2026,
+    selectedMonth: "2026-12",
+    anomalyThreshold: 500,
+    anomalyMultiplier: 3,
+  });
+
+  const html = generateHtmlReport(ledger, snap);
+  assert.ok(html.includes("<!DOCTYPE html>"));
+  assert.ok(html.includes("@media print"));
+  assert.ok(html.includes("window.print()"));
+  assert.ok(html.includes("<svg"));
+  assert.ok(html.includes("财务摘要与核心指标"));
+  assert.ok(html.includes("月度收支趋势"));
+  assert.ok(html.includes("资产负债快照"));
+
+  const masked = generateHtmlReport(ledger, snap, { privacyMode: true });
+  assert.ok(masked.includes("隐私脱敏"));
+  assert.ok(masked.includes("****"));
 });

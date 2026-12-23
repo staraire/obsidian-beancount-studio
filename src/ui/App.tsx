@@ -47,6 +47,11 @@ interface AppProps {
   onOpenOnboarding: (context?: "welcome" | "add") => void;
   onOpenQuickEntry: () => void;
   onOpenImportCsv: () => void;
+  onOpenExportReport: (periodState: {
+    period: PeriodMode;
+    selectedYear: number;
+    selectedMonth: string;
+  }) => void;
   onOpenAccountDetail: (
     account: string,
     onDrill: (account: string) => void
@@ -99,6 +104,7 @@ export const App: React.FC<AppProps> = ({
   onOpenOnboarding,
   onOpenQuickEntry,
   onOpenImportCsv,
+  onOpenExportReport,
   onOpenAccountDetail,
   onEditTransaction,
   onUpdatePosting,
@@ -318,6 +324,19 @@ export const App: React.FC<AppProps> = ({
             disabled={!ledger}
           >
             导入 CSV
+          </button>
+          <button
+            className="bcs-btn"
+            onClick={() =>
+              onOpenExportReport({
+                period,
+                selectedYear: effectiveYear,
+                selectedMonth: effectiveMonth,
+              })
+            }
+            disabled={!ledger}
+          >
+            导出报告
           </button>
           <button
             className="bcs-btn bcs-btn-primary"

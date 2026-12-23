@@ -1999,6 +1999,52 @@
   white-space: nowrap;
 }
 
+/* Export Report Modal */
+.bcs-export-modal {
+  width: min(680px, 94vw);
+  max-width: min(680px, 94vw) !important;
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.bcs-export-preview-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--background-secondary);
+  border: 1px solid var(--background-modifier-border);
+}
+
+.bcs-export-checks {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bcs-export-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  cursor: pointer;
+}
+
+@media (max-width: 560px) {
+  .bcs-export-preview-strip,
+  .bcs-export-checks {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bcs-export-checks {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 900px) {
   .bcs-kpi-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
