@@ -1114,7 +1114,8 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                         </span>
                       ) : row.direction === "refund" ? (
                         <span className="bcs-badge bcs-badge-green">退款冲减</span>
-                      ) : row.direction === "transfer" ? (
+                      ) : row.direction === "transfer" &&
+                        !row.targetAccount.startsWith("Expenses:") ? (
                         <span className="bcs-badge bcs-badge-green">内部转账</span>
                       ) : (
                         <span className="bcs-badge bcs-badge-green">可导入</span>
