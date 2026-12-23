@@ -356,6 +356,30 @@ const ImportCsvContent: React.FC<ContentProps> = ({
   };
 
   const setMethodAccount = async (methodKeyword: string, account: string) => {
+    if (selectedRuleFile) {
+      const existingIdx = degConfig
+        ? degConfig.rules.findIndex(
+            (r) =>
+              r.method === methodKeyword &&
+              !r.category &&
+              !r.peer &&
+              !r.item &&
+              !r.type
+          )
+        : -1;
+      const newRule: DegRule =
+        account === "__IGNORE__"
+          ? { method: methodKeyword, fullMatch: false, ignore: true }
+          : { method: methodKeyword, fullMatch: false, methodAccount: account };
+      if (existingIdx >= 0) {
+        await onUpdateRuleInYaml(selectedRuleFile, existingIdx, newRule);
+      } else {
+        await onAppendRuleToYaml(selectedRuleFile, newRule);
+      }
+      await loadRuleFile(selectedRuleFile);
+      return;
+    }
+    if (account === "__IGNORE__") return;
     const next = [...accMaps];
     const idx = next.findIndex((r) => r.methodKeyword === methodKeyword);
     if (idx !== -1) {
@@ -364,16 +388,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
       next.push({ id: `map-${Date.now()}-${Math.random()}`, methodKeyword, account });
     }
     setAccMaps(next);
-    if (selectedRuleFile) {
-      await onAppendRuleToYaml(selectedRuleFile, {
-        method: methodKeyword,
-        fullMatch: false,
-        methodAccount: account,
-      });
-      await loadRuleFile(selectedRuleFile);
-    } else {
-      await onSaveRules(catRules, next);
-    }
+    await onSaveRules(catRules, next);
   };
 
   const addCategoryRule = async () => {
@@ -714,12 +729,13 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                         degConfig.rules
                       )
                     : null;
-                  const matchedAcct =
-                    degMatch?.methodAccount ||
-                    accMaps.find((r) =>
-                      method.toLowerCase().includes(r.methodKeyword.toLowerCase())
-                    )?.account ||
-                    "";
+                  const matchedAcct = degMatch?.ignore
+                    ? "__IGNORE__"
+                    : degMatch?.methodAccount ||
+                      accMaps.find((r) =>
+                        method.toLowerCase().includes(r.methodKeyword.toLowerCase())
+                      )?.account ||
+                      "";
                   return (
                     <div key={method} className="bcs-rule-row">
                       <span className="bcs-mono">{method}</span>
@@ -733,6 +749,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                         }}
                       >
                         <option value="">（使用默认支付账户）</option>
+                        <option value="__IGNORE__">（忽略此支付方式）</option>
                         {paymentAccounts.map((a) => (
                           <option key={a.name} value={a.name}>
                             {getAccountLabel(a.name, ledger.accounts, accountAliases)} ({a.name})

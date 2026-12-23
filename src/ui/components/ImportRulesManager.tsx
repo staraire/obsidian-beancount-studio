@@ -238,7 +238,9 @@ export const ImportRulesManager: React.FC<ImportRulesManagerProps> = ({
     () =>
       indexedRules.filter(
         ({ rule }) =>
-          Boolean(rule.methodAccount) && ruleMatchesSearch(rule, search)
+          (Boolean(rule.methodAccount) ||
+            (Boolean(rule.method) && rule.ignore === true)) &&
+          ruleMatchesSearch(rule, search)
       ),
     [indexedRules, search]
   );
@@ -248,6 +250,14 @@ export const ImportRulesManager: React.FC<ImportRulesManagerProps> = ({
       indexedRules.filter(
         ({ rule }) =>
           (Boolean(rule.targetAccount) || rule.ignore === true) &&
+          !(
+            rule.method &&
+            !rule.category &&
+            !rule.peer &&
+            !rule.item &&
+            !rule.targetAccount &&
+            rule.ignore
+          ) &&
           ruleMatchesSearch(rule, search)
       ),
     [indexedRules, search]
@@ -354,32 +364,36 @@ export const ImportRulesManager: React.FC<ImportRulesManagerProps> = ({
                       </span>
                     ))}
                   </div>
-                  <select
-                    className="bcs-select"
-                    value={rule.methodAccount || ""}
-                    disabled={busy}
-                    onChange={(e) => {
-                      if (e.target.value) {
-                        void handleUpdateRuleAccount(index, {
-                          methodAccount: e.target.value,
-                        });
-                      }
-                    }}
-                  >
-                    {paymentAccounts.map((a) => (
-                      <option key={a.name} value={a.name}>
-                        {getAccountLabel(a.name, ledger.accounts, accountAliases)} ({a.name})
-                      </option>
-                    ))}
-                    {rule.methodAccount &&
-                      !paymentAccounts.some(
-                        (a) => a.name === rule.methodAccount
-                      ) && (
-                        <option value={rule.methodAccount}>
-                          {rule.methodAccount}（未开户）
+                  {rule.ignore ? (
+                    <span className="bcs-muted">导入时自动跳过（ignore: true）</span>
+                  ) : (
+                    <select
+                      className="bcs-select"
+                      value={rule.methodAccount || ""}
+                      disabled={busy}
+                      onChange={(e) => {
+                        if (e.target.value) {
+                          void handleUpdateRuleAccount(index, {
+                            methodAccount: e.target.value,
+                          });
+                        }
+                      }}
+                    >
+                      {paymentAccounts.map((a) => (
+                        <option key={a.name} value={a.name}>
+                          {getAccountLabel(a.name, ledger.accounts, accountAliases)} ({a.name})
                         </option>
-                      )}
-                  </select>
+                      ))}
+                      {rule.methodAccount &&
+                        !paymentAccounts.some(
+                          (a) => a.name === rule.methodAccount
+                        ) && (
+                          <option value={rule.methodAccount}>
+                            {rule.methodAccount}（未开户）
+                          </option>
+                        )}
+                    </select>
+                  )}
                   <button
                     type="button"
                     className="bcs-btn-link bcs-danger-link"
