@@ -48,8 +48,18 @@ export class OnboardingModal extends Modal {
     this.opts = opts;
   }
 
+  private blockBackdropClick = (e: Event): void => {
+    if ((e.target as HTMLElement | null)?.classList?.contains("modal-bg")) {
+      e.stopPropagation();
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }
+  };
+
   onOpen(): void {
     const { contentEl, modalEl } = this;
+    this.containerEl.addEventListener("click", this.blockBackdropClick, true);
+    this.containerEl.addEventListener("mousedown", this.blockBackdropClick, true);
     modalEl.addClass("bcs-onboard-modal");
     contentEl.empty();
 
@@ -64,6 +74,8 @@ export class OnboardingModal extends Modal {
   }
 
   onClose(): void {
+    this.containerEl.removeEventListener("click", this.blockBackdropClick, true);
+    this.containerEl.removeEventListener("mousedown", this.blockBackdropClick, true);
     if (this.root) {
       this.root.unmount();
       this.root = null;
