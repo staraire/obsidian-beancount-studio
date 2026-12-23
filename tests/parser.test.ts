@@ -1326,3 +1326,112 @@ test("degRules supports line tracking, multi-keyword sep append, update, and rem
   assert.equal(parsed3.rules[0].targetAccount, "Expenses:CateringFruits");
   assert.equal(parsed3.rules[1].peer, "瑞幸,星巴克");
 });
+
+test("degRules clears earlier ignore when later specific rule targets an account, not for method-only rules", () => {
+  const yaml = [
+    "alipay:",
+    "  rules:",
+    "    - category: 投资理财",
+    "      ignore: true",
+    "    - method: 余额宝",
+    "      methodAccount: Assets:Alipay",
+    "    - type: 其他",
+    "      item: 收益发放",
+    "      methodAccount: Income:Alipay:YuEBao:PnL",
+    "      targetAccount: Assets:Alipay",
+  ].join("\n");
+  const cfg = parseDegYaml(yaml);
+
+  // Fund purchase: broad ignore + method-only rule -> still ignored
+  const buy = applyDegRules(
+    {
+      rawType: "不计收支",
+      rawCategory: "投资理财",
+      peer: "蚂蚁基金",
+      item: "买入",
+      method: "余额宝",
+      amount: 100,
+      time: "",
+    },
+    cfg.rules
+  );
+  assert.equal(buy.ignore, true);
+
+  // YuEBao earnings: later specific rule with targetAccount overrides ignore
+  const earn = applyDegRules(
+    {
+      rawType: "其他",
+      rawCategory: "投资理财",
+      peer: "景顺长城货币A",
+      item: "余额宝-收益发放",
+      method: "余额宝",
+      amount: 0.07,
+      time: "",
+    },
+    cfg.rules
+  );
+  assert.equal(earn.ignore, false);
+  assert.equal(earn.targetAccount, "Assets:Alipay");
+  assert.equal(earn.methodAccount, "Income:Alipay:YuEBao:PnL");
+});
+
+test("csvImporter smart refund pairing skips closed originals and reverses partial/cross-month refunds", () => {
+  const rows = parseCsvRows(
+    [
+      "交易时间,交易分类,交易对方,对方账号,商品说明,收/支,金额,收/付款方式,交易状态,交易订单号,商家订单号,备注",
+      "2026-12-19 10:00:00,数码电器,x***0,x@a,ThinkPad二手笔记本,支出,597.34,支付宝余额,交易关闭,ORIG100,S1,/",
+      "2026-12-19 11:00:00,退款,x***0,x@a,退款-ThinkPad二手笔记本,不计收支,597.34,支付宝余额,退款成功,ORIG100_999,S1,/",
+      "2026-12-18 09:00:00,餐饮美食,盒马,h@a,曲奇饼干等多件,支出,95.60,余额宝,交易成功,ORIG200,S2,/",
+      "2026-12-18 14:00:00,退款,盒马,h@a,退款-曲奇饼干,不计收支,20.00,余额宝,退款成功,ORIG200_111,S2,/",
+      "2026-12-20 12:00:00,退款,海澜之家,hl@a,退款-上月背包,不计收支,218.87,中国银行储蓄卡(1136),退款成功,OLD300_222,S3,/",
+    ].join("\n")
+  );
+  const det = detectCsvPresetAndHeader(rows);
+  const preview = buildImportPreview(det.dataRows, det.mapping, {
+    currency: "CNY",
+    defaultPaymentAccount: "Assets:Alipay",
+    defaultExpenseAccount: "Expenses:Uncategorized",
+    defaultIncomeAccount: "Income:Other",
+    categoryRules: [
+      { id: "r1", keyword: "餐饮美食", account: "Expenses:Food", direction: "any" },
+    ],
+    accountMaps: [],
+    existingTransactions: [
+      {
+        date: "2026-11-28",
+        flag: "*",
+        payee: "海澜之家",
+        narration: "背包",
+        tags: [],
+        links: [],
+        meta: { orderId: "OLD300" },
+        filePath: "bills/2026/202611.bean",
+        lineNumber: 1,
+        postings: [
+          { account: "Expenses:DressUp", amount: 218.87, currency: "CNY", rawAmount: "218.87 CNY", isElided: false },
+          { account: "Assets:Bank:CN:BOC:C1136", amount: -218.87, currency: "CNY", rawAmount: "-218.87 CNY", isElided: false },
+        ],
+      } as any,
+    ],
+  });
+
+  // Closed original + its refund -> both skipped
+  assert.equal(preview[0].selected, false);
+  assert.equal(preview[1].selected, false);
+  assert.equal(preview[1].skipReason, "原单已关闭");
+
+  // Partial refund of successful order in same CSV -> refund reversal inheriting Expenses:Food
+  assert.equal(preview[3].selected, true);
+  assert.equal(preview[3].direction, "refund");
+  assert.equal(preview[3].targetAccount, "Expenses:Food");
+  const draft = importRowToTransactionDraft(preview[3], "CNY");
+  assert.equal(draft.postings[0].account, "Assets:Alipay");
+  assert.equal(draft.postings[0].amount, "20.00");
+  assert.equal(draft.postings[1].account, "Expenses:Food");
+  assert.equal(draft.postings[1].amount, "-20.00");
+
+  // Cross-month refund matching ledger orderId -> refund reversal inheriting Expenses:DressUp
+  assert.equal(preview[4].selected, true);
+  assert.equal(preview[4].direction, "refund");
+  assert.equal(preview[4].targetAccount, "Expenses:DressUp");
+});

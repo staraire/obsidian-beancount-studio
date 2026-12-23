@@ -354,7 +354,12 @@ export function applyDegRules(
     if (rule.methodAccount) result.methodAccount = rule.methodAccount;
     if (rule.pnlAccount) result.pnlAccount = rule.pnlAccount;
     if (rule.commissionAccount) result.commissionAccount = rule.commissionAccount;
-    if (rule.ignore !== undefined) result.ignore = rule.ignore;
+    if (rule.ignore !== undefined) {
+      result.ignore = rule.ignore;
+    } else if (rule.targetAccount) {
+      // A later specific rule targeting an account overrides an earlier broad ignore: true
+      result.ignore = false;
+    }
   }
 
   return result;

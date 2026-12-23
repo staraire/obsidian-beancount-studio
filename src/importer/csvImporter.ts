@@ -7,7 +7,7 @@ import type {
 import { applyDegRules, type DegConfig } from "./degRules";
 
 export type CsvPresetId = "wechat" | "alipay" | "custom";
-export type ImportDirection = "expense" | "income" | "transfer";
+export type ImportDirection = "expense" | "income" | "transfer" | "refund";
 
 export interface CsvColumnMapping {
   dateCol: number;
@@ -291,15 +291,20 @@ export function buildImportPreview(
   options: ImportPreviewOptions
 ): ImportPreviewRow[] {
   const existingOrderIds = new Set<string>();
+  const existingOrderExpense = new Map<string, string>();
   const existingFuzzy: Array<{ date: string; amount: number; hay: string }> = [];
 
   for (const tx of options.existingTransactions) {
     if (tx.isSynthetic) continue;
-    if (tx.meta.orderId) {
-      existingOrderIds.add(tx.meta.orderId.trim());
-    }
     const exp = tx.postings.find((p) => p.account.startsWith("Expenses:"));
     const inc = tx.postings.find((p) => p.account.startsWith("Income:"));
+    if (tx.meta.orderId) {
+      const oid = tx.meta.orderId.trim();
+      existingOrderIds.add(oid);
+      if (exp) {
+        existingOrderExpense.set(oid, exp.account);
+      }
+    }
     const primary = exp || inc || tx.postings[0];
     if (primary && primary.amount !== null) {
       existingFuzzy.push({
@@ -313,7 +318,18 @@ export function buildImportPreview(
   const getCell = (row: string[], col: number) =>
     col >= 0 && col < row.length ? row[col] : "";
 
-  const preview: ImportPreviewRow[] = [];
+  interface PendingPreview {
+    row: ImportPreviewRow;
+    isRefund: boolean;
+    origOrderId: string;
+    closedReason?: string;
+    degIgnore: boolean;
+    degTargetAccount?: string;
+    matchedRule: boolean;
+  }
+
+  const pending: PendingPreview[] = [];
+  const csvOrders = new Map<string, { closed: boolean; targetAccount: string }>();
 
   dataRows.forEach((row, idx) => {
     const rawDateStr = getCell(row, mapping.dateCol);
@@ -335,6 +351,10 @@ export function buildImportPreview(
     const rawStatus = cleanText(getCell(row, mapping.statusCol));
 
     const closedReason = isClosedStatus(rawStatus);
+    const isRefund =
+      rawCategory === "退款" || /^退款[-：:\s]/.test(narration);
+    const origOrderId =
+      isRefund && orderId.includes("_") ? orderId.split("_")[0] : "";
 
     // 1. Apply double-entry-generator YAML rules first (if loaded for this ledger)
     const degRes = options.degConfig
@@ -425,27 +445,81 @@ export function buildImportPreview(
           ? "不计收支/转账"
           : undefined;
 
-    preview.push({
-      rowIndex: idx,
-      date,
-      payee,
-      narration,
-      rawAmount: absAmt,
-      direction,
-      method,
-      orderId,
-      rawCategory,
-      rawStatus,
-      paymentAccount,
-      targetAccount,
-      duplicateReason,
-      skipReason,
-      selected: !duplicateReason && !skipReason,
-      needsCategory: direction === "expense" && !matchedRule,
+    if (!isRefund && orderId) {
+      csvOrders.set(orderId, {
+        closed: Boolean(closedReason),
+        targetAccount,
+      });
+    }
+
+    pending.push({
+      row: {
+        rowIndex: idx,
+        date,
+        payee,
+        narration,
+        rawAmount: absAmt,
+        direction,
+        method,
+        orderId,
+        rawCategory,
+        rawStatus,
+        paymentAccount,
+        targetAccount,
+        duplicateReason,
+        skipReason,
+        selected: !duplicateReason && !skipReason,
+        needsCategory: direction === "expense" && !matchedRule,
+      },
+      isRefund,
+      origOrderId,
+      closedReason,
+      degIgnore: Boolean(degRes?.ignore),
+      degTargetAccount: degRes?.targetAccount,
+      matchedRule,
     });
   });
 
-  return preview;
+  // Pass 2: Smart refund pairing & auto-reversal
+  return pending.map((item) => {
+    const { row, isRefund, origOrderId, closedReason, degIgnore, degTargetAccount } = item;
+    if (!isRefund || degIgnore || closedReason) {
+      return row;
+    }
+    const origInCsv = origOrderId ? csvOrders.get(origOrderId) : undefined;
+    if (origInCsv?.closed) {
+      return {
+        ...row,
+        skipReason: "原单已关闭",
+        selected: false,
+      };
+    }
+
+    const origCsvExp =
+      origInCsv && origInCsv.targetAccount.startsWith("Expenses:")
+        ? origInCsv.targetAccount
+        : undefined;
+    const origLedgerExp = origOrderId
+      ? existingOrderExpense.get(origOrderId)
+      : undefined;
+
+    const resolvedTarget =
+      origCsvExp ||
+      origLedgerExp ||
+      degTargetAccount ||
+      options.defaultExpenseAccount;
+    const usedDefault =
+      !origCsvExp && !origLedgerExp && !degTargetAccount;
+
+    return {
+      ...row,
+      direction: "refund" as ImportDirection,
+      targetAccount: resolvedTarget,
+      skipReason: undefined,
+      selected: !row.duplicateReason,
+      needsCategory: usedDefault,
+    };
+  });
 }
 
 export function importRowToTransactionDraft(
@@ -460,8 +534,8 @@ export function importRowToTransactionDraft(
   if (row.orderId) meta.orderId = row.orderId;
   if (row.method) meta.method = row.method;
 
-  const isIncome = row.direction === "income";
-  const postings = isIncome
+  const isInflow = row.direction === "income" || row.direction === "refund";
+  const postings = isInflow
     ? [
         { account: row.paymentAccount, amount: amt, currency: ccy },
         { account: row.targetAccount, amount: `-${amt}`, currency: ccy },

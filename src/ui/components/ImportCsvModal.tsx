@@ -1013,13 +1013,41 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                         }
                       >
                         {(row.direction === "income"
-                          ? incomeAccounts
-                          : expenseAccounts
-                        ).map((a) => (
-                          <option key={a.name} value={a.name}>
-                            {getAccountLabel(a.name, ledger.accounts, accountAliases)}
-                          </option>
+                          ? [
+                              { label: "收入 (Income)", list: incomeAccounts },
+                              { label: "支出 (Expenses)", list: expenseAccounts },
+                              { label: "资产/负债 (转账)", list: paymentAccounts },
+                            ]
+                          : row.direction === "transfer"
+                            ? [
+                                { label: "资产/负债 (转账)", list: paymentAccounts },
+                                { label: "支出 (Expenses)", list: expenseAccounts },
+                                { label: "收入 (Income)", list: incomeAccounts },
+                              ]
+                            : [
+                                { label: "支出 (Expenses)", list: expenseAccounts },
+                                { label: "收入 (Income)", list: incomeAccounts },
+                                { label: "资产/负债 (转账)", list: paymentAccounts },
+                              ]
+                        ).map((grp) => (
+                          <optgroup key={grp.label} label={grp.label}>
+                            {grp.list.map((a) => (
+                              <option key={a.name} value={a.name}>
+                                {getAccountLabel(
+                                  a.name,
+                                  ledger.accounts,
+                                  accountAliases
+                                )}
+                              </option>
+                            ))}
+                          </optgroup>
                         ))}
+                        {row.targetAccount &&
+                          !allAccounts.some((a) => a.name === row.targetAccount) && (
+                            <option value={row.targetAccount}>
+                              {row.targetAccount}
+                            </option>
+                          )}
                       </select>
                     </td>
                     <td>
@@ -1037,25 +1065,57 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                             {getAccountLabel(a.name, ledger.accounts, accountAliases)}
                           </option>
                         ))}
+                        {row.paymentAccount &&
+                          !paymentAccounts.some(
+                            (a) => a.name === row.paymentAccount
+                          ) && (
+                            <option value={row.paymentAccount}>
+                              {getAccountLabel(
+                                row.paymentAccount,
+                                ledger.accounts,
+                                accountAliases
+                              )}
+                            </option>
+                          )}
                       </select>
                     </td>
                     <td
                       className={`num bcs-mono ${
-                        row.direction === "income" ? "bcs-pos" : "bcs-neg"
+                        row.direction === "income" || row.direction === "refund"
+                          ? "bcs-pos"
+                          : "bcs-neg"
                       }`}
                     >
-                      {row.direction === "income" ? "+" : "-"}
+                      {row.direction === "income" || row.direction === "refund"
+                        ? "+"
+                        : "-"}
                       {formatMoney(row.rawAmount, ccy)}
                     </td>
                     <td>
                       {row.duplicateReason ? (
-                        <span className="bcs-badge bcs-badge-warn" title={row.duplicateReason}>
+                        <span
+                          className="bcs-badge bcs-badge-warn"
+                          title={row.duplicateReason}
+                        >
                           重复
                         </span>
                       ) : row.skipReason ? (
-                        <span className="bcs-badge bcs-badge-muted" title={row.skipReason}>
-                          跳过
+                        <span
+                          className="bcs-badge bcs-badge-muted"
+                          title={row.skipReason}
+                        >
+                          {row.skipReason.includes("原单已关闭")
+                            ? "原单已关闭"
+                            : row.skipReason.startsWith("状态:")
+                              ? "已关闭"
+                              : row.skipReason.includes("ignore")
+                                ? "规则忽略"
+                                : "不计收支"}
                         </span>
+                      ) : row.direction === "refund" ? (
+                        <span className="bcs-badge bcs-badge-green">退款冲减</span>
+                      ) : row.direction === "transfer" ? (
+                        <span className="bcs-badge bcs-badge-green">内部转账</span>
                       ) : (
                         <span className="bcs-badge bcs-badge-green">可导入</span>
                       )}
