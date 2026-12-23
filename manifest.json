@@ -1,9 +1,9 @@
 {
   "id": "beancount-studio",
   "name": "Beancount Studio",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "minAppVersion": "1.5.0",
-  "description": "Pure TypeScript Beancount dashboard, analytics, review queue, and safe line-accurate editor for Obsidian.",
+  "description": "纯 TypeScript Beancount 财务看板、CSV 智能导入、原生 .bean 编辑器与 HTML/PDF 报告导出插件（零 Python 依赖，桌面与移动端通用）。",
   "author": "Beancount Studio",
   "isDesktopOnly": false
 }

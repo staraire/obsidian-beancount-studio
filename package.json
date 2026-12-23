@@ -1,6 +1,6 @@
 {
   "name": "beancount-studio",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Pure TypeScript Beancount dashboard and transaction manager for Obsidian",
   "main": "main.js",
   "scripts": {
