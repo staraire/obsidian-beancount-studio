@@ -1817,7 +1817,8 @@
 
 /* CSV Import Wizard Modal */
 .bcs-import-modal {
-  width: min(920px, 95vw);
+  width: min(1140px, 94vw);
+  max-width: min(1140px, 94vw) !important;
   max-height: 90vh;
   overflow-y: auto;
 }
@@ -1975,10 +1976,27 @@
 }
 
 .bcs-import-table-scroll {
-  max-height: 380px;
-  overflow-y: auto;
+  max-height: 460px;
+  overflow: auto;
   border: 1px solid var(--background-modifier-border);
   border-radius: 8px;
+}
+
+.bcs-import-table-scroll .bcs-table {
+  width: 100%;
+  table-layout: auto;
+}
+
+.bcs-import-table-scroll .bcs-select-inline {
+  max-width: 165px;
+}
+
+.bcs-import-table-scroll .bcs-ellipsis {
+  max-width: 240px;
+}
+
+.bcs-import-table-scroll .bcs-badge {
+  white-space: nowrap;
 }
 
 @media (max-width: 900px) {
