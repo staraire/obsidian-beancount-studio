@@ -166,7 +166,7 @@ function sanitizeTitleCurrency(options?: ScaffoldOptions): {
   const defaults = getDefaultYearMonth();
   const title = (options?.title?.trim() || "MY_LEDGER").replace(/"/g, '\\"');
   const currency =
-    (options?.currency?.trim().toUpperCase() || "CNY").replace(
+    (options?.currency?.trim().toUpperCase() || fallbackCurrency()).replace(
       /[^A-Z0-9.\-_]/g,
       ""
     ) || fallbackCurrency();

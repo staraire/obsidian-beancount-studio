@@ -37,7 +37,7 @@ function escapeHtml(raw: string): string {
 }
 
 function currencySymbol(currency: string): string {
-  const c = (currency || "CNY").toUpperCase();
+  const c = (currency || fallbackCurrency()).toUpperCase();
   if (c === "CNY" || c === "RMB") return "¥";
   if (c === "USD") return "$";
   if (c === "EUR") return "€";
