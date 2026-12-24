@@ -269,47 +269,49 @@ test("resolveEntryFilePath and beanWriter handle templates, markers, EOF append,
   );
 });
 
-test("parses starter template/main.bean from disk with 0 errors and valid conventions", async () => {
-  const reader = async (relPath: string): Promise<string | null> => {
-    const abs = path.resolve(process.cwd(), relPath);
-    try {
-      return await fs.readFile(abs, "utf8");
-    } catch {
-      return null;
+for (const [dir, cardName, foodName] of [
+  ["template/en", "Sample debit card", "Food & dining"],
+  ["template/zh-CN", "示例储蓄卡", "餐饮"],
+] as const) {
+  test(`parses starter ${dir}/main.bean from disk with 0 errors and valid conventions`, async () => {
+    const reader = async (relPath: string): Promise<string | null> => {
+      const abs = path.resolve(process.cwd(), relPath);
+      try {
+        return await fs.readFile(abs, "utf8");
+      } catch {
+        return null;
+      }
+    };
+
+    const raw = await parseBeancountFile(`${dir}/main.bean`, reader);
+    assert.equal(raw.errors.length, 0, JSON.stringify(raw.errors));
+
+    const kinds = new Set(Array.from(raw.accounts.values()).map((a) => a.kind));
+    for (const k of ["Assets", "Liabilities", "Equity", "Income", "Expenses"]) {
+      assert.ok(kinds.has(k as never), `Missing account kind: ${k}`);
     }
-  };
 
-  const raw = await parseBeancountFile("template/main.bean", reader);
-  assert.equal(raw.errors.length, 0, JSON.stringify(raw.errors));
+    assert.equal(raw.accounts.get("Assets:Bank:CN:DemoBank:C0001")?.displayName, cardName);
+    assert.equal(raw.accounts.get("Expenses:Food")?.displayName, foodName);
 
-  const kinds = new Set(Array.from(raw.accounts.values()).map((a) => a.kind));
-  for (const k of ["Assets", "Liabilities", "Equity", "Income", "Expenses"]) {
-    assert.ok(kinds.has(k as never), `Missing account kind: ${k}`);
-  }
-
-  assert.equal(
-    raw.accounts.get("Assets:Bank:CN:DemoBank:C0001")?.displayName,
-    "示例储蓄卡"
-  );
-  assert.equal(raw.accounts.get("Expenses:Food")?.displayName, "餐饮");
-
-  const ledger = buildLedgerData(raw, {
-    id: "template",
-    name: "Template",
-    mainFile: "template/main.bean",
+    const ledger = buildLedgerData(raw, {
+      id: "template",
+      name: "Template",
+      mainFile: `${dir}/main.bean`,
+    });
+    const analytics = computeAnalytics(ledger, {
+      period: "all",
+      selectedYear: 2026,
+      selectedMonth: "2026-01",
+      anomalyThreshold: 500,
+      anomalyMultiplier: 3,
+    });
+    assert.equal(analytics.netWorth, 0);
+    assert.equal(analytics.income, 0);
+    assert.equal(analytics.expense, 0);
+    assert.equal(analytics.reviewItems.length, 0);
   });
-  const analytics = computeAnalytics(ledger, {
-    period: "all",
-    selectedYear: 2026,
-    selectedMonth: "2026-01",
-    anomalyThreshold: 500,
-    anomalyMultiplier: 3,
-  });
-  assert.equal(analytics.netWorth, 0);
-  assert.equal(analytics.income, 0);
-  assert.equal(analytics.expense, 0);
-  assert.equal(analytics.reviewItems.length, 0);
-});
+}
 
 test("scaffoldLedger auto-creates standard ledger in empty dir and refuses non-empty dir", async () => {
   assert.equal(normalizeMainFilePath("Finances/MyLedger"), "Finances/MyLedger/main.bean");

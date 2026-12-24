@@ -5,7 +5,7 @@ import type {
   RawLedger,
   Transaction,
 } from "../types";
-import { bi } from "../i18n";
+import { bi, fallbackCurrency } from "../i18n";
 
 const EPSILON = 0.005;
 
@@ -163,10 +163,10 @@ function expandAmortizations(
 export function buildLedgerData(
   raw: RawLedger,
   config: LedgerConfig,
-  fallbackCurrency = "CNY"
+  fallbackCurrencyArg?: string
 ): LedgerData {
   const operatingCurrency =
-    raw.options.operating_currency?.[0] || fallbackCurrency || "CNY";
+    raw.options.operating_currency?.[0] || fallbackCurrencyArg || fallbackCurrency();
 
   // Deep-clone raw transactions so re-runs don't mutate originals
   const workingRaw: Transaction[] = raw.transactions.map((tx) => ({

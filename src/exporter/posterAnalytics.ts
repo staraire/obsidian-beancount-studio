@@ -1,5 +1,5 @@
 import type { LedgerData, Transaction } from "../types";
-import { bi, isZh } from "../i18n";
+import { bi, isZh, fallbackCurrency } from "../i18n";
 
 export type PosterStyleId = "editorial" | "wrapped" | "receipt" | "bento";
 
@@ -401,7 +401,7 @@ export function computePosterMetrics(
   year: number,
   accountAliases?: Record<string, string>
 ): PosterMetrics {
-  const currency = ledger.operatingCurrency || "CNY";
+  const currency = ledger.operatingCurrency || fallbackCurrency();
   const yearPrefix = `${year}-`;
   const yearTxs = ledger.transactions.filter(
     (tx) => tx.date.startsWith(yearPrefix) && !isPadTransaction(tx)

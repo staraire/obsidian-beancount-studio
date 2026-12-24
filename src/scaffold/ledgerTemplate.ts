@@ -1,5 +1,5 @@
 import { dirname, joinPath, normalizePath } from "../parser/beancountParser";
-import { isZh } from "../i18n";
+import { isZh, fallbackCurrency } from "../i18n";
 
 export type ScaffoldMode = "empty" | "demo";
 export type ScaffoldPeriod = "monthly" | "yearly" | "single";
@@ -169,7 +169,7 @@ function sanitizeTitleCurrency(options?: ScaffoldOptions): {
     (options?.currency?.trim().toUpperCase() || "CNY").replace(
       /[^A-Z0-9.\-_]/g,
       ""
-    ) || "CNY";
+    ) || fallbackCurrency();
   const year = options?.year || defaults.year;
   const month = (options?.month || defaults.month).padStart(2, "0");
   return { title, currency, year, month };

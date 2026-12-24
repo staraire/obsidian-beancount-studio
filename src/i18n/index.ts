@@ -54,6 +54,11 @@ export function isZh(): boolean {
   return activeLocale === "zh";
 }
 
+/** Currency used when a ledger / setting does not specify one: CNY for Chinese UI, USD otherwise. */
+export function fallbackCurrency(): string {
+  return isZh() ? "CNY" : "USD";
+}
+
 export function bi(zh: string, en: string): string {
   return activeLocale === "zh" ? zh : en;
 }

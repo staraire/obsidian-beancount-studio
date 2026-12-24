@@ -5,7 +5,7 @@ import type {
   CompletionSource,
 } from "@codemirror/autocomplete";
 import type { LedgerData } from "../types";
-import { bi } from "../i18n";
+import { bi, fallbackCurrency } from "../i18n";
 
 function todayStr(): string {
   const now = new Date();
@@ -124,7 +124,7 @@ export function createBeancountCompletionSource(
     const snipMatch = /^([a-z]+)$/.exec(before);
     if (snipMatch) {
       const d = todayStr();
-      const ccy = ledger?.operatingCurrency || "CNY";
+      const ccy = ledger?.operatingCurrency || fallbackCurrency();
       const snippets: Completion[] = [
         {
           label: "txn",

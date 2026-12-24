@@ -1,7 +1,7 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import type BeancountStudioPlugin from "./main";
 import type { PluginSettings } from "./types";
-import { bi, setLocale, type LanguageSetting } from "./i18n";
+import { bi, setLocale, type LanguageSetting, fallbackCurrency } from "./i18n";
 
 export const DEFAULT_SETTINGS: PluginSettings = {
   language: "auto",
@@ -17,7 +17,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
     },
   ],
   activeLedgerId: "default",
-  defaultCurrency: "CNY",
+  defaultCurrency: "",
   expenseGroupDepth: 2,
   balanceGroupDepth: 2,
   uncategorizedAccounts: [
@@ -566,15 +566,13 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
       )
       .addText((text) =>
         text
-          .setPlaceholder("CNY")
+          .setPlaceholder(fallbackCurrency())
           .setValue(this.plugin.settings.defaultCurrency)
           .onChange(async (value) => {
             const ccy = value.trim().toUpperCase();
-            if (ccy) {
-              this.plugin.settings.defaultCurrency = ccy;
-              await this.plugin.saveSettings();
-              this.plugin.notifyDataChanged();
-            }
+            this.plugin.settings.defaultCurrency = ccy;
+            await this.plugin.saveSettings();
+            this.plugin.notifyDataChanged();
           })
       );
 

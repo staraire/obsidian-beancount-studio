@@ -71,7 +71,7 @@ import {
   updateDegRuleInYaml,
   type DegRule,
 } from "./importer/degRules";
-import { bi, setLocale } from "./i18n";
+import { bi, fallbackCurrency, setLocale } from "./i18n";
 import type {
   AccountInfo,
   BalanceAssertionDraft,
@@ -415,7 +415,7 @@ export default class BeancountStudioPlugin extends Plugin {
       normalizedMain,
       {
         title: config.name,
-        currency: this.settings.defaultCurrency,
+        currency: (this.settings.defaultCurrency || fallbackCurrency()),
         mode,
       }
     );
@@ -451,7 +451,7 @@ export default class BeancountStudioPlugin extends Plugin {
       normalizedMain,
       {
         title: "DEMO_LEDGER",
-        currency: this.settings.defaultCurrency,
+        currency: (this.settings.defaultCurrency || fallbackCurrency()),
         mode: "demo",
       }
     );
@@ -558,7 +558,7 @@ export default class BeancountStudioPlugin extends Plugin {
     await ensureDir(rulesDir);
 
     const starter = getStarterRuleFiles(
-      this.currentLedger?.operatingCurrency || this.settings.defaultCurrency,
+      this.currentLedger?.operatingCurrency || (this.settings.defaultCurrency || fallbackCurrency()),
       this.currentLedger?.config.name || "MY_LEDGER"
     );
     let created = 0;
@@ -1072,7 +1072,7 @@ export default class BeancountStudioPlugin extends Plugin {
     this.onboardingOpen = true;
     new OnboardingModal(this.app, {
       context,
-      defaultCurrency: this.settings.defaultCurrency,
+      defaultCurrency: (this.settings.defaultCurrency || fallbackCurrency()),
       vaultBeanFiles: this.listVaultBeanFiles(),
       onSubmit: (params) => this.completeOnboarding(params),
       onCompleted,
@@ -1560,7 +1560,7 @@ export default class BeancountStudioPlugin extends Plugin {
       this.currentLedger = buildLedgerData(
         raw,
         config,
-        this.settings.defaultCurrency
+        (this.settings.defaultCurrency || fallbackCurrency())
       );
     } catch (err) {
       this.lastError = (err as Error).message || String(err);

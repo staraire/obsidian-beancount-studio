@@ -5,7 +5,7 @@ import type {
   ReviewItem,
   Transaction,
 } from "../types";
-import { bi } from "../i18n";
+import { bi, fallbackCurrency } from "../i18n";
 
 export type PeriodMode = "month" | "year" | "all";
 
@@ -1028,7 +1028,7 @@ export function computeReconciliationSnapshot(
   balanceDate: string,
   accountAliases?: Record<string, string>
 ): AccountReconcileRow[] {
-  const ccy = ledger.operatingCurrency || "CNY";
+  const ccy = ledger.operatingCurrency || fallbackCurrency();
   const balances = new Map<string, number>();
 
   for (const tx of ledger.transactions) {

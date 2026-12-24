@@ -26,7 +26,7 @@ Maps statement account names to Beancount accounts for the CSV importer.
 | --- | --- |
 | Language | `Auto` / `English` / `Simplified Chinese` |
 | Watch .bean file changes | Auto-refresh the dashboard |
-| Default currency | Main display currency (default `CNY`) |
+| Default currency | Fallback currency when the ledger sets no `operating_currency`. Leave empty for automatic: `USD` in English, `CNY` in Chinese |
 | Large expense threshold | Flags big single purchases |
 | Category anomaly multiplier | Flags categories spiking vs. their average |
 | Fava dashboard / command / port | Optional Fava launcher (desktop) |

@@ -50,3 +50,14 @@ test("English demo ledger parses the same number of transactions as Chinese", as
     setLocale("en");
   }
 });
+
+test("default currency follows the UI language (USD for English, CNY for Chinese)", () => {
+  try {
+    setLocale("en");
+    assert.match(getStarterLedgerFiles({ year: "2026" })["main.bean"], /operating_currency" "USD"/);
+    setLocale("zh");
+    assert.match(getStarterLedgerFiles({ year: "2026" })["main.bean"], /operating_currency" "CNY"/);
+  } finally {
+    setLocale("en");
+  }
+});

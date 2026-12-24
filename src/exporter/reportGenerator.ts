@@ -4,7 +4,7 @@ import type {
   NetWorthPoint,
 } from "../analytics/metrics";
 import type { LedgerData } from "../types";
-import { bi, isZh } from "../i18n";
+import { bi, isZh, fallbackCurrency } from "../i18n";
 
 export interface ReportOptions {
   title?: string;
@@ -310,7 +310,7 @@ export function generateHtmlReport(
   partialOptions?: Partial<ReportOptions>
 ): string {
   const opts: ReportOptions = { ...DEFAULT_REPORT_OPTIONS, ...partialOptions };
-  const ccy = ledger.operatingCurrency || "CNY";
+  const ccy = ledger.operatingCurrency || fallbackCurrency();
   const ledgerTitle = opts.title || ledger.config.name || "Beancount Ledger";
   const nowStr = new Date().toLocaleString(isZh() ? "zh-CN" : "en-US", { hour12: false });
   const insights = generateReportInsights(snapshot, ccy);

@@ -5,7 +5,7 @@ import type {
   TransactionDraft,
 } from "../types";
 import { applyDegRules, type DegConfig } from "./degRules";
-import { bi } from "../i18n";
+import { bi, fallbackCurrency } from "../i18n";
 
 export type CsvPresetId = "wechat" | "alipay" | "custom";
 export type ImportDirection = "expense" | "income" | "transfer" | "refund";
@@ -528,7 +528,7 @@ export function importRowToTransactionDraft(
   currency: string
 ): TransactionDraft {
   const amt = Math.abs(row.rawAmount).toFixed(2);
-  const ccy = (currency || "CNY").toUpperCase();
+  const ccy = (currency || fallbackCurrency()).toUpperCase();
   const meta: Record<string, string> = {
     source: "BeancountStudio:CSV",
   };

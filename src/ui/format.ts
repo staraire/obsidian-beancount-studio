@@ -1,6 +1,6 @@
-import { isZh } from "../i18n";
+import { isZh, fallbackCurrency } from "../i18n";
 
-export function formatMoney(amount: number, currency = "CNY"): string {
+export function formatMoney(amount: number, currency = fallbackCurrency()): string {
   const symbol =
     currency === "CNY"
       ? "¥"
@@ -17,7 +17,7 @@ export function formatMoney(amount: number, currency = "CNY"): string {
   return amount < 0 ? `-${symbol}${formatted}` : `${symbol}${formatted}`;
 }
 
-export function formatShortMoney(amount: number, currency = "CNY"): string {
+export function formatShortMoney(amount: number, currency = fallbackCurrency()): string {
   const abs = Math.abs(amount);
   const sign = amount < 0 ? "-" : "";
   const symbol =
