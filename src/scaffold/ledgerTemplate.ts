@@ -1,4 +1,5 @@
 import { dirname, joinPath, normalizePath } from "../parser/beancountParser";
+import { isZh } from "../i18n";
 
 export type ScaffoldMode = "empty" | "demo";
 export type ScaffoldPeriod = "monthly" | "yearly" | "single";
@@ -19,6 +20,112 @@ export interface ScaffoldOptions {
   period?: ScaffoldPeriod;
 }
 
+
+const SCAFFOLD_REGEX_EN: Array<[RegExp, string]> = [
+  [/(\d+)月工资/g, "Month $1 salary"],
+  [/(\d+)月基金收益/g, "Month $1 fund gains"],
+  [/(\d+)月房租与物业/g, "Month $1 rent & utilities"],
+];
+
+const SCAFFOLD_TEXT_EN: Record<string, string> = {
+  "示例账本 (Demo Ledger) — 100% 虚构全年数据，用于功能演示": "Demo ledger — 100% fictional full-year data for feature demos",
+  "初始化账户余额（取消注释或通过插件「账户管理 → 期初余额」添加）": "Opening balances (uncomment, or add via the plugin: Accounts → Opening balance)",
+  "显示名优先级: 插件设置别名 > name 元数据 > 行尾 ; 注释 > 末级英文名": "Display name priority: plugin alias > name metadata > trailing ; comment > last account segment",
+  "命名建议: Assets:<类别>:<地区/机构>:<账户后缀>": "Naming tip: Assets:<Type>:<Region/Institution>:<Suffix>",
+  "命名建议: Liabilities:<类别>:<机构>:<账户后缀>": "Naming tip: Liabilities:<Type>:<Institution>:<Suffix>",
+  "命名建议: Expenses:<一级分类> 或 Expenses:<一级分类>:<二级分类>": "Naming tip: Expenses:<Category> or Expenses:<Category>:<Subcategory>",
+  "命名建议: Income:<来源>:<子类>": "Naming tip: Income:<Source>:<Subtype>",
+  "无线降噪耳机（大额提醒示例）": "Noise-cancelling headphones (large expense alert example)",
+  "待分类消费（审核队列示例）": "Uncategorized purchase (review queue example)",
+  "小额消费 FIXME 待确认明细": "Small purchase FIXME pending details",
+  "年度意外险（12期均摊）": "Annual accident insurance (12-month amortization)",
+  "期初余额（示例数据）": "Opening balances (sample data)",
+  "活期储蓄卡期初余额": "checking card opening balance",
+  "定期存单期初余额": "time deposit opening balance",
+  "电子钱包期初余额": "wallet opening balance",
+  "基金期初余额": "fund opening balance",
+  "机械键盘与显示器支架": "Mechanical keyboard & monitor stand",
+  "五一短途旅行住宿": "Short trip hotel (May Day)",
+  "国庆机票与酒店": "Flights & hotel (National Day)",
+  "影音娱乐与订阅": "Movies & subscriptions",
+  "生鲜与日用品": "Groceries & daily goods",
+  "示例月度账单": "Sample monthly bills",
+  "年度体检补项": "Annual checkup add-ons",
+  "季度存款利息": "Quarterly deposit interest",
+  "示例定期存单": "Sample time deposit",
+  "示例储蓄卡": "Sample debit card",
+  "示例信用卡": "Sample credit card",
+  "期初余额示例": "sample opening balance",
+  "储蓄卡示例": "sample debit card",
+  "定期存单示例": "sample time deposit",
+  "=== 收入 ===": "=== Income ===",
+  "=== 转账调拨 ===": "=== Transfers ===",
+  "=== 日常支出 ===": "=== Daily expenses ===",
+  "咖啡与早餐": "Coffee & breakfast",
+  "账户总入口文件": "Account entry file",
+  "保险均摊账户": "insurance amortization",
+  "月度账单": "Monthly bills",
+  "活期储蓄卡": "Checking debit card",
+  "定期存单": "Time deposit",
+  "餐饮美食": "Food & dining",
+  "餐饮消费": "Dining out",
+  "地铁通勤": "Metro commute",
+  "春节聚餐": "Lunar New Year dinner",
+  "钱包充值": "Wallet top-up",
+  "年终奖金": "Year-end bonus",
+  "常规药房": "Pharmacy",
+  "资产账户": "accounts",
+  "负债账户": "accounts",
+  "权益账户": "accounts",
+  "支出账户": "accounts",
+  "收入账户": "accounts",
+  "交通出行": "Transport",
+  "日用百货": "Daily goods",
+  "居住物业": "Housing",
+  "娱乐消费": "Entertainment",
+  "医疗保健": "Healthcare",
+  "保险支出": "Insurance",
+  "未分类支出": "Uncategorized",
+  "数码产品": "Digital gadgets",
+  "旅行度假": "Travel",
+  "工资收入": "Salary",
+  "存款利息": "Deposit interest",
+  "投资收益": "Investment gains",
+  "其他收入": "Other income",
+  "指数基金": "Index fund",
+  "基金投资": "Fund investment",
+  "电子钱包": "Digital wallet",
+  "开户平账": "opening balance offset",
+  "餐饮": "Food & dining",
+  '"工资"': '"Salary"',
+  '"说明"': '"Description"',
+};
+
+const SCAFFOLD_TEXT_EN_KEYS = Object.keys(SCAFFOLD_TEXT_EN).sort(
+  (a, b) => b.length - a.length
+);
+
+export function localizeScaffoldText(content: string): string {
+  if (isZh()) return content;
+  let out = content;
+  for (const [re, rep] of SCAFFOLD_REGEX_EN) out = out.replace(re, rep);
+  for (const key of SCAFFOLD_TEXT_EN_KEYS) {
+    out = out.split(key).join(SCAFFOLD_TEXT_EN[key]);
+  }
+  return out;
+}
+
+function localizeScaffoldFiles(files: Record<string, string>): Record<string, string> {
+  if (isZh()) return files;
+  const result: Record<string, string> = {};
+  for (const [path, content] of Object.entries(files)) {
+    // Import rule files contain Chinese CSV column values that must stay verbatim.
+    result[path] = path.startsWith("imports/rules/")
+      ? content
+      : localizeScaffoldText(content);
+  }
+  return result;
+}
 export function getEntryFilePatternForPeriod(period: ScaffoldPeriod): string {
   if (period === "yearly") return "bills/{YYYY}.bean";
   if (period === "single") return "";
@@ -196,7 +303,7 @@ export function getStarterLedgerFiles(
   }
 
   Object.assign(files, getStarterRuleFiles(currency, title));
-  return files;
+  return localizeScaffoldFiles(files);
 }
 
 export function getStarterRuleFiles(
@@ -525,7 +632,7 @@ export function getDemoLedgerFiles(
     files["main.bean"] = `${files["main.bean"]}\n${combinedLines.join("\n")}`;
   }
   Object.assign(files, getStarterRuleFiles(currency, title));
-  return files;
+  return localizeScaffoldFiles(files);
 }
 
 async function ensureDir(adapter: ScaffoldAdapter, dirPath: string): Promise<void> {
