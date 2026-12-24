@@ -22,7 +22,7 @@ We use a simple, contributor-friendly **GitHub Flow** workflow:
 
 ### Pull Request Process
 
-1. Fork `staraire/beancount-studio` and clone your fork.
+1. Fork `staraire/obsidian-beancount-studio` and clone your fork.
 2. Create a branch from `main`:
    ```bash
    git checkout -b feat/your-feature

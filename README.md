@@ -11,12 +11,12 @@
 </p>
 
 <p>
-  <a href="https://github.com/staraire/beancount-studio/releases"><img src="https://img.shields.io/github/v/release/staraire/beancount-studio?style=flat-square&color=3b82f6" alt="Release"></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/github/license/staraire/beancount-studio?style=flat-square&color=10b981" alt="License"></a>
+  <a href="https://github.com/staraire/obsidian-beancount-studio/releases"><img src="https://img.shields.io/github/v/release/staraire/obsidian-beancount-studio?style=flat-square&color=3b82f6" alt="Release"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/staraire/obsidian-beancount-studio?style=flat-square&color=10b981" alt="License"></a>
   <img src="https://img.shields.io/badge/Obsidian-1.5.0%2B-7c3aed?style=flat-square" alt="Obsidian">
   <img src="https://img.shields.io/badge/TypeScript-Pure%20TS-3178c6?style=flat-square" alt="TypeScript">
   <img src="https://img.shields.io/badge/Python-Not%20Required-16a34a?style=flat-square" alt="Zero Python">
-  <a href="https://github.com/staraire/beancount-studio/actions/workflows/ci.yml"><img src="https://github.com/staraire/beancount-studio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/staraire/obsidian-beancount-studio/actions/workflows/ci.yml"><img src="https://github.com/staraire/obsidian-beancount-studio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
 </p>
 
 </div>
@@ -48,7 +48,7 @@
 
 ### Option 1: Manual Installation (Recommended)
 
-1. Download `main.js`, `manifest.json`, and `styles.css` from the latest [GitHub Release](https://github.com/staraire/beancount-studio/releases).
+1. Download `main.js`, `manifest.json`, and `styles.css` from the latest [GitHub Release](https://github.com/staraire/obsidian-beancount-studio/releases).
 2. Place them inside your vault at:
    ```text
    <Vault>/.obsidian/plugins/beancount-studio/
@@ -58,14 +58,14 @@
 ### Option 2: Install via BRAT
 
 1. Install the [BRAT](https://github.com/TfTHacker/obsidian42-brat) plugin.
-2. Add the beta plugin repository: `staraire/beancount-studio`.
+2. Add the beta plugin repository: `staraire/obsidian-beancount-studio`.
 3. Enable **Beancount Studio** in Community plugins.
 
 ### Option 3: Build from Source
 
 ```bash
-git clone https://github.com/staraire/beancount-studio.git
-cd beancount-studio
+git clone https://github.com/staraire/obsidian-beancount-studio.git
+cd obsidian-beancount-studio
 npm install
 npm run build
 ```

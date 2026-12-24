@@ -5,11 +5,11 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/staraire/beancount-studio.git"
+    "url": "https://github.com/staraire/obsidian-beancount-studio.git"
   },
-  "homepage": "https://github.com/staraire/beancount-studio#readme",
+  "homepage": "https://github.com/staraire/obsidian-beancount-studio#readme",
   "bugs": {
-    "url": "https://github.com/staraire/beancount-studio/issues"
+    "url": "https://github.com/staraire/obsidian-beancount-studio/issues"
   },
   "main": "main.js",
   "scripts": {
