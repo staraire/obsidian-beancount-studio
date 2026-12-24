@@ -1,0 +1,57 @@
+# Settings, mobile & FAQ
+
+Settings → **Beancount Studio** has four tabs.
+
+## Ledgers
+
+| Setting | Meaning |
+| --- | --- |
+| Setup wizard | Re-run onboarding |
+| Display name | Name shown in the ledger switcher |
+| Ledger path / main.bean | Entry file inside the vault |
+| Quick entry file pattern | Where quick-add and imports write |
+| Generate 1-year demo ledger | Creates sample data |
+
+## Accounts & Rules
+
+Expense / balance-sheet grouping depth, **Uncategorized / review accounts** and **Review keywords** (what appears in the Review tab), and per-account import rules.
+
+## Aliases
+
+Maps statement account names to Beancount accounts for the CSV importer.
+
+## General & Alerts
+
+| Setting | Meaning |
+| --- | --- |
+| Language | `Auto` / `English` / `简体中文` |
+| Watch .bean file changes | Auto-refresh the dashboard |
+| Default currency | Main display currency (default `CNY`) |
+| Large expense threshold | Flags big single purchases |
+| Category anomaly multiplier | Flags categories spiking vs. their average |
+| Fava dashboard / command / port | Optional Fava launcher (desktop) |
+
+## Language
+
+Auto mode follows Obsidian: `zh*` → Simplified Chinese, **anything else → English**.
+
+## Mobile
+
+Everything except the items below works on Obsidian Mobile:
+
+- Direct **PNG / PDF export** (use HTML export)
+- **Fava launcher**
+
+## FAQ
+
+**Do I need Python or Fava?** No. Fava is optional and only used if you already have it.
+
+**Is my data uploaded anywhere?** No. Everything is local; the plugin makes no network requests.
+
+**Can I use my existing ledger?** Yes — choose *Connect an existing ledger*. It must be inside the vault.
+
+**Why does Fava show “Unused Pad entry”?** A `pad` was written but the balance already matched. The workbench avoids this; remove the stray `pad` line.
+
+**The plugin does not appear in Community plugins search.** New listings are mirrored hourly; use BRAT or manual install meanwhile.
+
+**I found a bug.** [Open an issue](https://github.com/staraire/obsidian-beancount-studio/issues) with your Obsidian version, platform and steps to reproduce.

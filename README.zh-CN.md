@@ -11,6 +11,11 @@
 </p>
 
 <p>
+  <a href="https://community.obsidian.md/plugins/beancount-studio"><img src="https://img.shields.io/badge/Install-Obsidian%20Community%20Plugins-7c3aed?style=for-the-badge&logo=obsidian&logoColor=white" alt="Install"></a>
+  <a href="./docs/zh-CN/index.md"><img src="https://img.shields.io/badge/%E6%96%87%E6%A1%A3-%E4%BD%BF%E7%94%A8%E6%8C%87%E5%8D%97-2563eb?style=for-the-badge" alt="Docs"></a>
+</p>
+
+<p>
   <a href="https://github.com/staraire/obsidian-beancount-studio/releases"><img src="https://img.shields.io/github/v/release/staraire/obsidian-beancount-studio?style=flat-square&color=3b82f6" alt="Release"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/staraire/obsidian-beancount-studio?style=flat-square&color=10b981" alt="License"></a>
   <img src="https://img.shields.io/badge/Obsidian-1.7.2%2B-7c3aed?style=flat-square" alt="Obsidian">
@@ -46,7 +51,14 @@
 
 ## 安装与启用
 
-### 方式一：从 GitHub Release 手动安装（推荐）
+### 方式一：从 Obsidian 社区插件安装（推荐）
+
+1. 打开 **设置 → 第三方插件 → 浏览**。
+2. 搜索 **Beancount Studio**，点击 **安装** 并 **启用**。
+
+也可以打开[插件页面](https://community.obsidian.md/plugins/beancount-studio)，点击 **Add to Obsidian**。新发布的版本大约每小时同步到客户端列表一次。
+
+### 方式二：从 GitHub Release 手动安装
 
 1. 前往 [GitHub Releases](https://github.com/staraire/obsidian-beancount-studio/releases) 下载最新版本的 `main.js`、`manifest.json`、`styles.css`。
 2. 放到你的 Vault 目录下：
@@ -55,13 +67,13 @@
    ```
 3. 打开 Obsidian → **设置 → 第三方插件** → 刷新列表 → 启用 **Beancount Studio**。
 
-### 方式二：通过 BRAT 安装
+### 方式三：通过 BRAT 安装
 
 1. 安装 [BRAT](https://github.com/TfTHacker/obsidian42-brat) 插件。
 2. 添加仓库：`staraire/obsidian-beancount-studio`。
 3. 启用 **Beancount Studio**。
 
-### 方式三：源码构建部署
+### 方式四：源码构建部署
 
 ```bash
 git clone https://github.com/staraire/obsidian-beancount-studio.git
@@ -82,6 +94,14 @@ npm run build
 # macOS / Linux
 OBSIDIAN_PLUGIN_DIR="path/to/vault/.obsidian/plugins/beancount-studio" npm run build
 ```
+
+---
+
+## 使用文档
+
+完整使用指南：**[简体中文](./docs/zh-CN/index.md)** · **[English](./docs/en/index.md)**
+
+[快速开始](./docs/zh-CN/getting-started.md) · [账本结构](./docs/zh-CN/ledger-structure.md) · [看板视图](./docs/zh-CN/dashboard.md) · [记账与编辑](./docs/zh-CN/recording-and-editing.md) · [CSV 导入](./docs/zh-CN/csv-import.md) · [核账](./docs/zh-CN/reconciliation.md) · [报告与海报](./docs/zh-CN/export.md) · [设置与常见问题](./docs/zh-CN/settings-and-faq.md)
 
 ---
 

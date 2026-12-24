@@ -7,6 +7,11 @@
 **Zero Python required · Desktop & Mobile ready · Local-first & Offline**
 
 <p>
+  <a href="https://community.obsidian.md/plugins/beancount-studio"><img src="https://img.shields.io/badge/Install-Obsidian%20Community%20Plugins-7c3aed?style=for-the-badge&logo=obsidian&logoColor=white" alt="Install from Obsidian Community Plugins"></a>
+  <a href="./docs/en/index.md"><img src="https://img.shields.io/badge/Docs-Read%20the%20guide-2563eb?style=for-the-badge" alt="Documentation"></a>
+</p>
+
+<p>
   <a href="./README.md"><strong>English</strong></a> | <a href="./README.zh-CN.md">简体中文</a>
 </p>
 
@@ -46,7 +51,14 @@
 
 ## Installation
 
-### Option 1: Manual Installation (Recommended)
+### Option 1: Obsidian Community Plugins (Recommended)
+
+1. Open **Settings → Community plugins → Browse**.
+2. Search for **Beancount Studio**, then **Install** and **Enable**.
+
+Or open the [plugin page](https://community.obsidian.md/plugins/beancount-studio) and click **Add to Obsidian**. New releases are mirrored into the in-app list about once an hour.
+
+### Option 2: Manual Installation
 
 1. Download `main.js`, `manifest.json`, and `styles.css` from the latest [GitHub Release](https://github.com/staraire/obsidian-beancount-studio/releases).
 2. Place them inside your vault at:
@@ -55,13 +67,13 @@
    ```
 3. Open **Obsidian → Settings → Community plugins**, reload plugins, and enable **Beancount Studio**.
 
-### Option 2: Install via BRAT
+### Option 3: Install via BRAT
 
 1. Install the [BRAT](https://github.com/TfTHacker/obsidian42-brat) plugin.
 2. Add the beta plugin repository: `staraire/obsidian-beancount-studio`.
 3. Enable **Beancount Studio** in Community plugins.
 
-### Option 3: Build from Source
+### Option 4: Build from Source
 
 ```bash
 git clone https://github.com/staraire/obsidian-beancount-studio.git
@@ -82,6 +94,14 @@ npm run build
 # macOS / Linux
 OBSIDIAN_PLUGIN_DIR="path/to/vault/.obsidian/plugins/beancount-studio" npm run build
 ```
+
+---
+
+## Documentation
+
+Full user guide: **[English](./docs/en/index.md)** · **[简体中文](./docs/zh-CN/index.md)**
+
+[Getting started](./docs/en/getting-started.md) · [Ledger structure](./docs/en/ledger-structure.md) · [Dashboard](./docs/en/dashboard.md) · [Recording & editing](./docs/en/recording-and-editing.md) · [CSV import](./docs/en/csv-import.md) · [Reconciliation](./docs/en/reconciliation.md) · [Reports & posters](./docs/en/export.md) · [Settings & FAQ](./docs/en/settings-and-faq.md)
 
 ---
 
