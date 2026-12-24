@@ -74,7 +74,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
   const merchantGroups = useMemo(() => {
     const map = new Map<string, ReviewItem[]>();
     for (const item of reviewItems) {
-      const m = (item.tx.payee || item.tx.narration || "未知").trim();
+      const m = (item.tx.payee || item.tx.narration || bi("未知", "Unknown")).trim();
       const list = map.get(m) ?? [];
       list.push(item);
       map.set(m, list);
