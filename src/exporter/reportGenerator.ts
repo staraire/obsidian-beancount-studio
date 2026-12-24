@@ -4,6 +4,7 @@ import type {
   NetWorthPoint,
 } from "../analytics/metrics";
 import type { LedgerData } from "../types";
+import { bi, isZh } from "../i18n";
 
 export interface ReportOptions {
   title?: string;
@@ -88,7 +89,7 @@ export function buildReportFileName(
   ext: "html" | "pdf" = "html"
 ): string {
   const raw = (periodLabel || "report").trim();
-  const safe = /全部/.test(raw)
+  const safe = /全部|All Time/i.test(raw)
     ? "all"
     : raw
         .replace(/\s*年\s*/g, "")
@@ -106,16 +107,24 @@ export function generateReportInsights(
   if (snapshot.income > 0 || snapshot.expense > 0) {
     const rate = (snapshot.savingsRate * 100).toFixed(1);
     const status =
-      snapshot.savings >= 0 ? `净结余 ${fmtMoney(snapshot.savings, currency)}` : `超支 ${fmtMoney(Math.abs(snapshot.savings), currency)}`;
+      snapshot.savings >= 0
+        ? bi(`净结余 ${fmtMoney(snapshot.savings, currency)}`, `net savings of ${fmtMoney(snapshot.savings, currency)}`)
+        : bi(`超支 ${fmtMoney(Math.abs(snapshot.savings), currency)}`, `a deficit of ${fmtMoney(Math.abs(snapshot.savings), currency)}`);
     insights.push(
-      `本期总收入 ${fmtMoney(snapshot.income, currency)}，总支出 ${fmtMoney(snapshot.expense, currency)}，${status}（储蓄率 ${rate}%）。`
+      bi(
+        `本期总收入 ${fmtMoney(snapshot.income, currency)}，总支出 ${fmtMoney(snapshot.expense, currency)}，${status}（储蓄率 ${rate}%）。`,
+        `Total income was ${fmtMoney(snapshot.income, currency)} and expenses were ${fmtMoney(snapshot.expense, currency)}, resulting in ${status} (${rate}% savings rate).`
+      )
     );
   }
 
   if (snapshot.expenseCategories.length > 0) {
     const top = snapshot.expenseCategories[0];
     insights.push(
-      `最大支出类目为「${top.label}」，共 ${fmtMoney(top.amount, currency)}，占总支出的 ${(top.share * 100).toFixed(1)}%（${top.count} 笔）。`
+      bi(
+        `最大支出类目为「${top.label}」，共 ${fmtMoney(top.amount, currency)}，占总支出的 ${(top.share * 100).toFixed(1)}%（${top.count} 笔）。`,
+        `Top expense category was "${top.label}" at ${fmtMoney(top.amount, currency)}, ${(top.share * 100).toFixed(1)}% of spending (${top.count} txns).`
+      )
     );
   }
 
@@ -123,28 +132,44 @@ export function generateReportInsights(
     const cmp = snapshot.comparison;
     const parts: string[] = [];
     if (cmp.expensePct !== null) {
-      parts.push(`支出较${cmp.prevLabel} ${cmp.expenseDelta >= 0 ? "增加" : "减少"} ${fmtMoney(Math.abs(cmp.expenseDelta), currency)}（${fmtPct(cmp.expensePct)}）`);
+      parts.push(
+        bi(
+          `支出较${cmp.prevLabel} ${cmp.expenseDelta >= 0 ? "增加" : "减少"} ${fmtMoney(Math.abs(cmp.expenseDelta), currency)}（${fmtPct(cmp.expensePct)}）`,
+          `Expenses ${cmp.expenseDelta >= 0 ? "up" : "down"} ${fmtMoney(Math.abs(cmp.expenseDelta), currency)} vs ${cmp.prevLabel} (${fmtPct(cmp.expensePct)})`
+        )
+      );
     }
     if (cmp.incomePct !== null) {
-      parts.push(`收入 ${fmtPct(cmp.incomePct)}`);
+      parts.push(bi(`收入 ${fmtPct(cmp.incomePct)}`, `Income ${fmtPct(cmp.incomePct)}`));
     }
     if (parts.length > 0) {
-      insights.push(`${parts.join("，")}。`);
+      insights.push(`${parts.join(bi("，", ", "))}${bi("。", ".")}`);
     }
   }
 
   if (snapshot.pace.expenseTxCount > 0) {
     insights.push(
-      `本期日均支出 ${fmtMoney(snapshot.pace.dailyAvgExpense, currency)}，笔均 ${fmtMoney(snapshot.pace.avgTxExpense, currency)}（共 ${snapshot.pace.expenseTxCount} 笔支出）。`
+      bi(
+        `本期日均支出 ${fmtMoney(snapshot.pace.dailyAvgExpense, currency)}，笔均 ${fmtMoney(snapshot.pace.avgTxExpense, currency)}（共 ${snapshot.pace.expenseTxCount} 笔支出）。`,
+        `Daily avg spending was ${fmtMoney(snapshot.pace.dailyAvgExpense, currency)}, averaging ${fmtMoney(snapshot.pace.avgTxExpense, currency)} across ${snapshot.pace.expenseTxCount} transactions.`
+      )
     );
   }
 
   if (snapshot.failedBalanceCheckCount > 0 || snapshot.reviewItems.length > 0) {
     insights.push(
-      `账本健康提示：待核对项 ${snapshot.reviewItems.length} 笔，余额断言差异 ${snapshot.failedBalanceCheckCount} 处。`
+      bi(
+        `账本健康提示：待核对项 ${snapshot.reviewItems.length} 笔，余额断言差异 ${snapshot.failedBalanceCheckCount} 处。`,
+        `Health check: ${snapshot.reviewItems.length} items pending review and ${snapshot.failedBalanceCheckCount} balance assertion mismatch(es).`
+      )
     );
   } else {
-    insights.push("账本健康状态良好：无待核对项，所有余额断言均通过。");
+    insights.push(
+      bi(
+        "账本健康状态良好：无待核对项，所有余额断言均通过。",
+        "Ledger health is good: no pending review items and all balance assertions pass."
+      )
+    );
   }
 
   return insights;
@@ -201,17 +226,17 @@ function renderMonthlyTrendSvg(points: MonthlyPoint[], currency: string): string
     .join(" ");
 
   return `
-  <svg viewBox="0 0 ${w} ${h}" class="chart-svg" role="img" aria-label="月度收支趋势图">
+  <svg viewBox="0 0 ${w} ${h}" class="chart-svg" role="img" aria-label="${bi("月度收支趋势图", "Monthly cash flow chart")}">
     ${gridLines}
     ${bars}
     ${points.length > 1 ? `<polyline fill="none" stroke="#6366f1" stroke-width="2" points="${netLinePts}" />` : ""}
     <g transform="translate(${padL}, 12)">
       <rect x="0" y="-7" width="10" height="8" rx="2" fill="#10b981" />
-      <text x="14" y="0" font-size="10.5" fill="#374151">收入</text>
+      <text x="14" y="0" font-size="10.5" fill="#374151">${bi("收入", "Income")}</text>
       <rect x="52" y="-7" width="10" height="8" rx="2" fill="#f43f5e" />
-      <text x="66" y="0" font-size="10.5" fill="#374151">支出</text>
+      <text x="66" y="0" font-size="10.5" fill="#374151">${bi("支出", "Expense")}</text>
       <line x1="104" y1="-3" x2="118" y2="-3" stroke="#6366f1" stroke-width="2" />
-      <text x="122" y="0" font-size="10.5" fill="#374151">净结余（≥0）</text>
+      <text x="122" y="0" font-size="10.5" fill="#374151">${bi("净结余（≥0）", "Net")}</text>
     </g>
   </svg>`;
 }
@@ -263,7 +288,7 @@ function renderNetWorthSvg(points: NetWorthPoint[], currency: string): string {
     .join("");
 
   return `
-  <svg viewBox="0 0 ${w} ${h}" class="chart-svg" role="img" aria-label="净资产趋势图">
+  <svg viewBox="0 0 ${w} ${h}" class="chart-svg" role="img" aria-label="${bi("净资产趋势图", "Net worth trend chart")}">
     <defs>
       <linearGradient id="nwGrad" x1="0" y1="0" x2="0" y2="1">
         <stop offset="0%" stop-color="#6366f1" stop-opacity="0.22" />
@@ -287,33 +312,39 @@ export function generateHtmlReport(
   const opts: ReportOptions = { ...DEFAULT_REPORT_OPTIONS, ...partialOptions };
   const ccy = ledger.operatingCurrency || "CNY";
   const ledgerTitle = opts.title || ledger.config.name || "Beancount Ledger";
-  const nowStr = new Date().toLocaleString("zh-CN", { hour12: false });
+  const nowStr = new Date().toLocaleString(isZh() ? "zh-CN" : "en-US", { hour12: false });
   const insights = generateReportInsights(snapshot, ccy);
 
   const cmp = snapshot.comparison;
   const kpiCards = [
     {
-      label: `净资产（${snapshot.periodEndDate}）`,
+      label: bi(`净资产（${snapshot.periodEndDate}）`, `Net Worth (${snapshot.periodEndDate})`),
       value: fmtMoney(snapshot.netWorth, ccy),
-      sub: cmp ? `较${cmp.prevLabel} ${fmtPct(cmp.netWorthPct)}` : `资产负债率 ${(snapshot.debtRatio * 100).toFixed(1)}%`,
+      sub: cmp
+        ? bi(`较${cmp.prevLabel} ${fmtPct(cmp.netWorthPct)}`, `vs ${cmp.prevLabel} ${fmtPct(cmp.netWorthPct)}`)
+        : bi(`资产负债率 ${(snapshot.debtRatio * 100).toFixed(1)}%`, `Debt ratio ${(snapshot.debtRatio * 100).toFixed(1)}%`),
       accent: "#6366f1",
     },
     {
-      label: "期间收入",
+      label: bi("期间收入", "Income"),
       value: fmtMoney(snapshot.income, ccy),
-      sub: cmp ? `较${cmp.prevLabel} ${fmtPct(cmp.incomePct)}` : `${snapshot.incomeCategories.length} 个来源`,
+      sub: cmp
+        ? bi(`较${cmp.prevLabel} ${fmtPct(cmp.incomePct)}`, `vs ${cmp.prevLabel} ${fmtPct(cmp.incomePct)}`)
+        : bi(`${snapshot.incomeCategories.length} 个来源`, `${snapshot.incomeCategories.length} sources`),
       accent: "#10b981",
     },
     {
-      label: "期间支出",
+      label: bi("期间支出", "Expenses"),
       value: fmtMoney(snapshot.expense, ccy),
-      sub: cmp ? `较${cmp.prevLabel} ${fmtPct(cmp.expensePct)}` : `日均 ${fmtMoney(snapshot.pace.dailyAvgExpense, ccy)}`,
+      sub: cmp
+        ? bi(`较${cmp.prevLabel} ${fmtPct(cmp.expensePct)}`, `vs ${cmp.prevLabel} ${fmtPct(cmp.expensePct)}`)
+        : bi(`日均 ${fmtMoney(snapshot.pace.dailyAvgExpense, ccy)}`, `${fmtMoney(snapshot.pace.dailyAvgExpense, ccy)}/day`),
       accent: "#f43f5e",
     },
     {
-      label: "净结余 / 储蓄率",
+      label: bi("净结余 / 储蓄率", "Net Savings / Rate"),
       value: fmtMoney(snapshot.savings, ccy),
-      sub: `储蓄率 ${(snapshot.savingsRate * 100).toFixed(1)}%`,
+      sub: bi(`储蓄率 ${(snapshot.savingsRate * 100).toFixed(1)}%`, `Savings rate ${(snapshot.savingsRate * 100).toFixed(1)}%`),
       accent: "#0ea5e9",
     },
   ];
@@ -321,7 +352,7 @@ export function generateHtmlReport(
   const summaryHtml = opts.includeSummary
     ? `
     <section class="section">
-      <h2>财务摘要与核心指标</h2>
+      <h2>${bi("财务摘要与核心指标", "Executive Summary & KPIs")}</h2>
       <div class="kpi-grid">
         ${kpiCards
           .map(
@@ -344,16 +375,16 @@ export function generateHtmlReport(
     opts.includeMonthlyTrend && snapshot.monthlyTrend.length > 0
       ? `
     <section class="section">
-      <h2>月度收支趋势</h2>
+      <h2>${bi("月度收支趋势", "Monthly Cash Flow")}</h2>
       ${renderMonthlyTrendSvg(snapshot.monthlyTrend, ccy)}
       <table>
         <thead>
           <tr>
-            <th>月份</th>
-            <th class="num">收入</th>
-            <th class="num">支出</th>
-            <th class="num">净结余</th>
-            <th class="num">储蓄率</th>
+            <th>${bi("月份", "Month")}</th>
+            <th class="num">${bi("收入", "Income")}</th>
+            <th class="num">${bi("支出", "Expenses")}</th>
+            <th class="num">${bi("净结余", "Net")}</th>
+            <th class="num">${bi("储蓄率", "Savings Rate")}</th>
           </tr>
         </thead>
         <tbody>
@@ -377,13 +408,13 @@ export function generateHtmlReport(
   const incomeExpenseHtml = opts.includeIncomeExpense
     ? `
     <section class="section">
-      <h2>收支结构明细</h2>
+      <h2>${bi("收支结构明细", "Income & Expense Breakdown")}</h2>
       <div class="grid-2">
         <div>
-          <h3>支出分类（共 ${escapeHtml(fmtMoney(snapshot.expense, ccy))}）</h3>
+          <h3>${bi(`支出分类（共 ${escapeHtml(fmtMoney(snapshot.expense, ccy))}）`, `Expenses (${escapeHtml(fmtMoney(snapshot.expense, ccy))})`)}</h3>
           <table>
             <thead>
-              <tr><th>分类</th><th class="num">金额</th><th class="num">占比</th><th class="num">笔数</th></tr>
+              <tr><th>${bi("分类", "Category")}</th><th class="num">${bi("金额", "Amount")}</th><th class="num">${bi("占比", "Share")}</th><th class="num">${bi("笔数", "Count")}</th></tr>
             </thead>
             <tbody>
               ${snapshot.expenseCategories
@@ -398,15 +429,15 @@ export function generateHtmlReport(
                     <td class="num mono">${c.count}</td>
                   </tr>`
                 )
-                .join("") || `<tr><td colspan="4" class="muted">暂无支出记录</td></tr>`}
+                .join("") || `<tr><td colspan="4" class="muted">${bi("暂无支出记录", "No expenses")}</td></tr>`}
             </tbody>
           </table>
         </div>
         <div>
-          <h3>收入来源（共 ${escapeHtml(fmtMoney(snapshot.income, ccy))}）</h3>
+          <h3>${bi(`收入来源（共 ${escapeHtml(fmtMoney(snapshot.income, ccy))}）`, `Income (${escapeHtml(fmtMoney(snapshot.income, ccy))})`)}</h3>
           <table>
             <thead>
-              <tr><th>来源</th><th class="num">金额</th><th class="num">占比</th><th class="num">笔数</th></tr>
+              <tr><th>${bi("来源", "Source")}</th><th class="num">${bi("金额", "Amount")}</th><th class="num">${bi("占比", "Share")}</th><th class="num">${bi("笔数", "Count")}</th></tr>
             </thead>
             <tbody>
               ${snapshot.incomeCategories
@@ -421,14 +452,14 @@ export function generateHtmlReport(
                     <td class="num mono">${c.count}</td>
                   </tr>`
                 )
-                .join("") || `<tr><td colspan="4" class="muted">暂无收入记录</td></tr>`}
+                .join("") || `<tr><td colspan="4" class="muted">${bi("暂无收入记录", "No income")}</td></tr>`}
             </tbody>
           </table>
           ${
             snapshot.tagBreakdown.length > 0
-              ? `<h3>标签汇总 (#tag)</h3>
+              ? `<h3>${bi("标签汇总 (#tag)", "Tags (#tag)")}</h3>
               <table>
-                <thead><tr><th>标签</th><th class="num">金额</th><th class="num">占比</th></tr></thead>
+                <thead><tr><th>${bi("标签", "Tag")}</th><th class="num">${bi("金额", "Amount")}</th><th class="num">${bi("占比", "Share")}</th></tr></thead>
                 <tbody>
                   ${snapshot.tagBreakdown
                     .slice(0, 10)
@@ -452,17 +483,17 @@ export function generateHtmlReport(
   const balanceSheetHtml = opts.includeBalanceSheet
     ? `
     <section class="section">
-      <h2>资产负债快照（截至 ${escapeHtml(snapshot.periodEndDate)}）</h2>
+      <h2>${bi(`资产负债快照（截至 ${escapeHtml(snapshot.periodEndDate)}）`, `Balance Sheet (as of ${escapeHtml(snapshot.periodEndDate)})`)}</h2>
       <div class="bs-summary">
-        <span>总资产 <strong>${escapeHtml(fmtMoney(snapshot.totalAssets, ccy))}</strong></span>
-        <span>总负债 <strong>${escapeHtml(fmtMoney(snapshot.totalLiabilities, ccy))}</strong></span>
-        <span>净资产 <strong>${escapeHtml(fmtMoney(snapshot.netWorth, ccy))}</strong></span>
-        <span>资产负债率 <strong>${(snapshot.debtRatio * 100).toFixed(1)}%</strong></span>
+        <span>${bi("总资产", "Total Assets")} <strong>${escapeHtml(fmtMoney(snapshot.totalAssets, ccy))}</strong></span>
+        <span>${bi("总负债", "Total Liabilities")} <strong>${escapeHtml(fmtMoney(snapshot.totalLiabilities, ccy))}</strong></span>
+        <span>${bi("净资产", "Net Worth")} <strong>${escapeHtml(fmtMoney(snapshot.netWorth, ccy))}</strong></span>
+        <span>${bi("资产负债率", "Debt Ratio")} <strong>${(snapshot.debtRatio * 100).toFixed(1)}%</strong></span>
       </div>
       ${renderNetWorthSvg(snapshot.netWorthHistory, ccy)}
       <table>
         <thead>
-          <tr><th>账户</th><th>类别</th><th class="num">余额</th><th>对账状态</th></tr>
+          <tr><th>${bi("账户", "Account")}</th><th>${bi("类别", "Type")}</th><th class="num">${bi("余额", "Balance")}</th><th>${bi("对账状态", "Reconciled")}</th></tr>
         </thead>
         <tbody>
           ${snapshot.balanceAccounts
@@ -471,16 +502,16 @@ export function generateHtmlReport(
               const display = maskPrivacyText(a.displayName, opts.privacyMode);
               const code = maskPrivacyText(a.account, opts.privacyMode);
               const checkBadge = !a.lastCheckDate
-                ? `<span class="badge badge-muted">未对账</span>`
+                ? `<span class="badge badge-muted">${bi("未对账", "Unchecked")}</span>`
                 : a.lastCheckOk
                   ? `<span class="badge badge-ok">✓ ${escapeHtml(a.lastCheckDate.slice(5))}</span>`
-                  : `<span class="badge badge-warn">⚠ 差异</span>`;
+                  : `<span class="badge badge-warn">${bi("⚠ 差异", "⚠ Diff")}</span>`;
               return `<tr>
                 <td>
                   <div>${escapeHtml(display)}</div>
                   <div class="sub mono">${escapeHtml(code)}</div>
                 </td>
-                <td>${a.kind === "Assets" ? "资产" : "负债"}</td>
+                <td>${a.kind === "Assets" ? bi("资产", "Asset") : bi("负债", "Liability")}</td>
                 <td class="num mono">${escapeHtml(fmtMoney(a.balance, ccy))}</td>
                 <td>${checkBadge}</td>
               </tr>`;
@@ -504,12 +535,12 @@ export function generateHtmlReport(
   const merchantsHtml = opts.includeTopMerchants
     ? `
     <section class="section">
-      <h2>Top 商户与大额支出</h2>
+      <h2>${bi("Top 商户与大额支出", "Top Merchants & Largest Expenses")}</h2>
       <div class="grid-2">
         <div>
-          <h3>消费商户 Top 10</h3>
+          <h3>${bi("消费商户 Top 10", "Top 10 Merchants")}</h3>
           <table>
-            <thead><tr><th>商户</th><th>主要分类</th><th class="num">笔数</th><th class="num">金额</th></tr></thead>
+            <thead><tr><th>${bi("商户", "Merchant")}</th><th>${bi("主要分类", "Category")}</th><th class="num">${bi("笔数", "Count")}</th><th class="num">${bi("金额", "Amount")}</th></tr></thead>
             <tbody>
               ${snapshot.topMerchants
                 .slice(0, 10)
@@ -521,27 +552,27 @@ export function generateHtmlReport(
                     <td class="num mono">${escapeHtml(fmtMoney(m.amount, ccy))}</td>
                   </tr>`
                 )
-                .join("") || `<tr><td colspan="4" class="muted">暂无记录</td></tr>`}
+                .join("") || `<tr><td colspan="4" class="muted">${bi("暂无记录", "No records")}</td></tr>`}
             </tbody>
           </table>
         </div>
         <div>
-          <h3>单笔大额支出 Top 10</h3>
+          <h3>${bi("单笔大额支出 Top 10", "Top 10 Single Expenses")}</h3>
           <table>
-            <thead><tr><th>日期</th><th>商户 / 说明</th><th class="num">金额</th></tr></thead>
+            <thead><tr><th>${bi("日期", "Date")}</th><th>${bi("商户 / 说明", "Payee / Note")}</th><th class="num">${bi("金额", "Amount")}</th></tr></thead>
             <tbody>
               ${topExpenseTxs
                 .map(
                   ({ tx, amt }) => `<tr>
                     <td class="mono">${escapeHtml(tx.date)}</td>
                     <td>
-                      <div>${escapeHtml(maskPrivacyText(tx.payee || "（无商户）", opts.privacyMode))}</div>
+                      <div>${escapeHtml(maskPrivacyText(tx.payee || bi("（无商户）", "(No payee)"), opts.privacyMode))}</div>
                       ${opts.privacyMode ? "" : `<div class="sub">${escapeHtml(tx.narration)}</div>`}
                     </td>
                     <td class="num mono neg">${escapeHtml(fmtMoney(amt, ccy))}</td>
                   </tr>`
                 )
-                .join("") || `<tr><td colspan="3" class="muted">暂无记录</td></tr>`}
+                .join("") || `<tr><td colspan="3" class="muted">${bi("暂无记录", "No records")}</td></tr>`}
             </tbody>
           </table>
         </div>
@@ -552,25 +583,25 @@ export function generateHtmlReport(
   const healthHtml = opts.includeHealthCheck
     ? `
     <section class="section">
-      <h2>账本健康与待核对提醒</h2>
+      <h2>${bi("账本健康与待核对提醒", "Ledger Health & Alerts")}</h2>
       <div class="health-grid">
         <div class="health-box">
           <div class="health-num">${snapshot.reviewItems.length}</div>
-          <div class="health-lbl">待审核 / 未分类笔数</div>
+          <div class="health-lbl">${bi("待审核 / 未分类笔数", "Pending / Uncategorized")}</div>
         </div>
         <div class="health-box">
           <div class="health-num">${snapshot.anomalies.length}</div>
-          <div class="health-lbl">异常大额提醒</div>
+          <div class="health-lbl">${bi("异常大额提醒", "Unusual Large Expenses")}</div>
         </div>
         <div class="health-box">
           <div class="health-num">${snapshot.failedBalanceCheckCount}</div>
-          <div class="health-lbl">余额断言差异</div>
+          <div class="health-lbl">${bi("余额断言差异", "Balance Assertion Diffs")}</div>
         </div>
       </div>
       ${
         snapshot.anomalies.length > 0
           ? `<table>
-              <thead><tr><th>日期</th><th>商户 / 分类</th><th>原因</th><th class="num">金额</th></tr></thead>
+              <thead><tr><th>${bi("日期", "Date")}</th><th>${bi("商户 / 分类", "Payee / Category")}</th><th>${bi("原因", "Reason")}</th><th class="num">${bi("金额", "Amount")}</th></tr></thead>
               <tbody>
                 ${snapshot.anomalies
                   .slice(0, 10)
@@ -585,17 +616,17 @@ export function generateHtmlReport(
                   .join("")}
               </tbody>
             </table>`
-          : `<p class="muted">本期无异常大额支出。</p>`
+          : `<p class="muted">${bi("本期无异常大额支出。", "No unusual large expenses in this period.")}</p>`
       }
     </section>`
     : "";
 
   return `<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="${isZh() ? "zh-CN" : "en"}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>${escapeHtml(ledgerTitle)} · ${escapeHtml(snapshot.periodLabel)} 财务报告</title>
+  <title>${escapeHtml(ledgerTitle)} · ${escapeHtml(snapshot.periodLabel)} ${bi("财务报告", "Financial Report")}</title>
   <style>
     * { box-sizing: border-box; }
     body {
@@ -819,18 +850,18 @@ export function generateHtmlReport(
 </head>
 <body>
   <div class="toolbar no-print">
-    <div><strong>${escapeHtml(ledgerTitle)}</strong> · ${escapeHtml(snapshot.periodLabel)} 财务报告</div>
-    <button type="button" class="btn-print" onclick="window.print()">🖨️ 打印 / 另存为 PDF</button>
+    <div><strong>${escapeHtml(ledgerTitle)}</strong> · ${escapeHtml(snapshot.periodLabel)} ${bi("财务报告", "Financial Report")}</div>
+    <button type="button" class="btn-print" onclick="window.print()">${bi("🖨️ 打印 / 另存为 PDF", "🖨️ Print / Save as PDF")}</button>
   </div>
   <main class="page">
     <header class="report-header">
       <div>
-        <h1>${escapeHtml(ledgerTitle)} 财务报告${opts.privacyMode ? `<span class="privacy-pill">隐私脱敏</span>` : ""}</h1>
-        <div class="muted">统计期间：${escapeHtml(snapshot.periodLabel)}（截至 ${escapeHtml(snapshot.periodEndDate)}）</div>
+        <h1>${escapeHtml(ledgerTitle)} ${bi("财务报告", "Financial Report")}${opts.privacyMode ? `<span class="privacy-pill">${bi("隐私脱敏", "Privacy Mode")}</span>` : ""}</h1>
+        <div class="muted">${bi("统计期间：", "Period: ")}${escapeHtml(snapshot.periodLabel)} (${bi("截至", "as of")} ${escapeHtml(snapshot.periodEndDate)})</div>
       </div>
       <div class="report-meta">
-        <div>主币种：${escapeHtml(ccy)}</div>
-        <div>生成时间：${escapeHtml(nowStr)}</div>
+        <div>${bi("主币种：", "Currency: ")}${escapeHtml(ccy)}</div>
+        <div>${bi("生成时间：", "Generated: ")}${escapeHtml(nowStr)}</div>
       </div>
     </header>
     ${summaryHtml}
@@ -840,7 +871,7 @@ export function generateHtmlReport(
     ${merchantsHtml}
     ${healthHtml}
     <footer class="report-footer">
-      <span>由 Beancount Studio 生成（纯本地离线计算）</span>
+      <span>${bi("由 Beancount Studio 生成（纯本地离线计算）", "Generated by Beancount Studio (100% local & offline)")}</span>
       <span>${escapeHtml(snapshot.periodLabel)}</span>
     </footer>
   </main>

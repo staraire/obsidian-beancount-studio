@@ -1,4 +1,5 @@
 import type { AccountInfo } from "../types";
+import { bi } from "../i18n";
 
 export interface BeanDiagnostic {
   line: number; // 1-based
@@ -127,7 +128,7 @@ export function lintBeancountDocument(
               fromCol: Math.max(0, colStart),
               toCol: Math.max(0, colStart) + account.length,
               severity: "error",
-              message: `账户格式无效: ${account}`,
+              message: bi(`账户格式无效: ${account}`, `Invalid account format: ${account}`),
             });
           } else if (hasKnown && knownAccounts) {
             const info = knownAccounts.get(account);
@@ -137,7 +138,7 @@ export function lintBeancountDocument(
                 fromCol: Math.max(0, colStart),
                 toCol: Math.max(0, colStart) + account.length,
                 severity: "warning",
-                message: `账户未定义: ${account}`,
+                message: bi(`账户未定义: ${account}`, `Undefined account: ${account}`),
               });
             } else if (info.closeDate && txDate > info.closeDate) {
               diagnostics.push({
@@ -145,7 +146,10 @@ export function lintBeancountDocument(
                 fromCol: Math.max(0, colStart),
                 toCol: Math.max(0, colStart) + account.length,
                 severity: "warning",
-                message: `账户 ${account} 已于 ${info.closeDate} 停用`,
+                message: bi(
+          `账户 ${account} 已于 ${info.closeDate} 停用`,
+          `Account ${account} was closed on ${info.closeDate}`
+        ),
               });
             }
           }
@@ -168,7 +172,7 @@ export function lintBeancountDocument(
           fromCol: 0,
           toCol: subRaw.length,
           severity: "error",
-          message: `无法识别的分录行: ${subTrim}`,
+          message: bi(`无法识别的分录行: ${subTrim}`, `Unrecognized posting line: ${subTrim}`),
         });
         j++;
       }
@@ -179,7 +183,7 @@ export function lintBeancountDocument(
           fromCol: 0,
           toCol: rawLine.length,
           severity: "warning",
-          message: "交易至少需要 2 条分录",
+          message: bi("交易至少需要 2 条分录", "Transaction requires at least 2 postings"),
         });
       } else if (elidedCount > 1) {
         diagnostics.push({
@@ -187,7 +191,10 @@ export function lintBeancountDocument(
           fromCol: 0,
           toCol: rawLine.length,
           severity: "error",
-          message: "最多只能留空 1 条分录用于自动平衡",
+          message: bi(
+            "最多只能留空 1 条分录用于自动平衡",
+            "At most 1 posting amount can be omitted for auto-balancing"
+          ),
         });
       } else if (elidedCount === 0) {
         const unbalanced: string[] = [];
@@ -202,7 +209,10 @@ export function lintBeancountDocument(
             fromCol: 0,
             toCol: rawLine.length,
             severity: "error",
-            message: `借贷不平衡（差额 ${unbalanced.join(", ")}）`,
+            message: bi(
+              `借贷不平衡（差额 ${unbalanced.join(", ")}）`,
+              `Transaction does not balance (diff ${unbalanced.join(", ")})`
+            ),
           });
         }
       }
@@ -216,7 +226,7 @@ export function lintBeancountDocument(
       fromCol: 0,
       toCol: rawLine.length,
       severity: "error",
-      message: `无法识别的指令: ${trimmed}`,
+      message: bi(`无法识别的指令: ${trimmed}`, `Unrecognized directive: ${trimmed}`),
     });
     i++;
   }

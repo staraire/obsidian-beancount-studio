@@ -1,6 +1,7 @@
 import { App, Modal, Notice, Setting } from "obsidian";
 import type { LedgerData, NewTransactionDraft } from "../../types";
 import { getAccountLabel } from "../../analytics/metrics";
+import { bi } from "../../i18n";
 
 function todayStr(): string {
   const now = new Date();
@@ -72,7 +73,7 @@ export class QuickEntryModal extends Modal {
   onOpen(): void {
     const { contentEl } = this;
     contentEl.empty();
-    contentEl.createEl("h2", { text: "快速记一笔" });
+    contentEl.createEl("h2", { text: bi("快速记一笔", "Quick Entry") });
 
     const fromAccounts = Array.from(this.ledger.accounts.values())
       .filter(
@@ -89,7 +90,7 @@ export class QuickEntryModal extends Modal {
       )
       .sort((a, b) => a.name.localeCompare(b.name));
 
-    new Setting(contentEl).setName("日期").addText((text) => {
+    new Setting(contentEl).setName(bi("日期", "Date")).addText((text) => {
       text.inputEl.type = "date";
       text
         .setValue(this.draft.date)
@@ -98,25 +99,25 @@ export class QuickEntryModal extends Modal {
         });
     });
 
-    new Setting(contentEl).setName("商户 / 收款方").addText((text) =>
+    new Setting(contentEl).setName(bi("商户 / 收款方", "Payee")).addText((text) =>
       text
-        .setPlaceholder("例如：Coffee Shop")
+        .setPlaceholder(bi("例如：Coffee Shop", "e.g. Coffee Shop"))
         .setValue(this.draft.payee)
         .onChange((val) => {
           this.draft.payee = val;
         })
     );
 
-    new Setting(contentEl).setName("备注 / 说明").addText((text) =>
+    new Setting(contentEl).setName(bi("备注 / 说明", "Narration")).addText((text) =>
       text
-        .setPlaceholder("例如：Lunch")
+        .setPlaceholder(bi("例如：Lunch", "e.g. Lunch"))
         .setValue(this.draft.narration)
         .onChange((val) => {
           this.draft.narration = val;
         })
     );
 
-    new Setting(contentEl).setName(`金额 (${this.draft.currency})`).addText((text) =>
+    new Setting(contentEl).setName(bi(`金额 (${this.draft.currency})`, `Amount (${this.draft.currency})`)).addText((text) =>
       text
         .setPlaceholder("0.00")
         .setValue("")
@@ -126,7 +127,7 @@ export class QuickEntryModal extends Modal {
         })
     );
 
-    new Setting(contentEl).setName("来源账户 (From / 负向)").addDropdown((dd) => {
+    new Setting(contentEl).setName(bi("来源账户 (From / 负向)", "From Account (-)")).addDropdown((dd) => {
       for (const acc of fromAccounts) {
         dd.addOption(
           acc.name,
@@ -139,7 +140,7 @@ export class QuickEntryModal extends Modal {
       });
     });
 
-    new Setting(contentEl).setName("去向账户 (To / 正向)").addDropdown((dd) => {
+    new Setting(contentEl).setName(bi("去向账户 (To / 正向)", "To Account (+)")).addDropdown((dd) => {
       for (const acc of toAccounts) {
         dd.addOption(
           acc.name,
@@ -153,11 +154,16 @@ export class QuickEntryModal extends Modal {
     });
 
     new Setting(contentEl)
-      .setName("状态标记")
-      .setDesc("Beancount 交易标志：* 表示已确认，! 表示待核对（会自动进入「审核与平账」队列）")
+      .setName(bi("状态标记", "Flag"))
+      .setDesc(
+        bi(
+          "Beancount 交易标志：* 表示已确认，! 表示待核对（会自动进入「审核与平账」队列）",
+          "Beancount flag: * cleared, ! pending review (appears in Review Queue)"
+        )
+      )
       .addDropdown((dd) => {
-      dd.addOption("*", "已确认 (*)");
-      dd.addOption("!", "待核对 (!)");
+      dd.addOption("*", bi("已确认 (*)", "Cleared (*)"));
+      dd.addOption("!", bi("待核对 (!)", "Pending (!)"));
       dd.setValue(this.draft.flag);
       dd.onChange((val) => {
         this.draft.flag = val === "!" ? "!" : "*";
@@ -166,26 +172,26 @@ export class QuickEntryModal extends Modal {
 
     new Setting(contentEl).addButton((btn) =>
       btn
-        .setButtonText("写入 .bean 文件")
+        .setButtonText(bi("写入 .bean 文件", "Save to .bean"))
         .setCta()
         .onClick(async () => {
           if (!/^\d{4}-\d{2}-\d{2}$/.test(this.draft.date)) {
-            new Notice("日期格式必须为 YYYY-MM-DD");
+            new Notice(bi("日期格式必须为 YYYY-MM-DD", "Date must be YYYY-MM-DD"));
             return;
           }
           if (this.draft.amount <= 0) {
-            new Notice("请输入大于 0 的金额");
+            new Notice(bi("请输入大于 0 的金额", "Amount must be greater than 0"));
             return;
           }
           if (!this.draft.payee.trim() && !this.draft.narration.trim()) {
-            new Notice("请填写商户或备注");
+            new Notice(bi("请填写商户或备注", "Please enter a payee or narration"));
             return;
           }
           try {
             await this.onSubmit(this.draft);
             this.close();
           } catch (err) {
-            new Notice(`写入失败: ${(err as Error).message}`);
+            new Notice(bi(`写入失败: ${(err as Error).message}`, `Failed to save: ${(err as Error).message}`));
           }
         })
     );

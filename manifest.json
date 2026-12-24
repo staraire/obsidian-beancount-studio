@@ -3,7 +3,8 @@
   "name": "Beancount Studio",
   "version": "1.0.0",
   "minAppVersion": "1.5.0",
-  "description": "纯 TypeScript Beancount 财务看板、CSV 智能导入、原生 .bean 编辑器与 HTML/PDF 报告导出插件（零 Python 依赖，桌面与移动端通用）。",
-  "author": "Beancount Studio",
+  "description": "Pure TypeScript Beancount dashboard, reconciliation workbench, CSV importer, native .bean editor, and HTML/PDF report & annual poster exporter. Zero Python required, desktop & mobile ready.",
+  "author": "staraire",
+  "authorUrl": "https://github.com/staraire",
   "isDesktopOnly": false
 }

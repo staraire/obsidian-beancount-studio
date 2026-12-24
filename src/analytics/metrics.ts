@@ -5,6 +5,7 @@ import type {
   ReviewItem,
   Transaction,
 } from "../types";
+import { bi } from "../i18n";
 
 export type PeriodMode = "month" | "year" | "all";
 
@@ -231,8 +232,8 @@ function getPeriodEndDate(filter: FilterState): string {
 }
 
 export function getPeriodLabel(filter: FilterState): string {
-  if (filter.period === "all") return "全部时间";
-  if (filter.period === "year") return `${filter.selectedYear} 年`;
+  if (filter.period === "all") return bi("全部时间", "All Time");
+  if (filter.period === "year") return bi(`${filter.selectedYear} 年`, `${filter.selectedYear}`);
   return filter.selectedMonth;
 }
 
@@ -318,7 +319,7 @@ function getPreviousPeriodInfo(filter: FilterState): {
     const prevYear = filter.selectedYear - 1;
     const prefix = `${prevYear}-`;
     return {
-      label: `${prevYear} 年`,
+      label: bi(`${prevYear} 年`, `${prevYear}`),
       endDate: `${prevYear}-12-31`,
       match: (d) => d.startsWith(prefix),
     };
@@ -514,7 +515,7 @@ export function computeAnalytics(
         tagMap.set(tag, tEntry);
       }
 
-      const merchant = (tx.payee || tx.narration || "未知").trim();
+      const merchant = (tx.payee || tx.narration || bi("未知", "Unknown")).trim();
       let mEntry = merchantMap.get(merchant);
       if (!mEntry) {
         mEntry = { amount: 0, count: 0, cats: new Map() };
@@ -639,8 +640,14 @@ export function computeAnalytics(
       avg > 0 && rec.amount >= Math.max(200, avg * filter.anomalyMultiplier);
     if (hitThreshold || hitMultiplier) {
       const reason = hitThreshold
-        ? `超过大额阈值 (${filter.anomalyThreshold})`
-        : `为该分类均值 (${avg.toFixed(0)}) 的 ${(rec.amount / avg).toFixed(1)} 倍`;
+        ? bi(
+            `超过大额阈值 (${filter.anomalyThreshold})`,
+            `Exceeds threshold (${filter.anomalyThreshold})`
+          )
+        : bi(
+            `为该分类均值 (${avg.toFixed(0)}) 的 ${(rec.amount / avg).toFixed(1)} 倍`,
+            `${(rec.amount / avg).toFixed(1)}× category avg (${avg.toFixed(0)})`
+          );
       anomalies.push({
         tx: rec.tx,
         amount: round2(rec.amount),
@@ -781,7 +788,7 @@ export function computeAnalytics(
   for (const rec of expenseTxRecords) {
     if (rec.amount > maxTxExpense) {
       maxTxExpense = rec.amount;
-      maxTxLabel = (rec.tx.payee || rec.tx.narration || "未知").trim();
+      maxTxLabel = (rec.tx.payee || rec.tx.narration || bi("未知", "Unknown")).trim();
     }
   }
 

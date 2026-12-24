@@ -3,6 +3,7 @@ import test from "node:test";
 import type { AccountInfo, LedgerData, Transaction } from "../src/types";
 import { computePosterMetrics } from "../src/exporter/posterAnalytics";
 import { POSTER_STYLES, renderAnnualPosterHtml } from "../src/exporter/posterTemplates";
+import { setLocale } from "../src/i18n";
 
 function makeTx(
   id: string,
@@ -96,6 +97,7 @@ function makeLedger(txs: Transaction[]): LedgerData {
 }
 
 test("computePosterMetrics calculates concentration, brands, peak 3 days, and weekday averages", () => {
+  setLocale("zh");
   const txs: Transaction[] = [
     makeIncomeTx("i1", "2026-01-15", "Income:Salary:CLM", 20000),
     makeIncomeTx("i2", "2026-02-01", "Income:Interest:Deposit", 1500),

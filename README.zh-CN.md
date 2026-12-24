@@ -1,0 +1,170 @@
+<div align="center">
+
+# Beancount Studio
+
+**纯 TypeScript 实现的 Obsidian Beancount 复式记账插件 —— 集财务看板、逐账户核账工作台、CSV 智能导入、原生 `.bean` 编辑器与 HTML/PDF 报告及年度消费海报导出于一体。**
+
+**零 Python 依赖 · 桌面与移动端通用 · 本地优先 & 完全离线**
+
+<p>
+  <a href="./README.md">English</a> | <a href="./README.zh-CN.md"><strong>简体中文</strong></a>
+</p>
+
+<p>
+  <a href="https://github.com/staraire/beancount-studio/releases"><img src="https://img.shields.io/github/v/release/staraire/beancount-studio?style=flat-square&color=3b82f6" alt="Release"></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/staraire/beancount-studio?style=flat-square&color=10b981" alt="License"></a>
+  <img src="https://img.shields.io/badge/Obsidian-1.5.0%2B-7c3aed?style=flat-square" alt="Obsidian">
+  <img src="https://img.shields.io/badge/TypeScript-Pure%20TS-3178c6?style=flat-square" alt="TypeScript">
+  <img src="https://img.shields.io/badge/Python-Not%20Required-16a34a?style=flat-square" alt="Zero Python">
+  <a href="https://github.com/staraire/beancount-studio/actions/workflows/ci.yml"><img src="https://github.com/staraire/beancount-studio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
+
+</div>
+
+---
+
+## 核心特性
+
+- **纯本地 TypeScript 解析引擎**：递归解析 `include`、`option`、`open`/`close`、`pad`、`balance`、`note`、多行拆单分录、元数据（`name` / `note` / `orderId` / `method`）、自动配平缺省金额与 `amortize` 周期均摊。
+- **零外部运行时依赖**：无需安装 Python、`bean-query` 或 `bean-check`，桌面端与移动端一致体验。
+- **行级安全写回与多步撤销**：所有行内编辑、批量重分类、余额断言与 CSV 导入均保留原有换行符（CRLF/LF）、缩进与注释，并支持一键撤销。
+- **六大视图一体**：总览看板、收支损益（科目树 & `#tag`）、资产负债、账户与导入规则管理、流水搜索与行内编辑、审核与逐账户核账工作台。
+- **逐账户余额核账工作台**：对照真实银行/钱包余额实时计算差额；差额为 0 仅写入 `balance`（避免 Fava 报 `Unused Pad entry`），有差额时一键生成 `pad + balance`。
+- **CSV 账单智能导入**：自动识别 UTF-8 / GB18030 / GBK 与微信支付 / 支付宝 / 自定义表头，兼容 `double-entry-generator` YAML 规则、两层去重与智能退款冲减配对。
+- **可视化导入规则管理**：在「账户管理 → 导入映射规则」内直接增删改支付方式、分类/多关键词（`sep: ','`）与忽略规则，保留 YAML 注释。
+- **原生 CodeMirror 6 `.bean` 编辑器**：打开 `.bean` / `.beancount` 文件即享语法高亮、账户/指令补全、一键金额对齐格式化与实时语法/余额检查。
+- **离线 HTML / PDF 财务报告**：内置纯 SVG 图表、A4 打印样式、自动摘要与隐私脱敏模式，桌面端支持静默直出 PDF 文件。
+- **4 套非模板化年度消费海报**：支持弹窗实时预览、隐私打码与 2x 高清 PNG 长图导出：
+  1. **纸感叙事（Editorial Paper）**：暖纸美数课风格，365 天径向太阳图与六大消费规律可视化。
+  2. **霓虹黑胶（Neon Vinyl）**：暗黑 Wrapped 潮流风，Spotlight 品牌打卡、常去店铺与深夜记忆。
+  3. **热敏小票（Thermal Receipt）**：锯齿边缘复古小票，分类/商户明细、等价换算与动态条形码。
+  4. **暖阳手账（Sunny Bento）**：暖杏色财富全景，储蓄率圆环、构成甜甜圈图与月度双面积曲线。
+- **内置中英文双语（i18n）**：默认跟随 Obsidian 语言设置；中文环境显示简体中文，**其他所有语言默认英文**。也可在「设置 → 通用与提醒 → 界面语言」手动切换。
+- **可选 Fava 启动器（桌面端）**：本机若已安装 Python 与 Fava，可从顶栏一键启停 Fava，Windows 下安全清理整个进程树避免端口占用。
+
+---
+
+## 安装与启用
+
+### 方式一：从 GitHub Release 手动安装（推荐）
+
+1. 前往 [GitHub Releases](https://github.com/staraire/beancount-studio/releases) 下载最新版本的 `main.js`、`manifest.json`、`styles.css`。
+2. 放到你的 Vault 目录下：
+   ```text
+   <Vault>/.obsidian/plugins/beancount-studio/
+   ```
+3. 打开 Obsidian → **设置 → 第三方插件** → 刷新列表 → 启用 **Beancount Studio**。
+
+### 方式二：通过 BRAT 安装
+
+1. 安装 [BRAT](https://github.com/TfTHacker/obsidian42-brat) 插件。
+2. 添加仓库：`staraire/beancount-studio`。
+3. 启用 **Beancount Studio**。
+
+### 方式三：源码构建部署
+
+```bash
+git clone https://github.com/staraire/beancount-studio.git
+cd beancount-studio
+npm install
+npm run build
+```
+
+直接部署到指定 Vault 插件目录：
+
+```powershell
+# PowerShell
+$env:OBSIDIAN_PLUGIN_DIR = "D:\你的Vault\.obsidian\plugins\beancount-studio"
+npm run build
+```
+
+```bash
+# macOS / Linux
+OBSIDIAN_PLUGIN_DIR="path/to/vault/.obsidian/plugins/beancount-studio" npm run build
+```
+
+---
+
+## 快速上手
+
+首次启用并打开看板（或点击账本下拉框旁的 **`+`** 按钮），初始化向导提供三种方式：
+
+1. **体验一年示例账本（推荐新手）**：在空目录生成 12 个月完整虚构流水，立即体验所有图表、报告与海报。
+2. **创建空白标准账本**：自动生成 `main.bean`、五类 `accounts/*.bean` 与 `imports/rules/*.yaml` 规则模板（支持按月 / 按年 / 单文件）。
+3. **连接已有账本**：自动扫描 Vault 内的 `main.bean` 入口文件直接挂载，**不改动任何原文件**。
+
+### 标准账本目录结构
+
+```text
+<LedgerRoot>/
+├── main.bean                  # 主入口：option 与 include
+├── accounts/                  # 五类账户定义
+│   ├── accounts.bean          # include 汇总 + 期初 pad/balance
+│   ├── assets.bean            # Assets:*
+│   ├── liabilities.bean       # Liabilities:*
+│   ├── equity.bean            # Equity:*
+│   ├── expenses.bean          # Expenses:*
+│   └── income.bean            # Income:*
+├── bills/                     # 交易流水（默认按月拆分）
+│   └── YYYY/
+│       ├── YYYY.bean          # 插件自动维护年度 include
+│       └── YYYYMM.bean        # 月度交易文件
+├── imports/                   # 外部账单导入区
+│   ├── rules/                 # double-entry-generator YAML 规则（建议提交 Git）
+│   ├── csv/                   # 原始 CSV 账单（建议写入 .gitignore）
+│   └── bean/                  # 旧工具中间产物（建议写入 .gitignore）
+└── reports/                   # 导出的 HTML / PDF / PNG 报告（建议写入 .gitignore）
+```
+
+推荐账本根目录 `.gitignore`：
+
+```gitignore
+*.picklecache
+reports/
+imports/csv/
+imports/bean/
+```
+
+---
+
+## 多语言（i18n）
+
+插件内置 **简体中文** 与 **English**：
+
+- **自动模式（默认）**：跟随 Obsidian 界面语言。`zh`、`zh-CN`、`zh-TW` 显示简体中文，**其余所有语言默认显示英文**。
+- **手动覆盖**：可在 **设置 → Beancount Studio → 通用与提醒 → 界面语言 / Language** 随时切换 `自动` / `English` / `简体中文`。
+
+---
+
+## 常用命令面板指令
+
+- `打开 Beancount Studio 看板` / `Open Beancount Studio Dashboard`
+- `快速记一笔（写入 .bean）` / `Quick Add Transaction`
+- `快速添加余额断言 (balance)` / `Quick Add Balance Assertion`
+- `快速添加账户备注 (note)` / `Quick Add Account Note`
+- `导入账单 CSV（微信 / 支付宝 / 银行）` / `Import CSV Statements`
+- `导出财务报告（HTML / PDF）` / `Export Report / Annual Poster`
+- `格式化当前 .bean 文件` / `Format Current .bean File`
+- `运行初始化向导（快速配置账本）` / `Run Setup Wizard`
+- `启动 Fava Dashboard（桌面端）` / `Launch Fava Dashboard (Desktop)`
+
+---
+
+## 开发与构建
+
+```bash
+npm install
+npm run typecheck   # TypeScript 类型检查
+npm test            # 运行全部单元测试（解析器、海报、i18n）
+npm run dev         # 开发监听构建
+npm run build       # 生产构建 -> dist/
+```
+
+## 参与贡献
+
+欢迎提交 Issue 和 Pull Request！
+请先阅读 [CONTRIBUTING.md](./CONTRIBUTING.md)，了解我们的 **GitHub Flow** 分支协作流程、PR 规范与多语言约定。
+
+## 开源协议
+
+[MIT](./LICENSE) © 2026 [staraire](https://github.com/staraire)

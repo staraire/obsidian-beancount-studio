@@ -71,6 +71,7 @@ import {
   updateDegRuleInYaml,
   type DegRule,
 } from "./importer/degRules";
+import { bi, setLocale } from "./i18n";
 import type {
   AccountInfo,
   BalanceAssertionDraft,
@@ -107,6 +108,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
   async onload(): Promise<void> {
     await this.loadSettings();
+    setLocale(this.settings.language);
 
     this.registerView(
       VIEW_TYPE_BEANCOUNT_STUDIO,
@@ -126,13 +128,13 @@ export default class BeancountStudioPlugin extends Plugin {
       }
     }
 
-    this.addRibbonIcon("wallet", "打开 Beancount Studio", () => {
+    this.addRibbonIcon("wallet", bi("打开 Beancount Studio", "Open Beancount Studio"), () => {
       void this.activateView();
     });
 
     this.addCommand({
       id: "open-beancount-studio",
-      name: "打开 Beancount Studio 看板",
+      name: bi("打开 Beancount Studio 看板", "Open Beancount Studio Dashboard"),
       callback: () => {
         void this.activateView();
       },
@@ -140,7 +142,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "quick-add-transaction",
-      name: "快速记一笔（写入 .bean）",
+      name: bi("快速记一笔（写入 .bean）", "Quick Add Transaction"),
       callback: () => {
         this.openQuickEntry();
       },
@@ -148,7 +150,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "quick-add-balance",
-      name: "快速添加余额断言 (balance)",
+      name: bi("快速添加余额断言 (balance)", "Quick Add Balance Assertion"),
       callback: () => {
         this.openTransactionModal(undefined, "balance");
       },
@@ -156,7 +158,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "quick-add-note",
-      name: "快速添加账户备注 (note)",
+      name: bi("快速添加账户备注 (note)", "Quick Add Account Note"),
       callback: () => {
         this.openTransactionModal(undefined, "note");
       },
@@ -164,7 +166,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "import-csv-statements",
-      name: "导入账单 CSV（微信 / 支付宝 / 银行）",
+      name: bi("导入账单 CSV（微信 / 支付宝 / 银行）", "Import CSV Statements"),
       callback: () => {
         this.openImportCsvModal();
       },
@@ -172,7 +174,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "export-html-pdf-report",
-      name: "导出财务报告（HTML / PDF）",
+      name: bi("导出财务报告（HTML / PDF）", "Export Report / Annual Poster"),
       callback: () => {
         this.openExportReportModal();
       },
@@ -180,7 +182,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "run-onboarding-wizard",
-      name: "运行初始化向导（快速配置账本）",
+      name: bi("运行初始化向导（快速配置账本）", "Run Setup Wizard"),
       callback: () => {
         this.openOnboardingWizard();
       },
@@ -188,13 +190,13 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "format-beancount-file",
-      name: "格式化当前 .bean 文件",
+      name: bi("格式化当前 .bean 文件", "Format Current .bean File"),
       checkCallback: (checking) => {
         const view = this.app.workspace.getActiveViewOfType(BeancountFileView);
         if (!view) return false;
         if (!checking) {
           if (view.runFormat()) {
-            new Notice("已格式化当前账本文件");
+            new Notice(bi("已格式化当前账本文件", "Formatted current ledger file"));
           }
         }
         return true;
@@ -203,7 +205,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "launch-fava-dashboard",
-      name: "启动 Fava Dashboard（桌面端）",
+      name: bi("启动 Fava Dashboard（桌面端）", "Launch Fava Dashboard (Desktop)"),
       callback: () => {
         void this.launchFava();
       },
@@ -305,6 +307,11 @@ export default class BeancountStudioPlugin extends Plugin {
 
   notifyDataChanged(): void {
     for (const cb of this.listeners) cb();
+  }
+
+  refreshUiLocale(): void {
+    setLocale(this.settings.language);
+    this.notifyDataChanged();
   }
 
   private scheduleRefresh(): void {

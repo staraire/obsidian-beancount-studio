@@ -8,6 +8,7 @@ import type {
   TransactionDraft,
   UndoEntry,
 } from "../types";
+import { bi } from "../i18n";
 
 const VALID_ACCOUNT_RE = /^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Za-z0-9\-_]+)*$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -71,11 +72,21 @@ export async function batchUpdatePostings(
   const byFile = new Map<string, PostingAccountUpdate[]>();
   for (const u of updates) {
     if (u.tx.isSynthetic) {
-      throw new Error("不能直接修改系统自动生成的均摊或平账交易");
+      throw new Error(
+        bi(
+          "不能直接修改系统自动生成的均摊或平账交易",
+          "Cannot directly edit synthetic amortized or pad transactions"
+        )
+      );
     }
     const posting = u.tx.postings[u.postingIndex];
     if (!posting || posting.lineNumber <= 0) {
-      throw new Error(`找不到对应的分录行号: ${u.tx.payee || u.tx.narration}`);
+      throw new Error(
+        bi(
+          `找不到对应的分录行号: ${u.tx.payee || u.tx.narration}`,
+          `Posting line number not found for: ${u.tx.payee || u.tx.narration}`
+        )
+      );
     }
     if (posting.account === u.newAccount) continue;
     const list = byFile.get(u.tx.filePath) ?? [];
@@ -94,7 +105,12 @@ export async function batchUpdatePostings(
       const posting = u.tx.postings[u.postingIndex];
       const lineIdx = posting.lineNumber - 1;
       if (lineIdx < 0 || lineIdx >= lines.length) {
-        throw new Error(`行号越界 (${filePath}:${posting.lineNumber})`);
+        throw new Error(
+        bi(
+          `行号越界 (${filePath}:${posting.lineNumber})`,
+          `Line out of range (${filePath}:${posting.lineNumber})`
+        )
+      );
       }
 
       // Guard: if transaction has orderId, verify it exists inside the expected block
@@ -105,7 +121,10 @@ export async function batchUpdatePostings(
         const blockText = lines.slice(blockStart, blockEnd).join("\n");
         if (!blockText.includes(orderId)) {
           throw new Error(
-            `文件 ${filePath} 在第 ${u.tx.startLine} 行附近已发生变化（未找到 orderId ${orderId}），请先刷新看板`
+            bi(
+            `文件 ${filePath} 在第 ${u.tx.startLine} 行附近已发生变化（未找到 orderId ${orderId}），请先刷新看板`,
+            `File ${filePath} changed near line ${u.tx.startLine} (orderId ${orderId} not found). Please refresh.`
+          )
           );
         }
       }
@@ -118,7 +137,10 @@ export async function batchUpdatePostings(
       );
       if (newLine === null) {
         throw new Error(
-          `第 ${posting.lineNumber} 行与预期账户 ${posting.account} 不匹配，请先刷新看板`
+          bi(
+            `第 ${posting.lineNumber} 行与预期账户 ${posting.account} 不匹配，请先刷新看板`,
+            `Line ${posting.lineNumber} no longer matches account ${posting.account}. Please refresh.`
+          )
         );
       }
       lines[lineIdx] = newLine;
@@ -227,10 +249,10 @@ export function validateTransactionDraft(
 ): TransactionValidationResult {
   const errors: string[] = [];
   if (!DATE_RE.test(draft.date.trim())) {
-    errors.push("日期格式必须为 YYYY-MM-DD");
+    errors.push(bi("日期格式必须为 YYYY-MM-DD", "Date must be YYYY-MM-DD"));
   }
   if (!draft.postings || draft.postings.length < 2) {
-    errors.push("至少需要 2 条分录");
+    errors.push(bi("至少需要 2 条分录", "At least 2 postings are required"));
   }
 
   let elidedCount = 0;
@@ -240,7 +262,12 @@ export function validateTransactionDraft(
   draft.postings.forEach((p, idx) => {
     const acc = p.account.trim();
     if (!acc || !VALID_ACCOUNT_RE.test(acc)) {
-      errors.push(`第 ${idx + 1} 条分录的账户格式无效`);
+      errors.push(
+        bi(
+          `第 ${idx + 1} 条分录的账户格式无效`,
+          `Posting #${idx + 1} has an invalid account format`
+        )
+      );
     }
     const amtRaw = p.amount.trim();
     if (!amtRaw) {
@@ -250,25 +277,45 @@ export function validateTransactionDraft(
     }
     const num = Number(amtRaw);
     if (!Number.isFinite(num)) {
-      errors.push(`第 ${idx + 1} 条分录的金额无效`);
+      errors.push(
+        bi(
+          `第 ${idx + 1} 条分录的金额无效`,
+          `Posting #${idx + 1} has an invalid amount`
+        )
+      );
       return;
     }
     const ccy = (p.currency || "").trim().toUpperCase();
     if (!ccy) {
-      errors.push(`第 ${idx + 1} 条分录缺少币种`);
+      errors.push(
+        bi(
+          `第 ${idx + 1} 条分录缺少币种`,
+          `Posting #${idx + 1} is missing a currency`
+        )
+      );
       return;
     }
     perCurrencyResiduals[ccy] = (perCurrencyResiduals[ccy] ?? 0) + num;
   });
 
   if (elidedCount > 1) {
-    errors.push("最多只能留空 1 条分录用于自动平衡");
+    errors.push(
+      bi(
+        "最多只能留空 1 条分录用于自动平衡",
+        "At most 1 posting amount can be omitted for auto-balancing"
+      )
+    );
   }
 
   if (elidedCount === 0) {
     for (const [ccy, sum] of Object.entries(perCurrencyResiduals)) {
       if (Math.abs(sum) >= 0.005) {
-        errors.push(`${ccy} 借贷不平衡（差额 ${sum > 0 ? "+" : ""}${sum.toFixed(2)}）`);
+        errors.push(
+        bi(
+          `${ccy} 借贷不平衡（差额 ${sum > 0 ? "+" : ""}${sum.toFixed(2)}）`,
+          `${ccy} postings do not balance (diff ${sum > 0 ? "+" : ""}${sum.toFixed(2)})`
+        )
+      );
       }
     }
   }
@@ -355,19 +402,30 @@ function assertTransactionBlockMatch(
   lines: string[]
 ): void {
   if (originalTx.isSynthetic) {
-    throw new Error("不能直接修改或删除系统自动生成的均摊或平账交易");
+    throw new Error(
+      bi(
+        "不能直接修改或删除系统自动生成的均摊或平账交易",
+        "Cannot edit or delete synthetic amortized or pad transactions"
+      )
+    );
   }
   const startIdx = originalTx.startLine - 1;
   const endIdx = originalTx.endLine - 1;
   if (startIdx < 0 || endIdx >= lines.length || startIdx > endIdx) {
     throw new Error(
-      `行号越界 (${originalTx.filePath}:${originalTx.startLine}-${originalTx.endLine})，请先刷新看板`
+      bi(
+        `行号越界 (${originalTx.filePath}:${originalTx.startLine}-${originalTx.endLine})，请先刷新看板`,
+        `Line out of range (${originalTx.filePath}:${originalTx.startLine}-${originalTx.endLine}). Please refresh.`
+      )
     );
   }
   const headerLine = lines[startIdx].trimStart();
   if (!headerLine.startsWith(originalTx.date)) {
     throw new Error(
-      `文件 ${originalTx.filePath} 在第 ${originalTx.startLine} 行已发生变化（预期日期 ${originalTx.date}），请先刷新看板`
+      bi(
+        `文件 ${originalTx.filePath} 在第 ${originalTx.startLine} 行已发生变化（预期日期 ${originalTx.date}），请先刷新看板`,
+        `File ${originalTx.filePath} changed at line ${originalTx.startLine} (expected date ${originalTx.date}). Please refresh.`
+      )
     );
   }
   const orderId = originalTx.meta.orderId;
@@ -375,7 +433,10 @@ function assertTransactionBlockMatch(
     const blockText = lines.slice(startIdx, endIdx + 1).join("\n");
     if (!blockText.includes(orderId)) {
       throw new Error(
-        `文件 ${originalTx.filePath} 在第 ${originalTx.startLine} 行附近已发生变化（未找到 orderId ${orderId}），请先刷新看板`
+        bi(
+          `文件 ${originalTx.filePath} 在第 ${originalTx.startLine} 行附近已发生变化（未找到 orderId ${orderId}），请先刷新看板`,
+          `File ${originalTx.filePath} changed near line ${originalTx.startLine} (orderId ${orderId} not found). Please refresh.`
+        )
       );
     }
   }

@@ -3,6 +3,7 @@ import type { ChartConfiguration } from "chart.js/auto";
 import type { AccountTreeNode, AnalyticsSnapshot } from "../../analytics/metrics";
 import { ChartCanvas } from "../components/ChartCanvas";
 import { CHART_PALETTE, formatMoney, formatPercent, formatShortMoney } from "../format";
+import { bi } from "../../i18n";
 
 interface IncomeStatementTabProps {
   analytics: AnalyticsSnapshot;
@@ -26,7 +27,7 @@ function renderTreeDelta(
 ): React.ReactNode {
   if (node.delta === undefined) return <span className="bcs-muted">—</span>;
   const isZero = Math.abs(node.delta) < 0.005;
-  if (isZero) return <span className="bcs-muted">持平</span>;
+  if (isZero) return <span className="bcs-muted">{bi("持平", "Flat")}</span>;
   const isPos = node.delta > 0;
   const good = kind === "income" ? isPos : !isPos;
   const sign = isPos ? "+" : "";
@@ -94,7 +95,10 @@ const TreeCard: React.FC<{
         <div>
           <h3>{title}</h3>
           <span className="bcs-hint">
-            合计 {formatMoney(total, currency)} · 点击科目下钻流水
+            {bi(
+              `合计 ${formatMoney(total, currency)} · 点击科目下钻流水`,
+              `Total ${formatMoney(total, currency)} · Click to drill down`
+            )}
           </span>
         </div>
         {allExpandable.size > 0 && (
@@ -103,30 +107,30 @@ const TreeCard: React.FC<{
               className="bcs-btn-link"
               onClick={() => setCollapsed(new Set())}
             >
-              全部展开
+              {bi("全部展开", "Expand All")}
             </button>
             <button
               className="bcs-btn-link"
               onClick={() => setCollapsed(new Set(allExpandable))}
             >
-              全部折叠
+              {bi("全部折叠", "Collapse All")}
             </button>
           </div>
         )}
       </div>
 
       {rows.length === 0 ? (
-        <div className="bcs-empty">当前筛选期间暂无记录</div>
+        <div className="bcs-empty">{bi("当前筛选期间暂无记录", "No entries in this period")}</div>
       ) : (
         <div className="bcs-table-wrap">
           <table className="bcs-table">
             <thead>
               <tr>
-                <th>科目</th>
-                <th className="num">本期</th>
-                {hasComparison && <th className="num">上期</th>}
-                {hasComparison && <th className="num">环比</th>}
-                <th style={{ width: 96 }}>占比</th>
+                <th>{bi("科目", "Account")}</th>
+                <th className="num">{bi("本期", "Current")}</th>
+                {hasComparison && <th className="num">{bi("上期", "Previous")}</th>}
+                {hasComparison && <th className="num">{bi("环比", "Delta")}</th>}
+                <th style={{ width: 96 }}>{bi("占比", "Share")}</th>
               </tr>
             </thead>
             <tbody>
@@ -151,7 +155,7 @@ const TreeCard: React.FC<{
                           <button
                             type="button"
                             className="bcs-tree-toggle"
-                            aria-label={isCollapsed ? "展开" : "折叠"}
+                            aria-label={isCollapsed ? bi("展开", "Expand") : bi("折叠", "Collapse")}
                             onClick={(e) => {
                               e.stopPropagation();
                               toggleNode(node.account);
@@ -237,10 +241,10 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
         color: CHART_PALETTE[idx % CHART_PALETTE.length],
       }));
     if (otherExp > 0.01) {
-      segs.push({ label: "其他支出", amount: otherExp, color: "#94a3b8" });
+      segs.push({ label: bi("其他支出", "Other"), amount: otherExp, color: "#94a3b8" });
     }
     if (analytics.savings > 0.01) {
-      segs.push({ label: "净结余", amount: analytics.savings, color: "#10b981" });
+      segs.push({ label: bi("净结余", "Savings"), amount: analytics.savings, color: "#10b981" });
     }
     return segs.map((s) => ({ ...s, share: s.amount / base }));
   }, [analytics.income, analytics.expense, analytics.expenseCategories, analytics.savings]);
@@ -252,7 +256,7 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
         labels: analytics.monthlyTrend.map((m) => m.month),
         datasets: [
           {
-            label: "月度净结余",
+            label: bi("月度净结余", "Monthly Net"),
             data: analytics.monthlyTrend.map((m) => m.net),
             backgroundColor: analytics.monthlyTrend.map((m) =>
               m.net >= 0 ? "rgba(16, 185, 129, 0.78)" : "rgba(239, 68, 68, 0.78)"
@@ -267,7 +271,7 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
           tooltip: {
             callbacks: {
               label: (ctx) =>
-                `净结余: ${formatMoney(Number(ctx.raw ?? 0), currency)}`,
+                `${bi("净结余", "Net")}: ${formatMoney(Number(ctx.raw ?? 0), currency)}`,
             },
           },
         },
@@ -287,24 +291,24 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
     <div className="bcs-tab-stack">
       <div className="bcs-kpi-grid bcs-kpi-grid-3">
         <div className="bcs-kpi-card bcs-kpi-green">
-          <div className="bcs-kpi-label">期间收入 ({analytics.periodLabel})</div>
+          <div className="bcs-kpi-label">{bi("期间收入", "Income")} ({analytics.periodLabel})</div>
           <div className="bcs-kpi-value">
             {formatMoney(analytics.income, currency)}
           </div>
         </div>
         <div className="bcs-kpi-card bcs-kpi-red">
-          <div className="bcs-kpi-label">期间支出 ({analytics.periodLabel})</div>
+          <div className="bcs-kpi-label">{bi("期间支出", "Expenses")} ({analytics.periodLabel})</div>
           <div className="bcs-kpi-value">
             {formatMoney(analytics.expense, currency)}
           </div>
         </div>
         <div className="bcs-kpi-card bcs-kpi-purple">
-          <div className="bcs-kpi-label">期间净结余</div>
+          <div className="bcs-kpi-label">{bi("期间净结余", "Net Savings")}</div>
           <div className="bcs-kpi-value">
             {formatMoney(analytics.savings, currency)}
           </div>
           <div className="bcs-kpi-sub">
-            储蓄率 {formatPercent(analytics.savingsRate)}
+            {bi("储蓄率", "Savings rate")} {formatPercent(analytics.savingsRate)}
           </div>
         </div>
       </div>
@@ -312,11 +316,11 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
       {flowSegments.length > 0 && (
         <div className="bcs-card">
           <div className="bcs-card-header">
-            <h3>收入去向拆解</h3>
+            <h3>{bi("收入去向拆解", "Income Allocation")}</h3>
             <span className="bcs-hint">
               {analytics.income >= analytics.expense
-                ? "各项支出与净结余占期间收入的比例"
-                : "支出超过收入，按总支出比例拆解"}
+                ? bi("各项支出与净结余占期间收入的比例", "Expenses & savings as % of income")
+                : bi("支出超过收入，按总支出比例拆解", "Expenses exceed income; shown as % of expenses")}
             </span>
           </div>
           <div className="bcs-flow-bar">
@@ -350,24 +354,24 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
             className={`bcs-seg-btn ${viewMode === "tree" ? "active" : ""}`}
             onClick={() => setViewMode("tree")}
           >
-            按科目树{hasComparison ? "（含环比）" : ""}
+            {bi("按科目树", "By Account")}{hasComparison ? bi("（含环比）", " (YoY/MoM)") : ""}
           </button>
           <button
             className={`bcs-seg-btn ${viewMode === "tag" ? "active" : ""}`}
             onClick={() => setViewMode("tag")}
           >
-            按标签 (#tag)
+            {bi("按标签 (#tag)", "By Tag (#tag)")}
           </button>
         </div>
         {hasComparison && analytics.comparison && viewMode === "tree" && (
-          <span className="bcs-muted">对比上期：{analytics.comparison.prevLabel}</span>
+          <span className="bcs-muted">{bi("对比上期：", "vs ")}{analytics.comparison.prevLabel}</span>
         )}
       </div>
 
       {viewMode === "tree" ? (
         <div className="bcs-grid-2">
           <TreeCard
-            title="收入科目 (Income)"
+            title={bi("收入科目 (Income)", "Income Accounts")}
             nodes={analytics.incomeTree}
             total={analytics.income}
             kind="income"
@@ -376,7 +380,7 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
             onSelectCategory={onSelectCategory}
           />
           <TreeCard
-            title="支出科目 (Expenses)"
+            title={bi("支出科目 (Expenses)", "Expense Accounts")}
             nodes={analytics.expenseTree}
             total={analytics.expense}
             kind="expense"
@@ -388,22 +392,22 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
       ) : (
         <div className="bcs-card">
           <div className="bcs-card-header">
-            <h3>标签支出统计 (#tag)</h3>
-            <span className="bcs-hint">点击标签行跳转筛选对应流水</span>
+            <h3>{bi("标签支出统计 (#tag)", "Expenses by Tag (#tag)")}</h3>
+            <span className="bcs-hint">{bi("点击标签行跳转筛选对应流水", "Click row to filter transactions")}</span>
           </div>
           {analytics.tagBreakdown.length === 0 ? (
             <div className="bcs-empty">
-              当前期间内的支出交易尚未包含 #标签
+              {bi("当前期间内的支出交易尚未包含 #标签", "No #tags found in expenses for this period")}
             </div>
           ) : (
             <div className="bcs-table-wrap">
               <table className="bcs-table">
                 <thead>
                   <tr>
-                    <th>标签</th>
-                    <th className="num">笔数</th>
-                    <th className="num">金额</th>
-                    <th style={{ width: 160 }}>占总支出比</th>
+                    <th>{bi("标签", "Tag")}</th>
+                    <th className="num">{bi("笔数", "Count")}</th>
+                    <th className="num">{bi("金额", "Amount")}</th>
+                    <th style={{ width: 160 }}>{bi("占总支出比", "Share")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -426,7 +430,7 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
                           <div className="bcs-share-cell">
                             <div className="bcs-share-track">
                               <div
-                                className="bcs-share-fill expense"
+                                className={`bcs-share-fill expense`}
                                 style={{ width: `${pct}%` }}
                               />
                             </div>
@@ -447,11 +451,11 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
 
       <div className="bcs-card">
         <div className="bcs-card-header">
-          <h3>月度净结余走势</h3>
-          <span className="bcs-hint">绿色为结余，红色为超支</span>
+          <h3>{bi("月度净结余走势", "Monthly Net Savings")}</h3>
+          <span className="bcs-hint">{bi("绿色为结余，红色为超支", "Green = surplus, Red = deficit")}</span>
         </div>
         {analytics.monthlyTrend.length === 0 ? (
-          <div className="bcs-empty">暂无月度收支数据</div>
+          <div className="bcs-empty">{bi("暂无月度收支数据", "No monthly data")}</div>
         ) : (
           <ChartCanvas config={netChartConfig} height={240} />
         )}

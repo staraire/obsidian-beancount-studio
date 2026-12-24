@@ -5,6 +5,7 @@ import {
   getAccountLabel,
 } from "../../analytics/metrics";
 import { formatMoney } from "../format";
+import { bi } from "../../i18n";
 
 interface ReconciliationWorkbenchProps {
   ledger: LedgerData;
@@ -139,7 +140,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
         amount,
         currency,
         padSourceAccount: usePad ? padAccount : undefined,
-        comment: usePad ? "核账平账" : "核账确认",
+        comment: usePad ? bi("核账平账", "Reconcile pad") : bi("核账确认", "Reconcile check"),
       };
       await onSaveBalanceBatch([draft]);
       setActualInputs((prev) => {
@@ -164,7 +165,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
           amount: e.actual,
           currency: e.currency,
           padSourceAccount: needPad ? padAccount : undefined,
-          comment: needPad ? "批量核账平账" : "批量核账确认",
+          comment: needPad ? bi("批量核账平账", "Batch reconcile pad") : bi("批量核账确认", "Batch reconcile check"),
         };
       });
       await onSaveBalanceBatch(drafts);
@@ -178,15 +179,18 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
     <div className="bcs-card">
       <div className="bcs-card-header">
         <div>
-          <h3>逐账户余额核账工作台</h3>
+          <h3>{bi("逐账户余额核账工作台", "Per-Account Reconciliation")}</h3>
           <span className="bcs-hint">
-            Beancount 在日期当天<strong>期初</strong>校验 balance（核「今天结束」请用明日日期）。差额为 0 仅写 balance，避免 Fava 报 Unused Pad entry。
+            {bi(
+              "Beancount 在日期当天期初校验 balance（核「今天结束」请用明日日期）。差额为 0 仅写 balance，避免 Fava 报 Unused Pad entry。",
+              "Beancount checks balance at the start of the given date (use tomorrow to reconcile end-of-today). Zero-diff writes balance only to avoid Unused Pad errors."
+            )}
           </span>
         </div>
         <div className="bcs-btn-group">
           {canUndo && (
             <button className="bcs-btn" onClick={onUndo} disabled={busy}>
-              撤销上次修改
+              {bi("撤销上次修改", "Undo")}
             </button>
           )}
           <button
@@ -194,14 +198,16 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
             disabled={busy || filledEntries.length === 0}
             onClick={() => void handleBatchSave()}
           >
-            {busy ? "写入中…" : `批量写入已填 (${filledEntries.length})`}
+            {busy
+              ? bi("写入中…", "Saving…")
+              : bi(`批量写入已填 (${filledEntries.length})`, `Save Filled (${filledEntries.length})`)}
           </button>
         </div>
       </div>
 
       <div className="bcs-reconcile-toolbar">
         <label className="bcs-inline-check">
-          <span>断言日期</span>
+          <span>{bi("断言日期", "Date")}</span>
           <input
             type="date"
             className="bcs-input bcs-input-sm"
@@ -215,26 +221,26 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
             className="bcs-chip-btn"
             onClick={() => setBalanceDate(getTomorrowISO())}
           >
-            含今日
+            {bi("含今日", "End of Today")}
           </button>
           <button
             type="button"
             className="bcs-chip-btn"
             onClick={() => setBalanceDate(getThisMonthStartISO())}
           >
-            核上月末
+            {bi("核上月末", "Last Month End")}
           </button>
           <button
             type="button"
             className="bcs-chip-btn"
             onClick={() => setBalanceDate(getNextMonthStartISO())}
           >
-            核本月末
+            {bi("核本月末", "This Month End")}
           </button>
         </div>
 
         <label className="bcs-inline-check">
-          <span>默认平账科目</span>
+          <span>{bi("默认平账科目", "Pad Account")}</span>
           <select
             className="bcs-select"
             value={padAccount}
@@ -254,7 +260,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
             checked={onlyOverdue}
             onChange={(e) => setOnlyOverdue(e.target.checked)}
           />
-          仅看未核/逾期
+          {bi("仅看未核/逾期", "Overdue only")}
         </label>
         <label className="bcs-inline-check">
           <input
@@ -262,10 +268,13 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
             checked={hideZero}
             onChange={(e) => setHideZero(e.target.checked)}
           />
-          隐藏零余额
+          {bi("隐藏零余额", "Hide zero")}
         </label>
         <span className="bcs-badge bcs-badge-muted">
-          近30天已核 {checkedRecentCount} / {allRows.length}
+          {bi(
+            `近30天已核 ${checkedRecentCount} / ${allRows.length}`,
+            `30d checked ${checkedRecentCount} / ${allRows.length}`
+          )}
         </span>
       </div>
 
@@ -273,12 +282,12 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
         <table className="bcs-table">
           <thead>
             <tr>
-              <th>账户</th>
-              <th>上次核账</th>
-              <th className="num">账面余额</th>
-              <th style={{ width: 150 }}>实际余额（填入）</th>
-              <th className="num">实时差额</th>
-              <th>操作</th>
+              <th>{bi("账户", "Account")}</th>
+              <th>{bi("上次核账", "Last Checked")}</th>
+              <th className="num">{bi("账面余额", "Book Balance")}</th>
+              <th style={{ width: 150 }}>{bi("实际余额（填入）", "Actual Balance")}</th>
+              <th className="num">{bi("实时差额", "Diff")}</th>
+              <th>{bi("操作", "Actions")}</th>
             </tr>
           </thead>
           <tbody>
@@ -312,11 +321,11 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
                       >
                         {row.lastCheckDate.slice(5)}
                         {row.daysSinceCheck !== null && row.daysSinceCheck >= 0
-                          ? ` (${row.daysSinceCheck}天前)`
+                          ? bi(` (${row.daysSinceCheck}天前)`, ` (${row.daysSinceCheck}d ago)`)
                           : ""}
                       </span>
                     ) : (
-                      <span className="bcs-badge bcs-badge-muted">未核账</span>
+                      <span className="bcs-badge bcs-badge-muted">{bi("未核账", "Never")}</span>
                     )}
                   </td>
                   <td className="num bcs-mono">
@@ -341,7 +350,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
                     {!hasVal ? (
                       <span className="bcs-muted">—</span>
                     ) : absDiff < 0.005 ? (
-                      <span className="bcs-diff-ok">✓ 一致</span>
+                      <span className="bcs-diff-ok">{bi("✓ 一致", "✓ Match")}</span>
                     ) : absDiff < 500 ? (
                       <span className="bcs-diff-warn">
                         {diff > 0 ? "+" : ""}
@@ -364,7 +373,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
                           void saveSingle(row.account, row.currency, parsed, false)
                         }
                       >
-                        ✓ 写 Balance
+                        {bi("✓ 写 Balance", "✓ Balance")}
                       </button>
                     )}
                     {hasVal && absDiff >= 0.005 && (
@@ -377,7 +386,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
                             void saveSingle(row.account, row.currency, parsed, true)
                           }
                         >
-                          ⚡ Pad 平账
+                          {bi("⚡ Pad 平账", "⚡ Pad")}
                         </button>
                         {absDiff < 500 && (
                           <button
@@ -388,7 +397,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
                               void saveSingle(row.account, row.currency, parsed, false)
                             }
                           >
-                            仅 Balance
+                            {bi("仅 Balance", "Balance Only")}
                           </button>
                         )}
                       </>
@@ -398,7 +407,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
                       className="bcs-btn-link"
                       onClick={() => onInspectAccount(row.account)}
                     >
-                      查流水
+                      {bi("查流水", "Ledger")}
                     </button>
                   </td>
                 </tr>
@@ -407,7 +416,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
             {visibleRows.length === 0 && (
               <tr>
                 <td colSpan={6} className="bcs-empty-cell">
-                  当前筛选条件下没有待核账账户
+                  {bi("当前筛选条件下没有待核账账户", "No accounts match the current filter")}
                 </td>
               </tr>
             )}

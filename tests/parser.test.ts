@@ -901,7 +901,10 @@ test("lintBeancountDocument detects unbalanced, multi-elided, undefined, closed 
   const unbalDiags = lintBeancountDocument(unbalText, accounts);
   assert.equal(unbalDiags.length, 1);
   assert.equal(unbalDiags[0].severity, "error");
-  assert.ok(unbalDiags[0].message.includes("借贷不平衡"));
+  assert.ok(
+    unbalDiags[0].message.includes("借贷不平衡") ||
+      unbalDiags[0].message.includes("does not balance")
+  );
 
   // >1 elided error
   const multiElided = [
@@ -1559,12 +1562,19 @@ test("reportGenerator outputs self-contained printable HTML with inline SVG and 
   assert.ok(html.includes("@media print"));
   assert.ok(html.includes("window.print()"));
   assert.ok(html.includes("<svg"));
-  assert.ok(html.includes("财务摘要与核心指标"));
-  assert.ok(html.includes("月度收支趋势"));
-  assert.ok(html.includes("资产负债快照"));
+  assert.ok(
+    html.includes("财务摘要与核心指标") ||
+      html.includes("Executive Summary & KPIs")
+  );
+  assert.ok(
+    html.includes("月度收支趋势") || html.includes("Monthly Cash Flow")
+  );
+  assert.ok(
+    html.includes("资产负债快照") || html.includes("Balance Sheet")
+  );
 
   const masked = generateHtmlReport(ledger, snap, { privacyMode: true });
-  assert.ok(masked.includes("隐私脱敏"));
+  assert.ok(masked.includes("隐私脱敏") || masked.includes("Privacy Mode"));
   assert.ok(masked.includes("****"));
 });
 

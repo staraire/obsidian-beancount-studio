@@ -1,4 +1,5 @@
 import type { LedgerData, Transaction } from "../types";
+import { bi, isZh } from "../i18n";
 
 export type PosterStyleId = "editorial" | "wrapped" | "receipt" | "bento";
 
@@ -181,30 +182,35 @@ export interface PosterMetrics {
 }
 
 const WEEKDAY_LABELS = ["周一", "周二", "周三", "周四", "周五", "周六", "周日"];
+const WEEKDAY_LABELS_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+const MONTH_LABELS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const getWeekdayLabel = (idx: number) => (isZh() ? WEEKDAY_LABELS[idx] : WEEKDAY_LABELS_EN[idx]) || "";
+const getMonthLabel = (m: number) => (isZh() ? `${String(m).padStart(2, "0")} 月` : MONTH_LABELS_EN[m - 1] || `M${m}`);
 
 const BRAND_RULES: Array<{
   name: string;
+  enName: string;
   emoji: string;
   keywords: string[];
   preferSpotlight?: boolean;
 }> = [
-  { name: "肯德基 KFC", emoji: "🍗", keywords: ["kfc", "肯德基", "百胜餐饮"], preferSpotlight: true },
-  { name: "麦当劳", emoji: "🍔", keywords: ["麦当劳", "金拱门"], preferSpotlight: true },
-  { name: "瑞幸咖啡", emoji: "☕", keywords: ["瑞幸"], preferSpotlight: true },
-  { name: "星巴克", emoji: "☕", keywords: ["星巴克", "starbucks"], preferSpotlight: true },
-  { name: "中石化加油", emoji: "⛽", keywords: ["中国石化", "石化", "中石油", "中国石油", "壳牌", "加油站"] },
-  { name: "美团", emoji: "🛵", keywords: ["美团"] },
-  { name: "淘宝闪购", emoji: "⚡", keywords: ["淘宝闪购"] },
-  { name: "淘宝/天猫", emoji: "🛍️", keywords: ["淘宝", "天猫"] },
-  { name: "铁路 12306", emoji: "🚄", keywords: ["12306", "铁路"] },
-  { name: "高德打车", emoji: "🚕", keywords: ["高德打车", "滴滴", "花小猪", "t3出行", "曹操出行"] },
-  { name: "盒马", emoji: "🛒", keywords: ["盒马"] },
-  { name: "拼多多", emoji: "📦", keywords: ["拼多多"] },
-  { name: "京东", emoji: "📦", keywords: ["京东"] },
-  { name: "通行宝 ETC", emoji: "🛣️", keywords: ["通行宝", "江苏高速"] },
-  { name: "Steam 游戏", emoji: "🎮", keywords: ["steam"] },
-  { name: "Google/海外", emoji: "🌐", keywords: ["google", "openai", "cursor", "github", "apple"] },
-  { name: "山姆/超市", emoji: "🧺", keywords: ["山姆", "大润发", "永辉", "沃尔玛", "叮咚"] },
+  { name: "肯德基 KFC", enName: "KFC", emoji: "🍗", keywords: ["kfc", "肯德基", "百胜餐饮"], preferSpotlight: true },
+  { name: "麦当劳", enName: "McDonald's", emoji: "🍔", keywords: ["麦当劳", "金拱门", "mcdonald"], preferSpotlight: true },
+  { name: "瑞幸咖啡", enName: "Luckin Coffee", emoji: "☕", keywords: ["瑞幸", "luckin"], preferSpotlight: true },
+  { name: "星巴克", enName: "Starbucks", emoji: "☕", keywords: ["星巴克", "starbucks"], preferSpotlight: true },
+  { name: "中石化加油", enName: "Sinopec Fuel", emoji: "⛽", keywords: ["中国石化", "石化", "中石油", "中国石油", "壳牌", "加油站"] },
+  { name: "美团", enName: "Meituan", emoji: "🛵", keywords: ["美团"] },
+  { name: "淘宝闪购", enName: "Taobao Flash", emoji: "⚡", keywords: ["淘宝闪购"] },
+  { name: "淘宝/天猫", enName: "Taobao / Tmall", emoji: "🛍️", keywords: ["淘宝", "天猫"] },
+  { name: "铁路 12306", enName: "China Railway 12306", emoji: "🚄", keywords: ["12306", "铁路"] },
+  { name: "高德打车", enName: "Ride Hailing", emoji: "🚕", keywords: ["高德打车", "滴滴", "花小猪", "t3出行", "曹操出行"] },
+  { name: "盒马", enName: "Freshippo", emoji: "🛒", keywords: ["盒马"] },
+  { name: "拼多多", enName: "Pinduoduo", emoji: "📦", keywords: ["拼多多"] },
+  { name: "京东", enName: "JD.com", emoji: "📦", keywords: ["京东"] },
+  { name: "通行宝 ETC", enName: "Highway ETC", emoji: "🛣️", keywords: ["通行宝", "江苏高速"] },
+  { name: "Steam 游戏", enName: "Steam", emoji: "🎮", keywords: ["steam"] },
+  { name: "Google/海外", enName: "Google / Cloud", emoji: "🌐", keywords: ["google", "openai", "cursor", "github", "apple"] },
+  { name: "山姆/超市", enName: "Supermarket", emoji: "🧺", keywords: ["山姆", "大润发", "永辉", "沃尔玛", "叮咚"] },
 ];
 
 const GROCERY_KEYWORDS = [
@@ -337,7 +343,7 @@ function matchBrand(payee: string, narration: string): {
   for (const rule of BRAND_RULES) {
     if (rule.keywords.some((k) => hay.includes(k))) {
       return {
-        name: rule.name,
+        name: isZh() ? rule.name : rule.enName,
         emoji: rule.emoji,
         preferSpotlight: Boolean(rule.preferSpotlight),
       };
@@ -542,11 +548,11 @@ export function computePosterMetrics(
 
       topSingles.push({
         date: tx.date,
-        payee: tx.payee || tx.narration || "未知商户",
+        payee: tx.payee || tx.narration || bi("未知商户", "Unknown Merchant"),
         narration: tx.narration || "",
         categoryName: primaryExpAcc
           ? resolveAccountLabel(groupAccount(primaryExpAcc, 2), ledger, accountAliases)
-          : "其他",
+          : bi("其他", "Other"),
         amount: round2(txExp),
       });
 
@@ -595,7 +601,7 @@ export function computePosterMetrics(
             latestTx = {
               date: tx.date,
               time: tm.label,
-              payee: tx.payee || "未知商户",
+              payee: tx.payee || bi("未知商户", "Unknown Merchant"),
               narration: tx.narration || "",
               amount: round2(txExp),
             };
@@ -630,7 +636,7 @@ export function computePosterMetrics(
     wdDayCounts[d.weekday] += 1;
     wdTxCounts[d.weekday] += d.count;
   }
-  const weekdayAvg = WEEKDAY_LABELS.map((label, wd) => ({
+  const weekdayAvg = (isZh() ? WEEKDAY_LABELS : WEEKDAY_LABELS_EN).map((label, wd) => ({
     weekday: wd,
     label,
     totalAmount: round2(wdTotals[wd]),
@@ -650,7 +656,7 @@ export function computePosterMetrics(
   const diningCurve = {
     hasSplit: diningTotal > 0 && groceryTotal > 0,
     weekendShare: diningTotal > 0 ? diningWeekendTotal / diningTotal : 0,
-    days: WEEKDAY_LABELS.map((label, wd) => ({
+    days: (isZh() ? WEEKDAY_LABELS : WEEKDAY_LABELS_EN).map((label, wd) => ({
       weekday: wd,
       label,
       diningAvg: wdDayCounts[wd] > 0 ? round2(diningByWd[wd] / wdDayCounts[wd]) : 0,
@@ -688,12 +694,12 @@ export function computePosterMetrics(
         const winDays = monthDays.slice(startIdx, startIdx + 3).map((d) => ({
           date: d.date,
           label: `${String(d.month).padStart(2, "0")}/${String(d.day).padStart(2, "0")}`,
-          weekdayLabel: WEEKDAY_LABELS[d.weekday],
+          weekdayLabel: getWeekdayLabel(d.weekday),
           amount: round2(d.amount),
         }));
         return {
           month,
-          monthLabel: `${month} 月`,
+          monthLabel: isZh() ? `${month} 月` : MONTH_LABELS_EN[month - 1] || `M${month}`,
           monthTotal: mTotal,
           shareOfMonth: mTotal > 0 ? windowTotal / mTotal : 0,
           windowTotal: round2(windowTotal),
@@ -710,7 +716,7 @@ export function computePosterMetrics(
       })()
     : {
         month: 1,
-        monthLabel: "1 月",
+        monthLabel: bi("1 月", "Jan"),
         monthTotal: 0,
         shareOfMonth: 0,
         windowTotal: 0,
@@ -724,7 +730,7 @@ export function computePosterMetrics(
   // Monthly series
   const monthly = monthlyExpense.map((exp, idx) => ({
     month: idx + 1,
-    label: `${String(idx + 1).padStart(2, "0")} 月`,
+    label: getMonthLabel(idx + 1),
     expense: round2(exp),
     income: round2(monthlyIncome[idx]),
     net: round2(monthlyIncome[idx] - exp),
@@ -820,7 +826,7 @@ export function computePosterMetrics(
 
   const spotlightBrand =
     brands.find((b) => {
-      const rule = BRAND_RULES.find((r) => r.name === b.name);
+      const rule = BRAND_RULES.find((r) => r.name === b.name || r.enName === b.name);
       return rule?.preferSpotlight && b.count >= 3;
     }) ||
     brands.find((b) => b.count >= 5) ||
@@ -850,33 +856,38 @@ export function computePosterMetrics(
   // Dynamic persona
   const tags: string[] = [];
   if (spotlightBrand && spotlightBrand.count >= 5) {
-    tags.push(`#${spotlightBrand.name.split(" ")[0]}${spotlightBrand.count}次打卡`);
+    tags.push(
+      bi(
+        `${spotlightBrand.name.split(" ")[0]}${spotlightBrand.count}次打卡`,
+        `${spotlightBrand.name.split(" ")[0]} x${spotlightBrand.count}`
+      )
+    );
   }
-  tags.push(`#${peakWeekday.label}消费王`);
+  tags.push(bi(`${peakWeekday.label}消费王`, `${peakWeekday.label} Peak`));
   if (savingsRate >= 0.5) {
-    tags.push(`#${(savingsRate * 100).toFixed(1)}%超高储蓄率`);
+    tags.push(bi(`${(savingsRate * 100).toFixed(1)}%超高储蓄率`, `${(savingsRate * 100).toFixed(1)}% Super Saver`));
   } else if (savingsRate >= 0.25) {
-    tags.push(`#稳健攒钱${(savingsRate * 100).toFixed(0)}%`);
+    tags.push(bi(`稳健攒钱${(savingsRate * 100).toFixed(0)}%`, `${(savingsRate * 100).toFixed(0)}% Saved`));
   }
   if (categories[0]) {
-    tags.push(`#${categories[0].name}主力`);
+    tags.push(bi(`${categories[0].name}主力`, `Top: ${categories[0].name}`));
   }
   if (brands[0] && brands[0].name !== spotlightBrand?.name) {
-    tags.push(`#${brands[0].name.split(" ")[0]}达人`);
+    tags.push(bi(`${brands[0].name.split(" ")[0]}达人`, `${brands[0].name.split(" ")[0]} Fan`));
   }
   const titlePartA =
     spotlightBrand?.name.includes("KFC") && (spotlightBrand.thursdayCount || 0) >= 5
-      ? "疯狂星期四信徒"
-      : `${peakWeekday.label}消费节奏家`;
+      ? bi("疯狂星期四信徒", "Crazy Thursday Fan")
+      : bi(`${peakWeekday.label}消费节奏家`, `${peakWeekday.label} Spender`);
   const titlePartB =
     savingsRate >= 0.5
-      ? "精明持家大师"
+      ? bi("精明持家大师", "Master Saver")
       : savingsRate >= 0.2
-        ? "理性生活玩家"
-        : "热爱当下派";
+        ? bi("理性生活玩家", "Balanced Planner")
+        : bi("热爱当下派", "Living in the Moment");
 
   return {
-    ledgerName: ledger.config.name || "家庭账本",
+    ledgerName: ledger.config.name || bi("家庭账本", "My Ledger"),
     year,
     currency,
     startDate,

@@ -18,10 +18,11 @@ import {
   type PosterStyleId,
 } from "../../exporter/posterAnalytics";
 import {
-  POSTER_STYLES,
+  getPosterStyles,
   renderAnnualPosterHtml,
 } from "../../exporter/posterTemplates";
 import { formatMoney } from "../format";
+import { bi } from "../../i18n";
 
 export interface ExportReportModalOptions {
   ledger: LedgerData;
@@ -93,14 +94,40 @@ interface ContentProps extends ExportReportModalOptions {
 
 type ExportTab = "report" | "poster";
 
-const SECTION_ITEMS: Array<{ key: keyof ReportOptions; label: string; desc: string }> = [
-  { key: "includeSummary", label: "财务摘要与核心 KPI", desc: "净资产、收支结余、储蓄率与自动摘要" },
-  { key: "includeMonthlyTrend", label: "月度收支趋势", desc: "内联 SVG 柱状折线图与月度明细表" },
-  { key: "includeIncomeExpense", label: "收支结构与标签", desc: "分类比例条、收入来源与 #tag 汇总" },
-  { key: "includeBalanceSheet", label: "资产负债快照", desc: "净资产趋势图与各账户余额/对账状态" },
-  { key: "includeTopMerchants", label: "Top 商户与大额支出", desc: "消费商户与单笔支出 Top 10" },
-  { key: "includeHealthCheck", label: "账本健康与异常提醒", desc: "待核对项、异常大额与余额断言差异" },
-];
+function getSectionItems(): Array<{ key: keyof ReportOptions; label: string; desc: string }> {
+  return [
+    {
+      key: "includeSummary",
+      label: bi("财务摘要与核心 KPI", "Executive Summary & KPIs"),
+      desc: bi("净资产、收支结余、储蓄率与自动摘要", "Net worth, income, expenses, savings rate & highlights"),
+    },
+    {
+      key: "includeMonthlyTrend",
+      label: bi("月度收支趋势", "Monthly Cash Flow"),
+      desc: bi("内联 SVG 柱状折线图与月度明细表", "Inline SVG chart & monthly breakdown table"),
+    },
+    {
+      key: "includeIncomeExpense",
+      label: bi("收支结构与标签", "Income, Expenses & Tags"),
+      desc: bi("分类比例条、收入来源与 #tag 汇总", "Category share bars, income sources & #tag totals"),
+    },
+    {
+      key: "includeBalanceSheet",
+      label: bi("资产负债快照", "Balance Sheet Snapshot"),
+      desc: bi("净资产趋势图与各账户余额/对账状态", "Net worth trend chart & account balances"),
+    },
+    {
+      key: "includeTopMerchants",
+      label: bi("Top 商户与大额支出", "Top Merchants & Expenses"),
+      desc: bi("消费商户与单笔支出 Top 10", "Top 10 merchants & largest single expenses"),
+    },
+    {
+      key: "includeHealthCheck",
+      label: bi("账本健康与异常提醒", "Ledger Health & Alerts"),
+      desc: bi("待核对项、异常大额与余额断言差异", "Review items, anomalies & balance assertion diffs"),
+    },
+  ];
+}
 
 const ExportReportContent: React.FC<ContentProps> = ({
   ledger,
@@ -196,7 +223,7 @@ const ExportReportContent: React.FC<ContentProps> = ({
       await onSaveHtml(html, fileName);
       onClose();
     } catch (err) {
-      new Notice(`导出失败: ${(err as Error).message}`);
+      new Notice(bi(`导出失败: ${(err as Error).message}`, `Export failed: ${(err as Error).message}`));
     } finally {
       setBusy(false);
     }
@@ -209,7 +236,7 @@ const ExportReportContent: React.FC<ContentProps> = ({
       await onExportPdf(html, pdfFileName);
       onClose();
     } catch (err) {
-      new Notice(`导出 PDF 失败: ${(err as Error).message}`);
+      new Notice(bi(`导出 PDF 失败: ${(err as Error).message}`, `PDF export failed: ${(err as Error).message}`));
     } finally {
       setBusy(false);
     }
@@ -226,7 +253,7 @@ const ExportReportContent: React.FC<ContentProps> = ({
       await onSaveHtml(rendered.html, posterHtmlName);
       onClose();
     } catch (err) {
-      new Notice(`导出海报 HTML 失败: ${(err as Error).message}`);
+      new Notice(bi(`导出海报 HTML 失败: ${(err as Error).message}`, `Poster HTML export failed: ${(err as Error).message}`));
     } finally {
       setBusy(false);
     }
@@ -248,42 +275,46 @@ const ExportReportContent: React.FC<ContentProps> = ({
       );
       onClose();
     } catch (err) {
-      new Notice(`导出高清 PNG 失败: ${(err as Error).message}`);
+      new Notice(bi(`导出高清 PNG 失败: ${(err as Error).message}`, `PNG export failed: ${(err as Error).message}`));
     } finally {
       setBusy(false);
     }
   };
 
+  const posterStyles = getPosterStyles();
+
   return (
     <div className="bcs-onboard">
       <div className="bcs-onboard-header">
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-          <h2>导出报告与年度海报</h2>
+          <h2>{bi("导出报告与年度海报", "Export Report & Annual Poster")}</h2>
           <div className="bcs-seg">
             <button
               type="button"
               className={`bcs-seg-btn ${tab === "report" ? "active" : ""}`}
               onClick={() => setTab("report")}
             >
-              财务报告（A4 文档）
+              {bi("财务报告（A4 文档）", "Financial Report (A4)")}
             </button>
             <button
               type="button"
               className={`bcs-seg-btn ${tab === "poster" ? "active" : ""}`}
               onClick={() => setTab("poster")}
             >
-              年度消费海报（长图）
+              {bi("年度消费海报（长图）", "Annual Poster")}
             </button>
           </div>
         </div>
         <div className="bcs-muted">
           {tab === "report" ? (
             <>
-              纯本地生成单文件 HTML 或 PDF，自动归档至账本 <code>reports/{fileName}</code> / <code>reports/{pdfFileName}</code>
+              {bi("纯本地生成单文件 HTML 或 PDF，自动归档至账本", "Generated locally and saved to")}{" "}
+              <code>reports/{fileName}</code> / <code>reports/{pdfFileName}</code>
             </>
           ) : (
             <>
-              实时预览 4 套不同叙事风格长图，支持隐私打码后一键导出至 <code>reports/{posterPngName}</code>
+              {bi("实时预览 4 套不同叙事风格长图，支持隐私打码后一键导出至", "Live-preview 4 distinct visual styles and export to")}{" "}
+              <code>reports/{posterPngName}</code>
             </>
           )}
         </div>
@@ -293,7 +324,7 @@ const ExportReportContent: React.FC<ContentProps> = ({
         <div className="bcs-onboard-body">
           <div className="bcs-card">
             <div className="bcs-card-header">
-              <h3>统计周期</h3>
+              <h3>{bi("统计周期", "Period")}</h3>
               <div className="bcs-seg">
                 {(["month", "year", "all"] as PeriodMode[]).map((mode) => (
                   <button
@@ -302,14 +333,14 @@ const ExportReportContent: React.FC<ContentProps> = ({
                     className={`bcs-seg-btn ${period === mode ? "active" : ""}`}
                     onClick={() => setPeriod(mode)}
                   >
-                    {mode === "month" ? "按月" : mode === "year" ? "按年" : "全部"}
+                    {mode === "month" ? bi("按月", "Month") : mode === "year" ? bi("按年", "Year") : bi("全部", "All")}
                   </button>
                 ))}
               </div>
             </div>
 
             <div className="bcs-rule-row">
-              <span className="bcs-muted">目标周期：{snapshot.periodLabel}</span>
+              <span className="bcs-muted">{bi("目标周期：", "Selected: ")}{snapshot.periodLabel}</span>
               {period === "month" && (
                 <select
                   className="bcs-select"
@@ -331,7 +362,7 @@ const ExportReportContent: React.FC<ContentProps> = ({
                 >
                   {yearOptions.map((y) => (
                     <option key={y} value={y}>
-                      {y} 年
+                      {bi(`${y} 年`, String(y))}
                     </option>
                   ))}
                 </select>
@@ -340,19 +371,19 @@ const ExportReportContent: React.FC<ContentProps> = ({
 
             <div className="bcs-export-preview-strip">
               <div>
-                <div className="bcs-kpi-label">净资产</div>
+                <div className="bcs-kpi-label">{bi("净资产", "Net Worth")}</div>
                 <div className="bcs-mono"><strong>{formatMoney(snapshot.netWorth, ccy)}</strong></div>
               </div>
               <div>
-                <div className="bcs-kpi-label">期间收入</div>
+                <div className="bcs-kpi-label">{bi("期间收入", "Income")}</div>
                 <div className="bcs-mono bcs-pos"><strong>{formatMoney(snapshot.income, ccy)}</strong></div>
               </div>
               <div>
-                <div className="bcs-kpi-label">期间支出</div>
+                <div className="bcs-kpi-label">{bi("期间支出", "Expenses")}</div>
                 <div className="bcs-mono bcs-neg"><strong>{formatMoney(snapshot.expense, ccy)}</strong></div>
               </div>
               <div>
-                <div className="bcs-kpi-label">储蓄率</div>
+                <div className="bcs-kpi-label">{bi("储蓄率", "Savings Rate")}</div>
                 <div className="bcs-mono"><strong>{(snapshot.savingsRate * 100).toFixed(1)}%</strong></div>
               </div>
             </div>
@@ -360,10 +391,10 @@ const ExportReportContent: React.FC<ContentProps> = ({
 
           <div className="bcs-card">
             <div className="bcs-card-header">
-              <h3>报告模块</h3>
+              <h3>{bi("报告模块", "Sections")}</h3>
             </div>
             <div className="bcs-export-checks">
-              {SECTION_ITEMS.map((item) => (
+              {getSectionItems().map((item) => (
                 <label key={item.key} className="bcs-export-check-item">
                   <input
                     type="checkbox"
@@ -387,7 +418,8 @@ const ExportReportContent: React.FC<ContentProps> = ({
                   onChange={() => toggle("privacyMode")}
                 />
                 <span>
-                  <strong>隐私脱敏模式</strong>（隐藏银行卡尾号与单笔交易说明，适合分享）
+                  <strong>{bi("隐私脱敏模式", "Privacy Mode")}</strong>
+                  {bi("（隐藏银行卡尾号与单笔交易说明，适合分享）", " (hide card digits & transaction notes for sharing)")}
                 </span>
               </label>
             </div>
@@ -399,7 +431,7 @@ const ExportReportContent: React.FC<ContentProps> = ({
             <div className="bcs-poster-controls">
               <div className="bcs-card">
                 <div className="bcs-rule-row">
-                  <strong>统计年份</strong>
+                  <strong>{bi("统计年份", "Year")}</strong>
                   <select
                     className="bcs-select"
                     value={selectedYear}
@@ -407,7 +439,7 @@ const ExportReportContent: React.FC<ContentProps> = ({
                   >
                     {yearOptions.map((y) => (
                       <option key={y} value={y}>
-                        {y} 年
+                        {bi(`${y} 年`, String(y))}
                       </option>
                     ))}
                   </select>
@@ -415,19 +447,19 @@ const ExportReportContent: React.FC<ContentProps> = ({
                 {posterMetrics && (
                   <div className="bcs-export-preview-strip" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
                     <div>
-                      <div className="bcs-kpi-label">总支出</div>
+                      <div className="bcs-kpi-label">{bi("总支出", "Total Spent")}</div>
                       <div className="bcs-mono bcs-neg"><strong>{formatMoney(posterMetrics.totalExpense, ccy)}</strong></div>
                     </div>
                     <div>
-                      <div className="bcs-kpi-label">消费笔数</div>
-                      <div className="bcs-mono"><strong>{posterMetrics.txCount} 笔</strong></div>
+                      <div className="bcs-kpi-label">{bi("消费笔数", "Transactions")}</div>
+                      <div className="bcs-mono"><strong>{bi(`${posterMetrics.txCount} 笔`, `${posterMetrics.txCount}`)}</strong></div>
                     </div>
                     <div>
-                      <div className="bcs-kpi-label">活跃天数</div>
-                      <div className="bcs-mono"><strong>{posterMetrics.activeDays} 天</strong></div>
+                      <div className="bcs-kpi-label">{bi("活跃天数", "Active Days")}</div>
+                      <div className="bcs-mono"><strong>{bi(`${posterMetrics.activeDays} 天`, `${posterMetrics.activeDays}d`)}</strong></div>
                     </div>
                     <div>
-                      <div className="bcs-kpi-label">储蓄率</div>
+                      <div className="bcs-kpi-label">{bi("储蓄率", "Savings Rate")}</div>
                       <div className="bcs-mono bcs-pos"><strong>{(posterMetrics.savingsRate * 100).toFixed(1)}%</strong></div>
                     </div>
                   </div>
@@ -436,10 +468,10 @@ const ExportReportContent: React.FC<ContentProps> = ({
 
               <div className="bcs-card">
                 <div className="bcs-card-header">
-                  <h3>选择风格（4 套独立叙事）</h3>
+                  <h3>{bi("选择风格（4 套独立叙事）", "Style (4 Distinct Layouts)")}</h3>
                 </div>
                 <div className="bcs-poster-style-grid">
-                  {POSTER_STYLES.map((st) => (
+                  {posterStyles.map((st) => (
                     <button
                       key={st.id}
                       type="button"
@@ -471,7 +503,8 @@ const ExportReportContent: React.FC<ContentProps> = ({
                       onChange={(e) => setPosterPrivacy(e.target.checked)}
                     />
                     <span>
-                      <strong>隐私打码模式</strong>（隐藏金额，保留比例与图形）
+                      <strong>{bi("隐私打码模式", "Privacy Mask")}</strong>
+                      {bi("（隐藏金额，保留比例与图形）", " (hide amounts, keep ratios & charts)")}
                     </span>
                   </label>
                 </div>
@@ -480,13 +513,15 @@ const ExportReportContent: React.FC<ContentProps> = ({
 
             <div className="bcs-poster-preview-pane">
               <div className="bcs-poster-preview-head">
-                <strong>实时预览 · {POSTER_STYLES.find((s) => s.id === posterStyle)?.name}</strong>
-                <span className="bcs-muted">可在下方滚动查看完整海报</span>
+                <strong>
+                  {bi("实时预览", "Preview")} · {posterStyles.find((s) => s.id === posterStyle)?.name}
+                </strong>
+                <span className="bcs-muted">{bi("可在下方滚动查看完整海报", "Scroll below to preview full poster")}</span>
               </div>
               {posterPreview && (
                 <iframe
                   className="bcs-poster-preview-iframe"
-                  title="海报实时预览"
+                  title={bi("海报实时预览", "Poster Live Preview")}
                   srcDoc={posterPreview.html}
                   sandbox="allow-same-origin"
                 />
@@ -498,7 +533,7 @@ const ExportReportContent: React.FC<ContentProps> = ({
 
       <div className="bcs-onboard-footer">
         <button type="button" className="bcs-btn" onClick={onClose}>
-          取消
+          {bi("取消", "Cancel")}
         </button>
         {tab === "report" ? (
           <div className="bcs-btn-group">
@@ -508,7 +543,7 @@ const ExportReportContent: React.FC<ContentProps> = ({
               disabled={busy}
               onClick={() => void handleSaveHtml()}
             >
-              {busy ? "处理中…" : "导出 HTML"}
+              {busy ? bi("处理中…", "Working…") : bi("导出 HTML", "Export HTML")}
             </button>
             <button
               type="button"
@@ -516,7 +551,7 @@ const ExportReportContent: React.FC<ContentProps> = ({
               disabled={busy}
               onClick={() => void handleExportPdf()}
             >
-              {busy ? "正在生成 PDF…" : "导出 PDF"}
+              {busy ? bi("正在生成 PDF…", "Rendering PDF…") : bi("导出 PDF", "Export PDF")}
             </button>
           </div>
         ) : (
@@ -527,7 +562,7 @@ const ExportReportContent: React.FC<ContentProps> = ({
               disabled={busy}
               onClick={() => void handleSavePosterHtml()}
             >
-              {busy ? "处理中…" : "导出海报 HTML"}
+              {busy ? bi("处理中…", "Working…") : bi("导出海报 HTML", "Export HTML")}
             </button>
             <button
               type="button"
@@ -535,7 +570,7 @@ const ExportReportContent: React.FC<ContentProps> = ({
               disabled={busy}
               onClick={() => void handleExportPosterPng()}
             >
-              {busy ? "正在生成 PNG…" : "导出高清 PNG"}
+              {busy ? bi("正在生成 PNG…", "Rendering PNG…") : bi("导出高清 PNG", "Export PNG (2x)")}
             </button>
           </div>
         )}

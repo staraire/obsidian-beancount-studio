@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import { App, TFolder } from "obsidian";
+import { bi } from "../../i18n";
 
 interface FolderPathInputProps {
   app: App;
@@ -19,7 +20,7 @@ export const FolderPathInput: React.FC<FolderPathInputProps> = ({
   app,
   value,
   onChange,
-  placeholder = "输入或选择目录，如 Finances/Ledger",
+  placeholder = bi("输入或选择目录，如 Finances/Ledger", "Enter or select folder, e.g. Finances/Ledger"),
   defaultSubfolder = "Ledger",
   invalid = false,
 }) => {
@@ -120,7 +121,7 @@ export const FolderPathInput: React.FC<FolderPathInputProps> = ({
             >
               <span className="bcs-folder-item-path">📁 {item.path}</span>
               <span className="bcs-folder-item-tag">
-                {item.isEmpty ? "空目录" : "作为父目录"}
+                {item.isEmpty ? bi("空目录", "Empty") : bi("作为父目录", "Parent folder")}
               </span>
             </div>
           ))}

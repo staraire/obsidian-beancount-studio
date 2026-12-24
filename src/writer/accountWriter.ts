@@ -1,6 +1,7 @@
 import { dirname, joinPath } from "../parser/beancountParser";
 import type { AccountInfo, AccountKind, UndoEntry } from "../types";
 import type { BeanFileAdapter } from "./beanWriter";
+import { bi } from "../i18n";
 
 export interface NewAccountDraft {
   openDate: string;
@@ -63,10 +64,15 @@ export async function addAccountDirective(
 ): Promise<UndoEntry> {
   const account = draft.account.trim();
   if (!/^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Za-z0-9\-_]+)+$/.test(account)) {
-    throw new Error(`账户名格式无效: ${account}（需为英文层级，如 Expenses:Food）`);
+    throw new Error(
+      bi(
+        `账户名格式无效: ${account}（需为英文层级，如 Expenses:Food）`,
+        `Invalid account name: ${account} (use ASCII segments, e.g. Expenses:Food)`
+      )
+    );
   }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.openDate.trim())) {
-    throw new Error(`开户日期格式必须为 YYYY-MM-DD`);
+    throw new Error(bi(`开户日期格式必须为 YYYY-MM-DD`, `Open date must be YYYY-MM-DD`));
   }
 
   const exists = adapter.exists ? await adapter.exists(targetFile) : true;
@@ -99,7 +105,12 @@ export async function updateAccountDisplayName(
   const idx = accountInfo.lineNumber - 1;
 
   if (idx < 0 || idx >= lines.length) {
-    throw new Error(`行号越界 (${accountInfo.filePath}:${accountInfo.lineNumber})`);
+    throw new Error(
+      bi(
+        `行号越界 (${accountInfo.filePath}:${accountInfo.lineNumber})`,
+        `Line out of range (${accountInfo.filePath}:${accountInfo.lineNumber})`
+      )
+    );
   }
 
   const openLine = lines[idx];
@@ -108,7 +119,10 @@ export async function updateAccountDisplayName(
   );
   if (!openRe.test(openLine.trim())) {
     throw new Error(
-      `第 ${accountInfo.lineNumber} 行与预期账户 ${accountInfo.name} 不匹配，请先刷新`
+      bi(
+        `第 ${accountInfo.lineNumber} 行与预期账户 ${accountInfo.name} 不匹配，请先刷新`,
+        `Line ${accountInfo.lineNumber} no longer matches account ${accountInfo.name}. Please refresh.`
+      )
     );
   }
 
@@ -152,7 +166,7 @@ export async function closeAccountDirective(
   closeDate: string
 ): Promise<UndoEntry> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(closeDate.trim())) {
-    throw new Error("关户日期格式必须为 YYYY-MM-DD");
+    throw new Error(bi("关户日期格式必须为 YYYY-MM-DD", "Close date must be YYYY-MM-DD"));
   }
   const previousContent = await adapter.read(accountInfo.filePath);
   const eol = detectEol(previousContent);
@@ -162,7 +176,12 @@ export async function closeAccountDirective(
     `^\\d{4}-\\d{2}-\\d{2}\\s+close\\s+${escapeRegExp(accountInfo.name)}(?=\\s|$)`
   );
   if (lines.some((l) => alreadyCloseRe.test(l.trim()))) {
-    throw new Error(`账户 ${accountInfo.name} 已经存在 close 指令`);
+    throw new Error(
+      bi(
+        `账户 ${accountInfo.name} 已经存在 close 指令`,
+        `Account ${accountInfo.name} already has a close directive`
+      )
+    );
   }
 
   const idx = accountInfo.lineNumber - 1;
@@ -199,7 +218,12 @@ export async function reopenAccountDirective(
   );
   const nextLines = lines.filter((l) => !closeRe.test(l.trim()));
   if (nextLines.length === lines.length) {
-    throw new Error(`未在 ${accountInfo.filePath} 中找到 ${accountInfo.name} 的 close 指令`);
+    throw new Error(
+      bi(
+        `未在 ${accountInfo.filePath} 中找到 ${accountInfo.name} 的 close 指令`,
+        `No close directive found for ${accountInfo.name} in ${accountInfo.filePath}`
+      )
+    );
   }
 
   await adapter.write(accountInfo.filePath, nextLines.join(eol));
@@ -212,7 +236,7 @@ export async function addOpeningBalance(
   draft: OpeningBalanceDraft
 ): Promise<UndoEntry> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date.trim())) {
-    throw new Error("日期格式必须为 YYYY-MM-DD");
+    throw new Error(bi("日期格式必须为 YYYY-MM-DD", "Date must be YYYY-MM-DD"));
   }
   const exists = adapter.exists ? await adapter.exists(accountsEntryFile) : true;
   const previousContent = exists ? await adapter.read(accountsEntryFile) : "";

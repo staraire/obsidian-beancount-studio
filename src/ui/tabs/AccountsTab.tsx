@@ -7,6 +7,7 @@ import {
 } from "../../writer/accountWriter";
 import { formatMoney } from "../format";
 import { ImportRulesManager } from "../components/ImportRulesManager";
+import { bi } from "../../i18n";
 
 type SubView =
   | "Assets"
@@ -35,15 +36,17 @@ interface AccountsTabProps {
   onInitRuleFiles: () => Promise<string[]>;
 }
 
-const KIND_TABS: Array<{ id: SubView; label: string }> = [
-  { id: "Assets", label: "资产 (Assets)" },
-  { id: "Liabilities", label: "负债 (Liabilities)" },
-  { id: "Expenses", label: "支出 (Expenses)" },
-  { id: "Income", label: "收入 (Income)" },
-  { id: "Equity", label: "权益 (Equity)" },
-  { id: "Opening", label: "期初余额" },
-  { id: "ImportRules", label: "导入映射规则" },
-];
+function getKindTabs(): Array<{ id: SubView; label: string }> {
+  return [
+    { id: "Assets", label: bi("资产 (Assets)", "Assets") },
+    { id: "Liabilities", label: bi("负债 (Liabilities)", "Liabilities") },
+    { id: "Expenses", label: bi("支出 (Expenses)", "Expenses") },
+    { id: "Income", label: bi("收入 (Income)", "Income") },
+    { id: "Equity", label: bi("权益 (Equity)", "Equity") },
+    { id: "Opening", label: bi("期初余额", "Opening Balances") },
+    { id: "ImportRules", label: bi("导入映射规则", "Import Rules") },
+  ];
+}
 
 function todayStr(): string {
   const d = new Date();
@@ -218,13 +221,13 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               className={`bcs-seg-btn ${mode === "visual" ? "active" : ""}`}
               onClick={() => setMode("visual")}
             >
-              可视化管理
+              {bi("可视化管理", "Visual")}
             </button>
             <button
               className={`bcs-seg-btn ${mode === "raw" ? "active" : ""}`}
               onClick={() => setMode("raw")}
             >
-              源码直编 (.bean)
+              {bi("源码直编 (.bean)", "Raw (.bean)")}
             </button>
           </div>
           {mode === "visual" && subView !== "Opening" && subView !== "ImportRules" && (
@@ -232,7 +235,9 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               className="bcs-btn bcs-btn-primary"
               onClick={() => setShowAddForm((v) => !v)}
             >
-              {showAddForm ? "收起表单" : `+ 新建 ${subView} 账户`}
+              {showAddForm
+                ? bi("收起表单", "Hide Form")
+                : bi(`+ 新建 ${subView} 账户`, `+ New ${subView}`)}
             </button>
           )}
           {mode === "visual" && subView === "Opening" && (
@@ -240,7 +245,9 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               className="bcs-btn bcs-btn-primary"
               onClick={() => setShowOpeningForm((v) => !v)}
             >
-              {showOpeningForm ? "收起表单" : "+ 添加期初余额"}
+              {showOpeningForm
+                ? bi("收起表单", "Hide Form")
+                : bi("+ 添加期初余额", "+ Add Opening Balance")}
             </button>
           )}
         </div>
@@ -248,7 +255,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
         {mode === "visual" ? (
           <>
             <div className="bcs-subtabs">
-              {KIND_TABS.map((t) => (
+              {getKindTabs().map((t) => (
                 <button
                   key={t.id}
                   className={`bcs-chip-btn ${subView === t.id ? "active" : ""}`}
@@ -267,25 +274,25 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               <div className="bcs-inline-form">
                 <div className="bcs-form-row">
                   <label>
-                    账户名 ({subView}:...)
+                    {bi("账户名", "Account")} ({subView}:...)
                     <input
                       className="bcs-input"
-                      placeholder="例如 Bank:Checking 或 Food"
+                      placeholder={bi("例如 Bank:Checking 或 Food", "e.g. Bank:Checking or Food")}
                       value={newAcctSuffix}
                       onChange={(e) => setNewAcctSuffix(e.target.value)}
                     />
                   </label>
                   <label>
-                    显示名称（中文备注）
+                    {bi("显示名称（中文备注）", "Display Name")}
                     <input
                       className="bcs-input"
-                      placeholder="例如 活期储蓄卡"
+                      placeholder={bi("例如 活期储蓄卡", "e.g. Checking Account")}
                       value={newDisplayName}
                       onChange={(e) => setNewDisplayName(e.target.value)}
                     />
                   </label>
                   <label>
-                    币种（可选）
+                    {bi("币种（可选）", "Currency (optional)")}
                     <input
                       className="bcs-input bcs-input-sm"
                       placeholder={ledger.operatingCurrency}
@@ -294,7 +301,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     />
                   </label>
                   <label>
-                    开户日期
+                    {bi("开户日期", "Open Date")}
                     <input
                       className="bcs-input bcs-input-sm"
                       type="date"
@@ -304,13 +311,15 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                   </label>
                 </div>
                 <div className="bcs-form-footer">
-                  <span className="bcs-hint">写入目标：{targetAccountFile}</span>
+                  <span className="bcs-hint">
+                    {bi("写入目标：", "Target file: ")}{targetAccountFile}
+                  </span>
                   <button
                     className="bcs-btn bcs-btn-primary"
                     disabled={busy || !newAcctSuffix.trim()}
                     onClick={() => void handleCreateAccount()}
                   >
-                    确认新建
+                    {bi("确认新建", "Create")}
                   </button>
                 </div>
               </div>
@@ -332,7 +341,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                   <div className="bcs-inline-form">
                     <div className="bcs-form-row">
                       <label>
-                        账户
+                        {bi("账户", "Account")}
                         <select
                           className="bcs-select"
                           value={opAccount || balanceAccountOptions[0]?.name || ""}
@@ -346,7 +355,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         </select>
                       </label>
                       <label>
-                        余额日期
+                        {bi("余额日期", "Date")}
                         <input
                           className="bcs-input bcs-input-sm"
                           type="date"
@@ -355,7 +364,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         />
                       </label>
                       <label>
-                        期初金额
+                        {bi("期初金额", "Amount")}
                         <input
                           className="bcs-input bcs-input-sm"
                           type="number"
@@ -365,7 +374,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         />
                       </label>
                       <label>
-                        币种
+                        {bi("币种", "Currency")}
                         <input
                           className="bcs-input bcs-input-sm"
                           value={opCurrency}
@@ -373,7 +382,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         />
                       </label>
                       <label>
-                        平账权益账户
+                        {bi("平账权益账户", "Equity Account")}
                         <input
                           className="bcs-input"
                           value={opEquity}
@@ -381,10 +390,10 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                         />
                       </label>
                       <label>
-                        备注（可选）
+                        {bi("备注（可选）", "Note (optional)")}
                         <input
                           className="bcs-input"
-                          placeholder="期初余额说明"
+                          placeholder={bi("期初余额说明", "Opening balance note")}
                           value={opComment}
                           onChange={(e) => setOpComment(e.target.value)}
                         />
@@ -392,14 +401,17 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     </div>
                     <div className="bcs-form-footer">
                       <span className="bcs-hint">
-                        会自动在前一天生成 pad 指令，并写入 accounts/accounts.bean
+                        {bi(
+                          "会自动在前一天生成 pad 指令，并写入 accounts/accounts.bean",
+                          "Automatically inserts a pad directive on the previous day in accounts/accounts.bean"
+                        )}
                       </span>
                       <button
                         className="bcs-btn bcs-btn-primary"
                         disabled={busy || !opAmount}
                         onClick={() => void handleAddOpening()}
                       >
-                        写入期初余额
+                        {bi("写入期初余额", "Save Opening Balance")}
                       </button>
                     </div>
                   </div>
@@ -409,10 +421,10 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                   <table className="bcs-table">
                     <thead>
                       <tr>
-                        <th>日期</th>
-                        <th>账户</th>
-                        <th className="num">断言余额</th>
-                        <th>源文件</th>
+                        <th>{bi("日期", "Date")}</th>
+                        <th>{bi("账户", "Account")}</th>
+                        <th className="num">{bi("断言余额", "Balance")}</th>
+                        <th>{bi("源文件", "File")}</th>
                         <th />
                       </tr>
                     </thead>
@@ -432,7 +444,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                               className="bcs-btn-link"
                               onClick={() => onOpenBeanFile(b.filePath, b.lineNumber)}
                             >
-                              编辑源码
+                              {bi("编辑源码", "Open")}
                             </button>
                           </td>
                         </tr>
@@ -440,7 +452,10 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                       {openingBalancesList.length === 0 && (
                         <tr>
                           <td colSpan={5} className="bcs-empty-cell">
-                            暂无 accounts/ 期初余额断言，点击右上角添加
+                            {bi(
+                              "暂无 accounts/ 期初余额断言，点击右上角添加",
+                              "No opening balance assertions yet. Click above to add one."
+                            )}
                           </td>
                         </tr>
                       )}
@@ -453,11 +468,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 <table className="bcs-table">
                   <thead>
                     <tr>
-                      <th>Beancount 账户</th>
-                      <th>显示名称（可直接编辑写回）</th>
-                      <th>币种</th>
-                      <th>状态</th>
-                      <th>操作</th>
+                      <th>{bi("Beancount 账户", "Account")}</th>
+                      <th>{bi("显示名称（可直接编辑写回）", "Display Name (inline edit)")}</th>
+                      <th>{bi("币种", "Currency")}</th>
+                      <th>{bi("状态", "Status")}</th>
+                      <th>{bi("操作", "Actions")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -474,10 +489,10 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                           <td>
                             <div className="bcs-mono">{acc.name}</div>
                             <div className="bcs-acct-code">
-                              开户 {acc.openDate}
+                              {bi("开户", "Opened")} {acc.openDate}
                               {hasAlias && (
                                 <span className="bcs-badge bcs-badge-muted">
-                                  设置别名: {accountAliases[acc.name]}
+                                  {bi("设置别名", "Alias")}: {accountAliases[acc.name]}
                                 </span>
                               )}
                             </div>
@@ -527,7 +542,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                     }
                                   }}
                                 >
-                                  保存
+                                  {bi("保存", "Save")}
                                 </button>
                               )}
                             </div>
@@ -538,11 +553,11 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                           <td>
                             {acc.closeDate ? (
                               <span className="bcs-badge bcs-badge-muted">
-                                已停用 {acc.closeDate}
+                                {bi(`已停用 ${acc.closeDate}`, `Closed ${acc.closeDate}`)}
                               </span>
                             ) : (
                               <span className="bcs-badge bcs-badge-green">
-                                启用中
+                                {bi("启用中", "Active")}
                               </span>
                             )}
                           </td>
@@ -561,7 +576,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                     }
                                   }}
                                 >
-                                  重新启用
+                                  {bi("重新启用", "Reopen")}
                                 </button>
                               ) : (
                                 <button
@@ -576,7 +591,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                     }
                                   }}
                                 >
-                                  停用
+                                  {bi("停用", "Close")}
                                 </button>
                               )}
                               <button
@@ -585,7 +600,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                   onOpenBeanFile(acc.filePath, acc.lineNumber)
                                 }
                               >
-                                源码
+                                {bi("源码", "Source")}
                               </button>
                             </div>
                           </td>
@@ -595,7 +610,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     {accountList.length === 0 && (
                       <tr>
                         <td colSpan={5} className="bcs-empty-cell">
-                          该类别暂无账户，点击右上角新建
+                          {bi("该类别暂无账户，点击右上角新建", "No accounts yet. Click above to add one.")}
                         </td>
                       </tr>
                     )}
@@ -629,7 +644,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 {selectedRawFile}
                 {rawDirty && (
                   <span className="bcs-badge bcs-badge-warn" style={{ marginLeft: 8 }}>
-                    未保存
+                    {bi("未保存", "Unsaved")}
                   </span>
                 )}
               </span>
@@ -639,7 +654,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                   disabled={!rawDirty || busy}
                   onClick={() => setRawContent(rawOriginal)}
                 >
-                  还原
+                  {bi("还原", "Revert")}
                 </button>
                 <button
                   className="bcs-btn bcs-btn-primary"
@@ -654,7 +669,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                     }
                   }}
                 >
-                  保存并刷新
+                  {bi("保存并刷新", "Save & Reload")}
                 </button>
               </div>
             </div>
@@ -663,7 +678,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               className="bcs-code-editor"
               spellCheck={false}
               disabled={rawLoading}
-              value={rawLoading ? "读取中…" : rawContent}
+              value={rawLoading ? bi("读取中…", "Loading…") : rawContent}
               onChange={(e) => setRawContent(e.target.value)}
             />
           </div>

@@ -6,6 +6,7 @@ import type { LedgerData, Transaction } from "../../types";
 import { computeAccountDetail } from "../../analytics/metrics";
 import { ChartCanvas } from "./ChartCanvas";
 import { formatMoney, formatShortMoney } from "../format";
+import { bi } from "../../i18n";
 
 interface AccountDetailModalOptions {
   ledger: LedgerData;
@@ -78,7 +79,7 @@ const AccountDetailContent: React.FC<ContentProps> = ({
         labels: detail.monthlyBalances.map((p) => p.month),
         datasets: [
           {
-            label: "月末余额",
+            label: bi("月末余额", "Month-End Balance"),
             data: detail.monthlyBalances.map((p) => p.balance),
             borderColor: "#3b82f6",
             backgroundColor: "rgba(59, 130, 246, 0.14)",
@@ -94,7 +95,7 @@ const AccountDetailContent: React.FC<ContentProps> = ({
           tooltip: {
             callbacks: {
               label: (ctx) =>
-                `余额: ${formatMoney(Number(ctx.raw ?? 0), currency)}`,
+                `${bi("余额", "Balance")}: ${formatMoney(Number(ctx.raw ?? 0), currency)}`,
             },
           },
         },
@@ -120,7 +121,7 @@ const AccountDetailContent: React.FC<ContentProps> = ({
             {detail.displayName}
             {detail.closeDate && (
               <span className="bcs-badge bcs-badge-muted" style={{ marginLeft: 8 }}>
-                已停用 {detail.closeDate}
+                {bi(`已停用 ${detail.closeDate}`, `Closed ${detail.closeDate}`)}
               </span>
             )}
           </h3>
@@ -133,46 +134,50 @@ const AccountDetailContent: React.FC<ContentProps> = ({
                 lastCheck.ok ? "bcs-badge-green" : "bcs-badge-warn"
               }`}
             >
-              最近对账 {lastCheck.date} ·{" "}
-              {lastCheck.padded ? "已 Pad" : lastCheck.ok ? "一致" : "有差异"}
+              {bi("最近对账", "Last check")} {lastCheck.date} ·{" "}
+              {lastCheck.padded
+                ? bi("已 Pad", "Padded")
+                : lastCheck.ok
+                  ? bi("一致", "OK")
+                  : bi("有差异", "Diff")}
             </span>
           ) : (
-            <span className="bcs-badge bcs-badge-muted">暂无对账断言</span>
+            <span className="bcs-badge bcs-badge-muted">{bi("暂无对账断言", "No balance checks")}</span>
           )}
         </div>
       </div>
 
       <div className="bcs-detail-kpis">
         <div className="bcs-kpi-card bcs-kpi-blue">
-          <div className="bcs-kpi-label">当前余额</div>
+          <div className="bcs-kpi-label">{bi("当前余额", "Current Balance")}</div>
           <div className="bcs-kpi-value bcs-kpi-sm">
             {formatMoney(detail.currentBalance, currency)}
           </div>
         </div>
         <div className="bcs-kpi-card bcs-kpi-green">
-          <div className="bcs-kpi-label">累计流入</div>
+          <div className="bcs-kpi-label">{bi("累计流入", "Total Inflow")}</div>
           <div className="bcs-kpi-value bcs-kpi-sm">
             {formatMoney(detail.totalInflow, currency)}
           </div>
         </div>
         <div className="bcs-kpi-card bcs-kpi-red">
-          <div className="bcs-kpi-label">累计流出</div>
+          <div className="bcs-kpi-label">{bi("累计流出", "Total Outflow")}</div>
           <div className="bcs-kpi-value bcs-kpi-sm">
             {formatMoney(detail.totalOutflow, currency)}
           </div>
         </div>
         <div className="bcs-kpi-card bcs-kpi-purple">
-          <div className="bcs-kpi-label">交易笔数</div>
+          <div className="bcs-kpi-label">{bi("交易笔数", "Transactions")}</div>
           <div className="bcs-kpi-value bcs-kpi-sm">{detail.txCount}</div>
         </div>
       </div>
 
       <div className="bcs-card">
         <div className="bcs-card-header">
-          <h3>余额历史走势</h3>
+          <h3>{bi("余额历史走势", "Balance History")}</h3>
         </div>
         {detail.monthlyBalances.length === 0 ? (
-          <div className="bcs-empty">暂无历史余额数据</div>
+          <div className="bcs-empty">{bi("暂无历史余额数据", "No historical balance data")}</div>
         ) : (
           <ChartCanvas config={chartConfig} height={200} />
         )}
@@ -180,23 +185,25 @@ const AccountDetailContent: React.FC<ContentProps> = ({
 
       <div className="bcs-card">
         <div className="bcs-card-header">
-          <h3>近期流水</h3>
+          <h3>{bi("近期流水", "Recent Transactions")}</h3>
           <span className="bcs-hint">
-            显示最近 {Math.min(15, detail.recentTransactions.length)} /{" "}
-            {detail.txCount} 笔
+            {bi(
+              `显示最近 ${Math.min(15, detail.recentTransactions.length)} / ${detail.txCount} 笔`,
+              `Showing ${Math.min(15, detail.recentTransactions.length)} / ${detail.txCount}`
+            )}
           </span>
         </div>
         {detail.recentTransactions.length === 0 ? (
-          <div className="bcs-empty">暂无交易流水</div>
+          <div className="bcs-empty">{bi("暂无交易流水", "No transactions")}</div>
         ) : (
           <div className="bcs-table-wrap">
             <table className="bcs-table">
               <thead>
                 <tr>
-                  <th>日期</th>
-                  <th>商户 / 说明</th>
-                  <th>对方科目</th>
-                  <th className="num">金额</th>
+                  <th>{bi("日期", "Date")}</th>
+                  <th>{bi("商户 / 说明", "Payee / Narration")}</th>
+                  <th>{bi("对方科目", "Counter Account")}</th>
+                  <th className="num">{bi("金额", "Amount")}</th>
                   <th />
                 </tr>
               </thead>
@@ -205,7 +212,7 @@ const AccountDetailContent: React.FC<ContentProps> = ({
                   <tr key={`${item.tx.id}-${item.amount}`}>
                     <td className="bcs-mono">{item.tx.date}</td>
                     <td className="bcs-ellipsis">
-                      {item.tx.payee || item.tx.narration || "（无标题）"}
+                      {item.tx.payee || item.tx.narration || bi("（无标题）", "(Untitled)")}
                     </td>
                     <td className="bcs-muted">{item.counterLabel}</td>
                     <td
@@ -226,7 +233,7 @@ const AccountDetailContent: React.FC<ContentProps> = ({
                               onEditTransaction(item.tx);
                             }}
                           >
-                            编辑
+                            {bi("编辑", "Edit")}
                           </button>
                           <button
                             className="bcs-btn-link"
@@ -235,7 +242,7 @@ const AccountDetailContent: React.FC<ContentProps> = ({
                               onOpenSource(item.tx);
                             }}
                           >
-                            打开
+                            {bi("打开", "Open")}
                           </button>
                         </>
                       )}
@@ -257,7 +264,7 @@ const AccountDetailContent: React.FC<ContentProps> = ({
               onViewAllTransactions(detail.account);
             }}
           >
-            查看全部流水
+            {bi("查看全部流水", "View All Transactions")}
           </button>
           <button
             className="bcs-btn"
@@ -266,7 +273,7 @@ const AccountDetailContent: React.FC<ContentProps> = ({
               onOpenBalanceModal();
             }}
           >
-            添加余额断言
+            {bi("添加余额断言", "Add Balance Assertion")}
           </button>
           <button
             className="bcs-btn bcs-btn-primary"
@@ -275,11 +282,11 @@ const AccountDetailContent: React.FC<ContentProps> = ({
               onOpenQuickEntry();
             }}
           >
-            + 记一笔
+            {bi("+ 记一笔", "+ Add Entry")}
           </button>
         </div>
         <button className="bcs-btn" onClick={onClose}>
-          关闭
+          {bi("关闭", "Close")}
         </button>
       </div>
     </div>

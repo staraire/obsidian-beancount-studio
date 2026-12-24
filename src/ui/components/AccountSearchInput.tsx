@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from "react";
 import type { AccountInfo } from "../../types";
+import { bi } from "../../i18n";
 
 interface AccountSearchInputProps {
   value: string;
@@ -21,7 +22,7 @@ export const AccountSearchInput: React.FC<AccountSearchInputProps> = ({
   onChange,
   accounts,
   accountAliases,
-  placeholder = "搜索账户名或路径…",
+  placeholder = bi("搜索账户名或路径…", "Search account name or path…"),
   allowClosed = false,
   disabled = false,
   className = "",
@@ -120,7 +121,7 @@ export const AccountSearchInput: React.FC<AccountSearchInputProps> = ({
                 <span className="bcs-combobox-label">
                   {label}
                   {acc.closeDate && (
-                    <span className="bcs-badge bcs-badge-muted">已停用</span>
+                    <span className="bcs-badge bcs-badge-muted">{bi("已停用", "Closed")}</span>
                   )}
                 </span>
                 <span className="bcs-combobox-path">{acc.name}</span>

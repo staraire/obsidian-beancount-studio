@@ -17,6 +17,7 @@ export interface LedgerConfig {
 }
 
 export interface PluginSettings {
+  language?: "auto" | "en" | "zh";
   ledgers: LedgerConfig[];
   activeLedgerId: string;
   defaultCurrency: string;

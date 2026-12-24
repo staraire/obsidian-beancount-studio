@@ -1,7 +1,16 @@
+import { isZh } from "../i18n";
+
 export function formatMoney(amount: number, currency = "CNY"): string {
-  const symbol = currency === "CNY" ? "¥" : currency === "USD" ? "$" : `${currency} `;
+  const symbol =
+    currency === "CNY"
+      ? "¥"
+      : currency === "USD"
+        ? "$"
+        : currency === "EUR"
+          ? "€"
+          : `${currency} `;
   const abs = Math.abs(amount);
-  const formatted = abs.toLocaleString("zh-CN", {
+  const formatted = abs.toLocaleString(isZh() ? "zh-CN" : "en-US", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -19,8 +28,11 @@ export function formatShortMoney(amount: number, currency = "CNY"): string {
         : currency === "EUR"
           ? "€"
           : `${currency} `;
-  if (currency === "CNY" && abs >= 10000) {
+  if (isZh() && currency === "CNY" && abs >= 10000) {
     return `${sign}${symbol}${(abs / 10000).toFixed(2)}万`;
+  }
+  if (abs >= 1_000_000) {
+    return `${sign}${symbol}${(abs / 1_000_000).toFixed(2)}M`;
   }
   if (abs >= 1000) {
     return `${sign}${symbol}${(abs / 1000).toFixed(1)}k`;

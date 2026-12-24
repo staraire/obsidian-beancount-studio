@@ -5,6 +5,7 @@ import type {
   RawLedger,
   Transaction,
 } from "../types";
+import { bi } from "../i18n";
 
 const EPSILON = 0.005;
 
@@ -117,7 +118,7 @@ function expandAmortizations(
           date: addMonths(spec.startDate, k),
           flag: "*",
           payee: tx.payee,
-          narration: `${tx.narration} [均摊 ${k + 1}/${spec.count}]`,
+          narration: `${tx.narration} [${bi("均摊", "Amortize")} ${k + 1}/${spec.count}]`,
           tags: [...tx.tags],
           links: [...tx.links],
           meta: {
@@ -253,7 +254,7 @@ export function buildLedgerData(
           id: `pad:${pad.filePath}:${pad.lineNumber}:${padCounter}`,
           date: pad.date,
           flag: "P",
-          payee: "系统平账",
+          payee: bi("系统平账", "System Pad"),
           narration: `Pad ${account} ← ${pad.sourceAccount}`,
           tags: [],
           links: [],

@@ -9,6 +9,7 @@ import {
   formatPercent,
   formatShortMoney,
 } from "../format";
+import { bi } from "../../i18n";
 
 interface OverviewTabProps {
   analytics: AnalyticsSnapshot;
@@ -41,7 +42,7 @@ function renderDeltaPill(
   const pctText = pct !== null ? ` (${sign}${(pct * 100).toFixed(1)}%)` : "";
   return (
     <div className={`bcs-delta-pill ${tone}`}>
-      较 {prevLabel} {sign}
+      {bi("较", "vs")} {prevLabel} {sign}
       {formatMoney(delta, currency)}
       {pctText}
     </div>
@@ -64,21 +65,21 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         datasets: [
           {
             type: "bar",
-            label: "收入",
+            label: bi("收入", "Income"),
             data: analytics.monthlyTrend.map((m) => m.income),
             backgroundColor: "rgba(16, 185, 129, 0.72)",
             borderRadius: 4,
           },
           {
             type: "bar",
-            label: "支出",
+            label: bi("支出", "Expense"),
             data: analytics.monthlyTrend.map((m) => m.expense),
             backgroundColor: "rgba(239, 68, 68, 0.72)",
             borderRadius: 4,
           },
           {
             type: "line",
-            label: "结余",
+            label: bi("结余", "Net"),
             data: analytics.monthlyTrend.map((m) => m.net),
             borderColor: "#3b82f6",
             backgroundColor: "#3b82f6",
@@ -155,7 +156,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
     <div className="bcs-tab-stack">
       <div className="bcs-kpi-grid">
         <div className="bcs-kpi-card bcs-kpi-blue">
-          <div className="bcs-kpi-label">净资产 ({analytics.periodEndDate})</div>
+          <div className="bcs-kpi-label">{bi("净资产", "Net Worth")} ({analytics.periodEndDate})</div>
           <div className="bcs-kpi-value">{formatMoney(analytics.netWorth, currency)}</div>
           {analytics.comparison &&
             renderDeltaPill(
@@ -166,7 +167,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             )}
         </div>
         <div className="bcs-kpi-card bcs-kpi-green">
-          <div className="bcs-kpi-label">期间收入 ({analytics.periodLabel})</div>
+          <div className="bcs-kpi-label">{bi("期间收入", "Income")} ({analytics.periodLabel})</div>
           <div className="bcs-kpi-value">{formatMoney(analytics.income, currency)}</div>
           {analytics.comparison &&
             renderDeltaPill(
@@ -177,7 +178,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             )}
         </div>
         <div className="bcs-kpi-card bcs-kpi-red">
-          <div className="bcs-kpi-label">期间支出 ({analytics.periodLabel})</div>
+          <div className="bcs-kpi-label">{bi("期间支出", "Expenses")} ({analytics.periodLabel})</div>
           <div className="bcs-kpi-value">{formatMoney(analytics.expense, currency)}</div>
           {analytics.comparison &&
             renderDeltaPill(
@@ -189,12 +190,12 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             )}
         </div>
         <div className="bcs-kpi-card bcs-kpi-purple">
-          <div className="bcs-kpi-label">期间结余 · 储蓄率</div>
+          <div className="bcs-kpi-label">{bi("期间结余 · 储蓄率", "Savings · Rate")}</div>
           <div className="bcs-kpi-value">
             {formatMoney(analytics.savings, currency)}
           </div>
           <div className="bcs-kpi-sub">
-            储蓄率 {formatPercent(analytics.savingsRate)}
+            {bi("储蓄率", "Savings rate")} {formatPercent(analytics.savingsRate)}
           </div>
           {analytics.comparison &&
             renderDeltaPill(
@@ -208,25 +209,27 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 
       <div className="bcs-pace-strip">
         <div className="bcs-pace-item">
-          <span className="bcs-pace-label">日均支出</span>
+          <span className="bcs-pace-label">{bi("日均支出", "Daily Avg")}</span>
           <strong className="bcs-mono">
             {formatMoney(analytics.pace.dailyAvgExpense, currency)}
           </strong>
           {analytics.pace.projectedExpense !== null && (
             <span className="bcs-pace-sub">
-              预计月底 {formatMoney(analytics.pace.projectedExpense, currency)}
+              {bi("预计月底", "Projected")} {formatMoney(analytics.pace.projectedExpense, currency)}
             </span>
           )}
         </div>
         <div className="bcs-pace-item">
-          <span className="bcs-pace-label">笔均支出</span>
+          <span className="bcs-pace-label">{bi("笔均支出", "Per Transaction")}</span>
           <strong className="bcs-mono">
             {formatMoney(analytics.pace.avgTxExpense, currency)}
           </strong>
-          <span className="bcs-pace-sub">共 {analytics.pace.expenseTxCount} 笔</span>
+          <span className="bcs-pace-sub">
+            {bi(`共 ${analytics.pace.expenseTxCount} 笔`, `${analytics.pace.expenseTxCount} txns`)}
+          </span>
         </div>
         <div className="bcs-pace-item">
-          <span className="bcs-pace-label">最大单笔</span>
+          <span className="bcs-pace-label">{bi("最大单笔", "Largest Expense")}</span>
           <strong className="bcs-mono">
             {formatMoney(analytics.pace.maxTxExpense, currency)}
           </strong>
@@ -243,28 +246,28 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             if (e.key === "Enter" || e.key === " ") onGoReview();
           }}
         >
-          <span className="bcs-pace-label">账本状态</span>
+          <span className="bcs-pace-label">{bi("账本状态", "Ledger Health")}</span>
           {analytics.reviewItems.length > 0 ||
           analytics.failedBalanceCheckCount > 0 ? (
             <>
               <strong className="bcs-neg">
                 {analytics.reviewItems.length > 0
-                  ? `待审核 ${analytics.reviewItems.length} 笔`
+                  ? bi(`待审核 ${analytics.reviewItems.length} 笔`, `${analytics.reviewItems.length} to review`)
                   : ""}
                 {analytics.reviewItems.length > 0 &&
                 analytics.failedBalanceCheckCount > 0
                   ? " · "
                   : ""}
                 {analytics.failedBalanceCheckCount > 0
-                  ? `对账异常 ${analytics.failedBalanceCheckCount} 项`
+                  ? bi(`对账异常 ${analytics.failedBalanceCheckCount} 项`, `${analytics.failedBalanceCheckCount} balance diff`)
                   : ""}
               </strong>
-              <span className="bcs-pace-sub">点击前往处理 →</span>
+              <span className="bcs-pace-sub">{bi("点击前往处理 →", "Go to Review →")}</span>
             </>
           ) : (
             <>
-              <strong className="bcs-pos">✓ 账目齐整</strong>
-              <span className="bcs-pace-sub">无待审核与对账异常</span>
+              <strong className="bcs-pos">{bi("✓ 账目齐整", "✓ All Clean")}</strong>
+              <span className="bcs-pace-sub">{bi("无待审核与对账异常", "No review items or diffs")}</span>
             </>
           )}
         </div>
@@ -273,18 +276,18 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       <div className="bcs-grid-2">
         <div className="bcs-card">
           <div className="bcs-card-header">
-            <h3>月度收支趋势</h3>
+            <h3>{bi("月度收支趋势", "Monthly Cash Flow")}</h3>
           </div>
           <ChartCanvas config={trendConfig} height={260} />
         </div>
 
         <div className="bcs-card">
           <div className="bcs-card-header">
-            <h3>支出分类占比</h3>
-            <span className="bcs-hint">点击分类可下钻流水</span>
+            <h3>{bi("支出分类占比", "Expense Breakdown")}</h3>
+            <span className="bcs-hint">{bi("点击分类可下钻流水", "Click slice to drill down")}</span>
           </div>
           {catSlices.length === 0 ? (
-            <div className="bcs-empty">当前筛选条件下暂无支出记录</div>
+            <div className="bcs-empty">{bi("当前筛选条件下暂无支出记录", "No expenses for this period")}</div>
           ) : (
             <ChartCanvas config={categoryConfig} height={260} />
           )}
@@ -294,17 +297,17 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       <div className="bcs-grid-2">
         <div className="bcs-card">
           <div className="bcs-card-header">
-            <h3>分类支出明细</h3>
-            <span className="bcs-hint">点击行查看明细</span>
+            <h3>{bi("分类支出明细", "Category Details")}</h3>
+            <span className="bcs-hint">{bi("点击行查看明细", "Click row to filter")}</span>
           </div>
           <div className="bcs-table-wrap">
             <table className="bcs-table">
               <thead>
                 <tr>
-                  <th>分类</th>
-                  <th className="num">笔数</th>
-                  <th className="num">金额</th>
-                  <th className="num">占比</th>
+                  <th>{bi("分类", "Category")}</th>
+                  <th className="num">{bi("笔数", "Count")}</th>
+                  <th className="num">{bi("金额", "Amount")}</th>
+                  <th className="num">{bi("占比", "Share")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -331,7 +334,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 {analytics.expenseCategories.length === 0 && (
                   <tr>
                     <td colSpan={4} className="bcs-empty-cell">
-                      暂无数据
+                      {bi("暂无数据", "No data")}
                     </td>
                   </tr>
                 )}
@@ -342,17 +345,17 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 
         <div className="bcs-card">
           <div className="bcs-card-header">
-            <h3>Top 商户排行</h3>
-            <span className="bcs-hint">点击筛选该商户流水</span>
+            <h3>{bi("Top 商户排行", "Top Merchants")}</h3>
+            <span className="bcs-hint">{bi("点击筛选该商户流水", "Click row to filter")}</span>
           </div>
           <div className="bcs-table-wrap">
             <table className="bcs-table">
               <thead>
                 <tr>
-                  <th>商户</th>
-                  <th>主分类</th>
-                  <th className="num">笔数</th>
-                  <th className="num">金额</th>
+                  <th>{bi("商户", "Merchant")}</th>
+                  <th>{bi("主分类", "Category")}</th>
+                  <th className="num">{bi("笔数", "Count")}</th>
+                  <th className="num">{bi("金额", "Amount")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -375,7 +378,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                 {analytics.topMerchants.length === 0 && (
                   <tr>
                     <td colSpan={4} className="bcs-empty-cell">
-                      暂无数据
+                      {bi("暂无数据", "No data")}
                     </td>
                   </tr>
                 )}
@@ -388,20 +391,20 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       {analytics.anomalies.length > 0 && (
         <div className="bcs-card">
           <div className="bcs-card-header">
-            <h3>大额 / 异常消费提醒</h3>
+            <h3>{bi("大额 / 异常消费提醒", "Large & Unusual Expenses")}</h3>
             <span className="bcs-badge bcs-badge-warn">
-              {analytics.anomalies.length} 笔
+              {bi(`${analytics.anomalies.length} 笔`, `${analytics.anomalies.length} items`)}
             </span>
           </div>
           <div className="bcs-table-wrap">
             <table className="bcs-table">
               <thead>
                 <tr>
-                  <th>日期</th>
-                  <th>商户 / 说明</th>
-                  <th>分类</th>
-                  <th>提醒原因</th>
-                  <th className="num">金额</th>
+                  <th>{bi("日期", "Date")}</th>
+                  <th>{bi("商户 / 说明", "Merchant / Note")}</th>
+                  <th>{bi("分类", "Category")}</th>
+                  <th>{bi("提醒原因", "Reason")}</th>
+                  <th className="num">{bi("金额", "Amount")}</th>
                   <th />
                 </tr>
               </thead>
@@ -426,7 +429,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                           className="bcs-btn-link"
                           onClick={() => onOpenSource(item.tx)}
                         >
-                          源文件
+                          {bi("源文件", "Source")}
                         </button>
                       )}
                     </td>

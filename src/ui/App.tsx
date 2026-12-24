@@ -12,6 +12,7 @@ import type {
   OpeningBalanceDraft,
 } from "../writer/accountWriter";
 import { computeAnalytics, type PeriodMode } from "../analytics/metrics";
+import { bi } from "../i18n";
 import { OverviewTab } from "./tabs/OverviewTab";
 import { IncomeStatementTab } from "./tabs/IncomeStatementTab";
 import { AssetsTab } from "./tabs/AssetsTab";
@@ -248,8 +249,8 @@ export const App: React.FC<AppProps> = ({
           </select>
           <button
             className="bcs-btn bcs-btn-icon"
-            title="添加或创建账本"
-            aria-label="添加账本"
+            title={bi("添加或创建账本", "Add or create ledger")}
+            aria-label={bi("添加账本", "Add ledger")}
             onClick={() => onOpenOnboarding("add")}
           >
             +
@@ -262,7 +263,11 @@ export const App: React.FC<AppProps> = ({
                 className={`bcs-seg-btn ${period === mode ? "active" : ""}`}
                 onClick={() => setPeriod(mode)}
               >
-                {mode === "month" ? "按月" : mode === "year" ? "按年" : "全部"}
+                {mode === "month"
+                  ? bi("按月", "Month")
+                  : mode === "year"
+                    ? bi("按年", "Year")
+                    : bi("全部", "All")}
               </button>
             ))}
           </div>
@@ -289,7 +294,7 @@ export const App: React.FC<AppProps> = ({
             >
               {yearOptions.map((y) => (
                 <option key={y} value={y}>
-                  {y} 年
+                  {bi(`${y} 年`, String(y))}
                 </option>
               ))}
             </select>
@@ -305,10 +310,10 @@ export const App: React.FC<AppProps> = ({
                   onClick={() => void onLaunchFava()}
                   disabled={!ledger}
                 >
-                  打开 Fava
+                  {bi("打开 Fava", "Open Fava")}
                 </button>
                 <button className="bcs-btn" onClick={onStopFava}>
-                  停止
+                  {bi("停止", "Stop")}
                 </button>
               </>
             ) : (
@@ -317,7 +322,7 @@ export const App: React.FC<AppProps> = ({
                 onClick={() => void onLaunchFava()}
                 disabled={!ledger}
               >
-                启动 Fava
+                {bi("启动 Fava", "Launch Fava")}
               </button>
             )
           )}
@@ -326,7 +331,7 @@ export const App: React.FC<AppProps> = ({
             onClick={onOpenImportCsv}
             disabled={!ledger}
           >
-            导入 CSV
+            {bi("导入 CSV", "Import CSV")}
           </button>
           <button
             className="bcs-btn"
@@ -339,17 +344,17 @@ export const App: React.FC<AppProps> = ({
             }
             disabled={!ledger}
           >
-            导出报告
+            {bi("导出报告", "Export")}
           </button>
           <button
             className="bcs-btn bcs-btn-primary"
             onClick={onOpenQuickEntry}
             disabled={!ledger}
           >
-            + 记一笔
+            {bi("+ 记一笔", "+ Add Entry")}
           </button>
           <button className="bcs-btn" onClick={onRefresh} disabled={loading}>
-            {loading ? "加载中…" : "刷新"}
+            {loading ? bi("加载中…", "Loading…") : bi("刷新", "Refresh")}
           </button>
         </div>
       </header>
@@ -359,37 +364,37 @@ export const App: React.FC<AppProps> = ({
           className={`bcs-tab ${tab === "overview" ? "active" : ""}`}
           onClick={() => setTab("overview")}
         >
-          总览看板
+          {bi("总览看板", "Overview")}
         </button>
         <button
           className={`bcs-tab ${tab === "income" ? "active" : ""}`}
           onClick={() => setTab("income")}
         >
-          收支损益
+          {bi("收支损益", "Income")}
         </button>
         <button
           className={`bcs-tab ${tab === "assets" ? "active" : ""}`}
           onClick={() => setTab("assets")}
         >
-          资产负债
+          {bi("资产负债", "Balance Sheet")}
         </button>
         <button
           className={`bcs-tab ${tab === "accounts" ? "active" : ""}`}
           onClick={() => setTab("accounts")}
         >
-          账户管理
+          {bi("账户管理", "Accounts")}
         </button>
         <button
           className={`bcs-tab ${tab === "transactions" ? "active" : ""}`}
           onClick={() => setTab("transactions")}
         >
-          流水与搜索
+          {bi("流水与搜索", "Transactions")}
         </button>
         <button
           className={`bcs-tab ${tab === "review" ? "active" : ""}`}
           onClick={() => setTab("review")}
         >
-          审核与平账
+          {bi("审核与平账", "Review")}
           {analytics && analytics.reviewItems.length > 0 && (
             <span className="bcs-tab-badge">
               {analytics.reviewItems.length}
@@ -401,20 +406,20 @@ export const App: React.FC<AppProps> = ({
       <main className="bcs-content">
         {error && (
           <div className="bcs-alert bcs-alert-error">
-            <span>加载账本失败：{error}</span>
+            <span>{bi(`加载账本失败：${error}`, `Failed to load ledger: ${error}`)}</span>
             {!ledger && (
               <div className="bcs-btn-group" style={{ marginLeft: 10 }}>
                 <button
                   className="bcs-btn bcs-btn-primary"
                   onClick={() => onOpenOnboarding("welcome")}
                 >
-                  启动初始化向导
+                  {bi("启动初始化向导", "Run Setup Wizard")}
                 </button>
                 <button
                   className="bcs-btn"
                   onClick={() => void onInitTemplate()}
                 >
-                  初始化空白账本
+                  {bi("初始化空白账本", "Initialize Blank Ledger")}
                 </button>
               </div>
             )}
@@ -423,11 +428,18 @@ export const App: React.FC<AppProps> = ({
 
         {ledger && ledger.errors.length > 0 && (
           <div className="bcs-alert bcs-alert-warn">
-            解析提示：有 {ledger.errors.length} 行未识别语法（首个：{ledger.errors[0].filePath}:{ledger.errors[0].lineNumber}）
+            {bi(
+              `解析提示：有 ${ledger.errors.length} 行未识别语法（首个：${ledger.errors[0].filePath}:${ledger.errors[0].lineNumber}）`,
+              `Parse warning: ${ledger.errors.length} unrecognized line(s) (first: ${ledger.errors[0].filePath}:${ledger.errors[0].lineNumber})`
+            )}
           </div>
         )}
 
-        {!ledger && loading && <div className="bcs-empty">正在解析 .bean 账本…</div>}
+        {!ledger && loading && (
+          <div className="bcs-empty">
+            {bi("正在解析 .bean 账本…", "Parsing .bean ledger…")}
+          </div>
+        )}
 
         {ledger && analytics && (
           <>

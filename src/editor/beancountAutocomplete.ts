@@ -5,6 +5,7 @@ import type {
   CompletionSource,
 } from "@codemirror/autocomplete";
 import type { LedgerData } from "../types";
+import { bi } from "../i18n";
 
 function todayStr(): string {
   const now = new Date();
@@ -127,31 +128,31 @@ export function createBeancountCompletionSource(
       const snippets: Completion[] = [
         {
           label: "txn",
-          detail: "新建交易模板",
+          detail: bi("新建交易模板", "New transaction template"),
           type: "snippet",
           apply: `${d} * "" ""\n\tExpenses:Food 0.00 ${ccy}\n\tAssets:Checking -0.00 ${ccy}`,
         },
         {
           label: "bal",
-          detail: "余额断言 balance",
+          detail: bi("余额断言 balance", "Balance assertion"),
           type: "snippet",
           apply: `${d} balance Assets:Checking 0.00 ${ccy}`,
         },
         {
           label: "pad",
-          detail: "平账指令 pad",
+          detail: bi("平账指令 pad", "Pad directive"),
           type: "snippet",
           apply: `${d} pad Assets:Checking Equity:Opening-Balances`,
         },
         {
           label: "open",
-          detail: "新建账户 open",
+          detail: bi("新建账户 open", "Open account"),
           type: "snippet",
-          apply: `${d} open Expenses:Category ${ccy} ; 名称`,
+          apply: `${d} open Expenses:Category ${ccy} ; ${bi("名称", "Label")}`,
         },
         {
           label: "note",
-          detail: "账户备注 note",
+          detail: bi("账户备注 note", "Account note"),
           type: "snippet",
           apply: `${d} note Assets:Checking ""`,
         },

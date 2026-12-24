@@ -21,6 +21,7 @@ import { beancountEnterIndent, beancountLanguageSupport } from "./beancountHighl
 import { createBeancountCompletionSource } from "./beancountAutocomplete";
 import { formatBeancountCommand } from "./beancountFormat";
 import { createBeancountLinter, type BeanDiagnostic } from "./beancountLint";
+import { bi } from "../i18n";
 
 export const VIEW_TYPE_BEANCOUNT_FILE = "beancount-studio-file-view";
 
@@ -61,16 +62,16 @@ export class BeancountFileView extends TextFileView {
     });
     this.lintPillEl = left.createSpan({
       cls: "bcs-lint-pill ok",
-      text: "✓ 语法正常",
+      text: bi("✓ 语法正常", "✓ Valid syntax"),
     });
 
     const right = toolbar.createDiv({ cls: "bcs-file-toolbar-right" });
     const fmtBtn = right.createEl("button", {
       cls: "bcs-btn",
-      text: "格式化",
+      text: bi("格式化", "Format"),
     });
     fmtBtn.type = "button";
-    fmtBtn.title = "对齐金额与缩进 (Ctrl+Shift+F)";
+    fmtBtn.title = bi("对齐金额与缩进 (Ctrl+Shift+F)", "Align amounts & indent (Ctrl+Shift+F)");
     fmtBtn.addEventListener("click", () => {
       if (this.editorView) {
         formatBeancountCommand(this.editorView);
@@ -79,7 +80,7 @@ export class BeancountFileView extends TextFileView {
 
     const addBtn = right.createEl("button", {
       cls: "bcs-btn bcs-btn-primary",
-      text: "+ 记一笔",
+      text: bi("+ 记一笔", "+ Add Entry"),
     });
     addBtn.type = "button";
     addBtn.addEventListener("click", () => {
@@ -88,7 +89,7 @@ export class BeancountFileView extends TextFileView {
 
     const dashBtn = right.createEl("button", {
       cls: "bcs-btn",
-      text: "打开看板",
+      text: bi("打开看板", "Dashboard"),
     });
     dashBtn.type = "button";
     dashBtn.addEventListener("click", () => {
@@ -162,13 +163,23 @@ export class BeancountFileView extends TextFileView {
     this.lintPillEl.removeClass("ok", "warn", "error");
     if (errors > 0) {
       this.lintPillEl.addClass("error");
-      this.lintPillEl.setText(`${errors} 个错误${warns > 0 ? ` · ${warns} 警告` : ""}`);
+      this.lintPillEl.setText(
+        bi(
+          `${errors} 个错误${warns > 0 ? ` · ${warns} 警告` : ""}`,
+          `${errors} error${errors > 1 ? "s" : ""}${warns > 0 ? ` · ${warns} warning${warns > 1 ? "s" : ""}` : ""}`
+        )
+      );
     } else if (warns > 0) {
       this.lintPillEl.addClass("warn");
-      this.lintPillEl.setText(`${warns} 处警告`);
+      this.lintPillEl.setText(
+        bi(
+          `${warns} 处警告`,
+          `${warns} warning${warns > 1 ? "s" : ""}`
+        )
+      );
     } else {
       this.lintPillEl.addClass("ok");
-      this.lintPillEl.setText("✓ 语法正常");
+      this.lintPillEl.setText(bi("✓ 语法正常", "✓ Valid syntax"));
     }
   }
 

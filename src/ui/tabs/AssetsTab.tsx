@@ -7,6 +7,7 @@ import type {
 } from "../../analytics/metrics";
 import { ChartCanvas } from "../components/ChartCanvas";
 import { CHART_PALETTE, formatMoney, formatPercent, formatShortMoney } from "../format";
+import { bi } from "../../i18n";
 
 interface AssetsTabProps {
   analytics: AnalyticsSnapshot;
@@ -16,7 +17,7 @@ interface AssetsTabProps {
 
 function renderReconcilePill(a: BalanceAccountItem): React.ReactNode {
   if (!a.lastCheckDate) {
-    return <span className="bcs-reconcile-pill none">未对账</span>;
+    return <span className="bcs-reconcile-pill none">{bi("未对账", "Unchecked")}</span>;
   }
   const shortDate = a.lastCheckDate.slice(5); // MM-DD
   if (a.lastCheckPadded) {
@@ -25,7 +26,7 @@ function renderReconcilePill(a: BalanceAccountItem): React.ReactNode {
   if (a.lastCheckOk) {
     return <span className="bcs-reconcile-pill ok">✓ {shortDate}</span>;
   }
-  return <span className="bcs-reconcile-pill err">⚠ 差异 {shortDate}</span>;
+  return <span className="bcs-reconcile-pill err">{bi(`⚠ 差异 ${shortDate}`, `⚠ Diff ${shortDate}`)}</span>;
 }
 
 const GroupTable: React.FC<{
@@ -73,17 +74,22 @@ const GroupTable: React.FC<{
     <div className="bcs-card">
       <div className="bcs-card-header">
         <h3>{title}</h3>
-        <span className="bcs-hint">点击分组行折叠，点击账户查看余额走势与详情</span>
+        <span className="bcs-hint">
+          {bi(
+            "点击分组行折叠，点击账户查看余额走势与详情",
+            "Click group to collapse; click account for history"
+          )}
+        </span>
       </div>
       <div className="bcs-table-wrap">
         <table className="bcs-table">
           <thead>
             <tr>
-              <th>账户</th>
-              <th>对账状态</th>
-              <th className="num">期间流入</th>
-              <th className="num">期间流出</th>
-              <th className="num">期末余额</th>
+              <th>{bi("账户", "Account")}</th>
+              <th>{bi("对账状态", "Reconciled")}</th>
+              <th className="num">{bi("期间流入", "Inflow")}</th>
+              <th className="num">{bi("期间流出", "Outflow")}</th>
+              <th className="num">{bi("期末余额", "Balance")}</th>
             </tr>
           </thead>
           <tbody>
@@ -102,7 +108,10 @@ const GroupTable: React.FC<{
                       </span>
                       <strong>{g.groupKey}</strong>
                       <span className="bcs-group-meta">
-                        {g.accounts.length} 个账户 · 占比 {formatPercent(share)}
+                        {bi(
+                          `${g.accounts.length} 个账户 · 占比 ${formatPercent(share)}`,
+                          `${g.accounts.length} accts · ${formatPercent(share)}`
+                        )}
                       </span>
                     </td>
                     <td className="num bcs-mono">
@@ -121,7 +130,7 @@ const GroupTable: React.FC<{
                             {a.displayName}
                             {a.closed && (
                               <span className="bcs-badge bcs-badge-muted">
-                                已关闭 {a.closeDate}
+                                {bi(`已关闭 ${a.closeDate}`, `Closed ${a.closeDate}`)}
                               </span>
                             )}
                           </div>
@@ -160,10 +169,10 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
 
   const debtHealth =
     analytics.debtRatio < 0.3
-      ? { label: "健康", cls: "good" }
+      ? { label: bi("健康", "Healthy"), cls: "good" }
       : analytics.debtRatio <= 0.5
-        ? { label: "稳健", cls: "flat" }
-        : { label: "偏高", cls: "bad" };
+        ? { label: bi("稳健", "Moderate"), cls: "flat" }
+        : { label: bi("偏高", "High"), cls: "bad" };
 
   const nwConfig = useMemo<ChartConfiguration<"line">>(
     () => ({
@@ -172,7 +181,7 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
         labels: analytics.netWorthHistory.map((p) => p.month),
         datasets: [
           {
-            label: "净资产",
+            label: bi("净资产", "Net Worth"),
             data: analytics.netWorthHistory.map((p) => p.netWorth),
             borderColor: "#3b82f6",
             backgroundColor: "rgba(59, 130, 246, 0.14)",
@@ -181,7 +190,7 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
             pointRadius: 3,
           },
           {
-            label: "总资产",
+            label: bi("总资产", "Assets"),
             data: analytics.netWorthHistory.map((p) => p.assets),
             borderColor: "#10b981",
             backgroundColor: "transparent",
@@ -190,7 +199,7 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
             pointRadius: 2,
           },
           {
-            label: "总负债",
+            label: bi("总负债", "Liabilities"),
             data: analytics.netWorthHistory.map((p) => p.liabilities),
             borderColor: "#ef4444",
             backgroundColor: "transparent",
@@ -256,7 +265,7 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
     <div className="bcs-tab-stack">
       <div className="bcs-kpi-grid">
         <div className="bcs-kpi-card bcs-kpi-blue">
-          <div className="bcs-kpi-label">净资产 ({analytics.periodEndDate})</div>
+          <div className="bcs-kpi-label">{bi("净资产", "Net Worth")} ({analytics.periodEndDate})</div>
           <div className="bcs-kpi-value">
             {formatMoney(analytics.netWorth, currency)}
           </div>
@@ -270,42 +279,47 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
                     : "bad"
               }`}
             >
-              较 {analytics.comparison.prevLabel}{" "}
+              {bi("较", "vs")} {analytics.comparison.prevLabel}{" "}
               {analytics.comparison.netWorthDelta > 0 ? "+" : ""}
               {formatMoney(analytics.comparison.netWorthDelta, currency)}
             </div>
           )}
         </div>
         <div className="bcs-kpi-card bcs-kpi-green">
-          <div className="bcs-kpi-label">总资产 (Assets)</div>
+          <div className="bcs-kpi-label">{bi("总资产 (Assets)", "Total Assets")}</div>
           <div className="bcs-kpi-value">
             {formatMoney(analytics.totalAssets, currency)}
           </div>
         </div>
         <div className="bcs-kpi-card bcs-kpi-red">
-          <div className="bcs-kpi-label">总负债 (Liabilities)</div>
+          <div className="bcs-kpi-label">{bi("总负债 (Liabilities)", "Total Liabilities")}</div>
           <div className="bcs-kpi-value">
             {formatMoney(analytics.totalLiabilities, currency)}
           </div>
         </div>
         <div className="bcs-kpi-card bcs-kpi-purple">
-          <div className="bcs-kpi-label">资产负债率</div>
+          <div className="bcs-kpi-label">{bi("资产负债率", "Debt Ratio")}</div>
           <div className="bcs-kpi-value">
             {formatPercent(analytics.debtRatio)}
           </div>
           <div className={`bcs-delta-pill ${debtHealth.cls}`}>
-            负债水平：{debtHealth.label}
+            {bi("负债水平：", "Status: ")}{debtHealth.label}
           </div>
         </div>
       </div>
 
       <div className="bcs-card">
         <div className="bcs-card-header">
-          <h3>净资产历史走势</h3>
-          <span className="bcs-hint">累计总资产、总负债与净资产按月变化</span>
+          <h3>{bi("净资产历史走势", "Net Worth History")}</h3>
+          <span className="bcs-hint">
+            {bi(
+              "累计总资产、总负债与净资产按月变化",
+              "Monthly cumulative assets, liabilities, and net worth"
+            )}
+          </span>
         </div>
         {analytics.netWorthHistory.length === 0 ? (
-          <div className="bcs-empty">暂无历史资产数据</div>
+          <div className="bcs-empty">{bi("暂无历史资产数据", "No historical asset data")}</div>
         ) : (
           <ChartCanvas config={nwConfig} height={240} />
         )}
@@ -314,7 +328,7 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
       <div className="bcs-grid-2">
         <div className="bcs-card">
           <div className="bcs-card-header">
-            <h3>资产层级汇总</h3>
+            <h3>{bi("资产层级汇总", "Assets by Group")}</h3>
           </div>
           <div className="bcs-asset-summary-list">
             {analytics.assetGroups.map((g, idx) => (
@@ -334,17 +348,17 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
               </div>
             ))}
             {analytics.assetGroups.length === 0 && (
-              <div className="bcs-empty">暂无资产账户</div>
+              <div className="bcs-empty">{bi("暂无资产账户", "No asset accounts")}</div>
             )}
           </div>
         </div>
 
         <div className="bcs-card">
           <div className="bcs-card-header">
-            <h3>资产分布占比</h3>
+            <h3>{bi("资产分布占比", "Asset Allocation")}</h3>
           </div>
           {positiveGroups.length === 0 ? (
-            <div className="bcs-empty">暂无正余额资产账户</div>
+            <div className="bcs-empty">{bi("暂无正余额资产账户", "No positive asset balances")}</div>
           ) : (
             <ChartCanvas config={allocConfig} height={240} />
           )}
@@ -358,7 +372,7 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
             checked={hideZero}
             onChange={(e) => setHideZero(e.target.checked)}
           />
-          <span>隐藏零余额账户</span>
+          <span>{bi("隐藏零余额账户", "Hide zero balances")}</span>
         </label>
         <label className="bcs-toggle-item">
           <input
@@ -366,12 +380,12 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
             checked={hideClosed}
             onChange={(e) => setHideClosed(e.target.checked)}
           />
-          <span>隐藏已关闭账户</span>
+          <span>{bi("隐藏已关闭账户", "Hide closed accounts")}</span>
         </label>
       </div>
 
       <GroupTable
-        title="资产账户明细 (Assets)"
+        title={bi("资产账户明细 (Assets)", "Asset Accounts")}
         groups={analytics.assetGroups}
         sectionTotal={analytics.totalAssets}
         currency={currency}
@@ -381,7 +395,7 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
       />
 
       <GroupTable
-        title="负债账户明细 (Liabilities)"
+        title={bi("负债账户明细 (Liabilities)", "Liability Accounts")}
         groups={analytics.liabilityGroups}
         sectionTotal={analytics.totalLiabilities}
         currency={currency}

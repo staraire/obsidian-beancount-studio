@@ -1,4 +1,5 @@
 import { App, Modal, Notice } from "obsidian";
+import { bi } from "../../i18n";
 
 interface BeanSourceModalOptions {
   filePath: string;
@@ -26,7 +27,7 @@ export class BeanSourceModal extends Modal {
     header.createEl("h3", { text: this.opts.filePath });
     if (this.opts.targetLine && this.opts.targetLine > 0) {
       header.createSpan({
-        text: `第 ${this.opts.targetLine} 行`,
+        text: bi(`第 ${this.opts.targetLine} 行`, `Line ${this.opts.targetLine}`),
         cls: "bcs-badge",
       });
     }
@@ -35,7 +36,7 @@ export class BeanSourceModal extends Modal {
       this.originalContent = await this.opts.readFile(this.opts.filePath);
     } catch (err) {
       contentEl.createDiv({
-        text: `读取文件失败: ${(err as Error).message}`,
+        text: bi(`读取文件失败: ${(err as Error).message}`, `Failed to read file: ${(err as Error).message}`),
         cls: "bcs-alert bcs-alert-error",
       });
       return;
@@ -68,23 +69,23 @@ export class BeanSourceModal extends Modal {
 
     const footer = contentEl.createDiv({ cls: "bcs-modal-footer" });
     const closeBtn = footer.createEl("button", {
-      text: "关闭",
+      text: bi("关闭", "Close"),
       cls: "bcs-btn",
     });
     closeBtn.addEventListener("click", () => this.close());
 
     const saveBtn = footer.createEl("button", {
-      text: "保存修改",
+      text: bi("保存修改", "Save"),
       cls: "bcs-btn bcs-btn-primary",
     });
     saveBtn.addEventListener("click", async () => {
       if (!this.textareaEl) return;
       try {
         await this.opts.saveFile(this.opts.filePath, this.textareaEl.value);
-        new Notice(`已保存 ${this.opts.filePath}`);
+        new Notice(bi(`已保存 ${this.opts.filePath}`, `Saved ${this.opts.filePath}`));
         this.close();
       } catch (err) {
-        new Notice(`保存失败: ${(err as Error).message}`);
+        new Notice(bi(`保存失败: ${(err as Error).message}`, `Save failed: ${(err as Error).message}`));
       }
     });
   }

@@ -9,6 +9,7 @@ import type {
 import { getAccountLabel } from "../../analytics/metrics";
 import { formatMoney } from "../format";
 import { ReconciliationWorkbench } from "../components/ReconciliationWorkbench";
+import { bi } from "../../i18n";
 
 interface ReviewTabProps {
   ledger: LedgerData;
@@ -26,12 +27,18 @@ interface ReviewTabProps {
   onOpenSource: (tx: Transaction) => void;
 }
 
-const REASON_LABELS: Record<ReviewItem["reasons"][number], string> = {
-  uncategorized: "未分类",
-  fixme: "待处理关键词",
-  flagged: "待核对 (!)",
-  "undefined-account": "账户未定义",
-};
+function getReasonLabel(reason: ReviewItem["reasons"][number]): string {
+  switch (reason) {
+    case "uncategorized":
+      return bi("未分类", "Uncategorized");
+    case "fixme":
+      return bi("待处理关键词", "Keyword");
+    case "flagged":
+      return bi("待核对 (!)", "Flagged (!)");
+    case "undefined-account":
+      return bi("账户未定义", "Undefined");
+  }
+}
 
 export const ReviewTab: React.FC<ReviewTabProps> = ({
   ledger,
@@ -102,21 +109,21 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
           className={`bcs-chip-btn ${subTab === "reconcile" ? "active" : ""}`}
           onClick={() => setSubTab("reconcile")}
         >
-          逐账户核账
+          {bi("逐账户核账", "Reconcile Balances")}
         </button>
         <button
           type="button"
           className={`bcs-chip-btn ${subTab === "queue" ? "active" : ""}`}
           onClick={() => setSubTab("queue")}
         >
-          待审核队列 ({reviewItems.length})
+          {bi("待审核队列", "Review Queue")} ({reviewItems.length})
         </button>
         <button
           type="button"
           className={`bcs-chip-btn ${subTab === "history" ? "active" : ""}`}
           onClick={() => setSubTab("history")}
         >
-          历史断言 ({ledger.balanceChecks.length})
+          {bi("历史断言", "Assertion History")} ({ledger.balanceChecks.length})
         </button>
       </div>
 
@@ -136,31 +143,37 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
       <div className="bcs-card">
         <div className="bcs-card-header">
           <div>
-            <h3>审核队列 & 快速记账</h3>
+            <h3>{bi("审核队列 & 快速记账", "Review Queue")}</h3>
             <span className="bcs-hint">
-              汇总未分类账户、待处理关键词、待核对 (!) 与未在账户文件中定义的账户
+              {bi(
+                "汇总未分类账户、待处理关键词、待核对 (!) 与未在账户文件中定义的账户",
+                "Uncategorized accounts, review keywords, flagged (!) and undefined accounts"
+              )}
             </span>
           </div>
           <div className="bcs-btn-group">
             {canUndo && (
               <button className="bcs-btn" onClick={onUndo} disabled={busy}>
-                撤销上次修改
+                {bi("撤销上次修改", "Undo")}
               </button>
             )}
             <button className="bcs-btn bcs-btn-primary" onClick={onOpenQuickEntry}>
-              + 快速记一笔
+              {bi("+ 快速记一笔", "+ Add Entry")}
             </button>
           </div>
         </div>
 
         {reviewItems.length === 0 ? (
           <div className="bcs-empty-ok">
-            当前账本所有交易均已归类且账户定义完整，没有待审核项！
+            {bi(
+              "当前账本所有交易均已归类且账户定义完整，没有待审核项！",
+              "All transactions are categorized and accounts are defined. Nothing to review!"
+            )}
           </div>
         ) : (
           <>
             <div className="bcs-batch-bar">
-              <span className="bcs-muted">批量归类目标：</span>
+              <span className="bcs-muted">{bi("批量归类目标：", "Batch target:")}</span>
               <select
                 className="bcs-select"
                 value={activeTarget}
@@ -181,7 +194,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
                     if (found) handleBatchByMerchant(found[0], found[1]);
                   }}
                 >
-                  批量归类「{selectedMerchant}」
+                  {bi(`批量归类「${selectedMerchant}」`, `Apply to "${selectedMerchant}"`)}
                 </button>
               )}
             </div>
@@ -208,12 +221,12 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
               <table className="bcs-table">
                 <thead>
                   <tr>
-                    <th>日期</th>
-                    <th>商户 / 说明</th>
-                    <th>原因</th>
-                    <th>当前账户</th>
-                    <th className="num">金额</th>
-                    <th>改为分类</th>
+                    <th>{bi("日期", "Date")}</th>
+                    <th>{bi("商户 / 说明", "Payee / Narration")}</th>
+                    <th>{bi("原因", "Reason")}</th>
+                    <th>{bi("当前账户", "Account")}</th>
+                    <th className="num">{bi("金额", "Amount")}</th>
+                    <th>{bi("改为分类", "Reassign")}</th>
                     <th />
                   </tr>
                 </thead>
@@ -221,7 +234,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
                   {reviewItems
                     .filter((item) => {
                       if (!selectedMerchant) return true;
-                      const m = (item.tx.payee || item.tx.narration || "未知").trim();
+                      const m = (item.tx.payee || item.tx.narration || bi("未知", "Unknown")).trim();
                       return m === selectedMerchant;
                     })
                     .map((item) => (
@@ -236,7 +249,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
                         <td>
                           {item.reasons.map((r) => (
                             <span key={r} className="bcs-badge bcs-badge-warn">
-                              {REASON_LABELS[r]}
+                              {getReasonLabel(r)}
                             </span>
                           ))}
                         </td>
@@ -265,7 +278,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
                               }
                             }}
                           >
-                            <option value="">选择分类…</option>
+                            <option value="">{bi("选择分类…", "Select…")}</option>
                             {expenseAccounts.map((a) => (
                               <option key={a.name} value={a.name}>
                                 {getAccountLabel(a.name, ledger.accounts, accountAliases)}
@@ -279,14 +292,14 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
                               className="bcs-btn-link"
                               onClick={() => onEditTransaction(item.tx)}
                             >
-                              编辑
+                              {bi("编辑", "Edit")}
                             </button>
                           )}
                           <button
                             className="bcs-btn-link"
                             onClick={() => onOpenSource(item.tx)}
                           >
-                            打开
+                            {bi("打开", "Open")}
                           </button>
                         </td>
                       </tr>
@@ -302,19 +315,21 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
       {subTab === "history" && (
       <div className="bcs-card">
         <div className="bcs-card-header">
-          <h3>对账平账检查 (Pad &amp; Balance)</h3>
-          <span className="bcs-muted">共 {ledger.balanceChecks.length} 条断言</span>
+          <h3>{bi("对账平账检查 (Pad & Balance)", "Balance Assertions (Pad & Balance)")}</h3>
+          <span className="bcs-muted">
+            {bi(`共 ${ledger.balanceChecks.length} 条断言`, `${ledger.balanceChecks.length} assertions`)}
+          </span>
         </div>
         <div className="bcs-table-wrap">
           <table className="bcs-table">
             <thead>
               <tr>
-                <th>日期</th>
-                <th>账户</th>
-                <th className="num">断言余额</th>
-                <th className="num">账面余额</th>
-                <th className="num">差额 / 平账</th>
-                <th>状态</th>
+                <th>{bi("日期", "Date")}</th>
+                <th>{bi("账户", "Account")}</th>
+                <th className="num">{bi("断言余额", "Asserted")}</th>
+                <th className="num">{bi("账面余额", "Actual")}</th>
+                <th className="num">{bi("差额 / 平账", "Diff / Pad")}</th>
+                <th>{bi("状态", "Status")}</th>
               </tr>
             </thead>
             <tbody>
@@ -339,11 +354,11 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
                     </td>
                     <td>
                       {chk.padded ? (
-                        <span className="bcs-badge">已 Pad 平账</span>
+                        <span className="bcs-badge">{bi("已 Pad 平账", "Padded")}</span>
                       ) : chk.ok ? (
-                        <span className="bcs-badge bcs-badge-green">一致</span>
+                        <span className="bcs-badge bcs-badge-green">{bi("一致", "OK")}</span>
                       ) : (
-                        <span className="bcs-badge bcs-badge-warn">有差异</span>
+                        <span className="bcs-badge bcs-badge-warn">{bi("有差异", "Mismatch")}</span>
                       )}
                     </td>
                   </tr>

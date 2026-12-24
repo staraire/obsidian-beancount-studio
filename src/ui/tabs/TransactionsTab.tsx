@@ -2,6 +2,7 @@ import React, { useMemo, useState } from "react";
 import type { LedgerData, Transaction } from "../../types";
 import { getAccountLabel, type FilterState } from "../../analytics/metrics";
 import { formatMoney } from "../format";
+import { bi } from "../../i18n";
 
 interface TransactionsTabProps {
   ledger: LedgerData;
@@ -129,7 +130,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           <input
             className="bcs-input"
             type="text"
-            placeholder="搜索商户、备注、标签、账户、orderId..."
+            placeholder={bi(
+              "搜索商户、备注、标签、账户、orderId...",
+              "Search payee, narration, #tag, account, orderId..."
+            )}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -138,7 +142,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
           >
-            <option value="">全部分类</option>
+            <option value="">{bi("全部分类", "All Categories")}</option>
             {expenseAccounts.map((a) => (
               <option key={a.name} value={a.name}>
                 {getAccountLabel(a.name, ledger.accounts, accountAliases)} ({a.name.replace("Expenses:", "")})
@@ -150,7 +154,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
             value={accountFilter}
             onChange={(e) => setAccountFilter(e.target.value)}
           >
-            <option value="">全部账户</option>
+            <option value="">{bi("全部账户", "All Accounts")}</option>
             {balanceAccounts.map((a) => (
               <option key={a.name} value={a.name}>
                 {getAccountLabel(a.name, ledger.accounts, accountAliases)}
@@ -160,7 +164,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           <input
             className="bcs-input bcs-input-sm"
             type="number"
-            placeholder="最小金额"
+            placeholder={bi("最小金额", "Min amt")}
             value={minAmount}
             onChange={(e) => setMinAmount(e.target.value)}
           />
@@ -173,12 +177,14 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               setMinAmount("");
             }}
           >
-            重置
+            {bi("重置", "Reset")}
           </button>
         </div>
 
         <div className="bcs-meta-row">
-          <span className="bcs-muted">共匹配 {rows.length} 笔交易</span>
+          <span className="bcs-muted">
+            {bi(`共匹配 ${rows.length} 笔交易`, `${rows.length} matching transaction(s)`)}
+          </span>
           <div className="bcs-sort-group">
             <button
               className={`bcs-btn-link ${sortBy === "date" ? "active" : ""}`}
@@ -190,7 +196,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 }
               }}
             >
-              按日期 {sortBy === "date" ? (sortDesc ? "↓" : "↑") : ""}
+              {bi("按日期", "Date")} {sortBy === "date" ? (sortDesc ? "↓" : "↑") : ""}
             </button>
             <button
               className={`bcs-btn-link ${sortBy === "amount" ? "active" : ""}`}
@@ -202,7 +208,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                 }
               }}
             >
-              按金额 {sortBy === "amount" ? (sortDesc ? "↓" : "↑") : ""}
+              {bi("按金额", "Amount")} {sortBy === "amount" ? (sortDesc ? "↓" : "↑") : ""}
             </button>
           </div>
         </div>
@@ -211,11 +217,11 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
           <table className="bcs-table">
             <thead>
               <tr>
-                <th>日期</th>
-                <th>商户 / 说明</th>
-                <th>分类（可直接修改写回）</th>
-                <th>资产/负债账户</th>
-                <th className="num">金额</th>
+                <th>{bi("日期", "Date")}</th>
+                <th>{bi("商户 / 说明", "Payee / Narration")}</th>
+                <th>{bi("分类（可直接修改写回）", "Category (inline edit)")}</th>
+                <th>{bi("资产/负债账户", "Account")}</th>
+                <th className="num">{bi("金额", "Amount")}</th>
                 <th />
               </tr>
             </thead>
@@ -242,14 +248,16 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                     <td className="bcs-mono">
                       {tx.date}
                       {tx.isSynthetic && (
-                        <span className="bcs-badge bcs-badge-muted">均摊</span>
+                        <span className="bcs-badge bcs-badge-muted">{bi("均摊", "Amortized")}</span>
                       )}
                     </td>
                     <td>
                       <div className="bcs-tx-title">
-                        {tx.payee || tx.narration || "（无标题）"}
+                        {tx.payee || tx.narration || bi("（无标题）", "(Untitled)")}
                         {tx.postings.length > 2 && (
-                          <span className="bcs-badge">拆单 ({tx.postings.length})</span>
+                          <span className="bcs-badge">
+                            {bi(`拆单 (${tx.postings.length})`, `Split (${tx.postings.length})`)}
+                          </span>
                         )}
                         {tx.tags.length > 0 && (
                           <span className="bcs-tags-inline">
@@ -304,7 +312,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           )}
                         </span>
                       ) : (
-                        <span className="bcs-badge bcs-badge-muted">调拨转账</span>
+                        <span className="bcs-badge bcs-badge-muted">{bi("调拨转账", "Transfer")}</span>
                       )}
                     </td>
                     <td className="bcs-muted">
@@ -330,13 +338,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                             className="bcs-btn-link"
                             onClick={() => onEditTransaction(tx)}
                           >
-                            编辑
+                            {bi("编辑", "Edit")}
                           </button>
                           <button
                             className="bcs-btn-link"
                             onClick={() => onOpenSource(tx)}
                           >
-                            打开
+                            {bi("打开", "Open")}
                           </button>
                         </>
                       )}
@@ -347,7 +355,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               {displayed.length === 0 && (
                 <tr>
                   <td colSpan={6} className="bcs-empty-cell">
-                    没有匹配的交易记录
+                    {bi("没有匹配的交易记录", "No matching transactions")}
                   </td>
                 </tr>
               )}
@@ -361,7 +369,10 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
               className="bcs-btn"
               onClick={() => setPageSize((s) => s + 100)}
             >
-              加载更多（还有 {rows.length - pageSize} 笔）
+              {bi(
+                `加载更多（还有 ${rows.length - pageSize} 笔）`,
+                `Load more (${rows.length - pageSize} remaining)`
+              )}
             </button>
           </div>
         )}
