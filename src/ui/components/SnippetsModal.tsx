@@ -7,9 +7,11 @@ import type {
 import { getTodayISO } from "../../scheduler/recurring";
 import { formatMoney } from "../format";
 import { bi, fallbackCurrency } from "../../i18n";
+import { addAccountPickerSetting } from "./domAccountPicker";
 
 export interface SnippetsModalOptions {
   ledger: LedgerData;
+  accountAliases?: Record<string, string>;
   templates: TransactionTemplate[];
   onSaveTemplate: (tpl: TransactionTemplate) => Promise<void>;
   onDeleteTemplate: (id: string) => Promise<void>;
@@ -21,6 +23,7 @@ export class SnippetsModal extends Modal {
   private opts: SnippetsModalOptions;
   private templates: TransactionTemplate[];
   private showAddForm = false;
+  private editingId: string | null = null;
 
   constructor(app: App, opts: SnippetsModalOptions) {
     super(app);
@@ -51,12 +54,21 @@ export class SnippetsModal extends Modal {
     });
     addBtn.type = "button";
     addBtn.addEventListener("click", () => {
-      this.showAddForm = !this.showAddForm;
+      if (this.showAddForm) {
+        this.showAddForm = false;
+        this.editingId = null;
+      } else {
+        this.showAddForm = true;
+        this.editingId = null;
+      }
       this.render();
     });
 
     if (this.showAddForm) {
-      this.renderAddForm(contentEl);
+      const existing = this.editingId
+        ? this.templates.find((t) => t.id === this.editingId)
+        : undefined;
+      this.renderForm(contentEl, existing);
     }
 
     const list = contentEl.createDiv({ cls: "bcs-modal-section" });
@@ -124,14 +136,25 @@ export class SnippetsModal extends Modal {
         })();
       });
 
-      const editBtn = actions.createEl("button", {
+      const fillBtn = actions.createEl("button", {
         cls: "bcs-btn",
-        text: bi("填充编辑", "Fill Form"),
+        text: bi("填充记账", "Fill Form"),
       });
-      editBtn.type = "button";
-      editBtn.addEventListener("click", () => {
+      fillBtn.type = "button";
+      fillBtn.addEventListener("click", () => {
         this.close();
         this.opts.onOpenInEditor(tpl);
+      });
+
+      const editTplBtn = actions.createEl("button", {
+        cls: "bcs-btn",
+        text: bi("编辑", "Edit"),
+      });
+      editTplBtn.type = "button";
+      editTplBtn.addEventListener("click", () => {
+        this.editingId = tpl.id;
+        this.showAddForm = true;
+        this.render();
       });
 
       const delBtn = actions.createEl("button", {
@@ -149,8 +172,16 @@ export class SnippetsModal extends Modal {
     }
   }
 
-  private renderAddForm(container: HTMLElement): void {
+  private renderForm(
+    container: HTMLElement,
+    existing?: TransactionTemplate
+  ): void {
     const form = container.createDiv({ cls: "bcs-modal-form" });
+    form.createEl("h4", {
+      text: existing
+        ? bi("编辑模板", "Edit Snippet")
+        : bi("新增模板", "Add Snippet"),
+    });
     const accounts = Array.from(this.opts.ledger.accounts.values())
       .filter((a) => !a.closeDate)
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -160,92 +191,136 @@ export class SnippetsModal extends Modal {
       accounts.find((a) => a.kind === "Expenses")?.name || "Expenses:Uncategorized";
     const defaultCcy = this.opts.ledger.operatingCurrency || fallbackCurrency();
 
-    let name = "";
-    let payee = "";
-    let narration = "";
-    let amount = 0;
-    let currency = defaultCcy;
-    let fromAccount = defaultFrom;
-    let toAccount = defaultTo;
-    let tagsRaw = "";
+    const posPosting = existing?.postings.find((p) => Number(p.amount) > 0);
+    const negPosting = existing?.postings.find((p) => Number(p.amount) < 0);
+
+    let name = existing?.name ?? "";
+    let payee = existing?.payee ?? "";
+    let narration = existing?.narration ?? "";
+    let amount = posPosting ? Math.abs(Number(posPosting.amount)) : 0;
+    let currency = posPosting?.currency || negPosting?.currency || defaultCcy;
+    let fromAccount = negPosting?.account || defaultFrom;
+    let toAccount = posPosting?.account || defaultTo;
+    let tagsRaw = existing?.tags?.join(", ") ?? "";
 
     new Setting(form).setName(bi("模板名称", "Snippet Name")).addText((t) =>
       t
+        .setValue(name)
         .setPlaceholder(bi("如：地铁通勤 / 早餐咖啡", "e.g. Subway / Coffee"))
         .onChange((v) => {
           name = v.trim();
         })
     );
     new Setting(form).setName(bi("商户 (Payee)", "Payee")).addText((t) =>
-      t.onChange((v) => {
+      t.setValue(payee).onChange((v) => {
         payee = v.trim();
       })
     );
     new Setting(form).setName(bi("摘要 (Narration)", "Narration")).addText((t) =>
-      t.onChange((v) => {
+      t.setValue(narration).onChange((v) => {
         narration = v.trim();
       })
     );
     new Setting(form).setName(bi("金额", "Amount")).addText((t) => {
       t.inputEl.type = "number";
-      t.setPlaceholder("15.00").onChange((v) => {
-        amount = Number(v) || 0;
-      });
+      t.setValue(amount > 0 ? String(amount) : "")
+        .setPlaceholder("15.00")
+        .onChange((v) => {
+          amount = Number(v) || 0;
+        });
     });
     new Setting(form).setName(bi("币种", "Currency")).addText((t) =>
       t.setValue(currency).onChange((v) => {
         currency = v.trim().toUpperCase() || defaultCcy;
       })
     );
-    new Setting(form).setName(bi("转出账户", "From Account")).addText((t) =>
-      t.setValue(fromAccount).onChange((v) => {
-        fromAccount = v.trim();
-      })
-    );
-    new Setting(form).setName(bi("分类/转入账户", "To Account")).addText((t) =>
-      t.setValue(toAccount).onChange((v) => {
-        toAccount = v.trim();
-      })
-    );
-    new Setting(form).setName(bi("标签（逗号分隔）", "Tags (comma-separated)")).addText((t) =>
-      t.setPlaceholder("coffee, work").onChange((v) => {
-        tagsRaw = v;
-      })
-    );
+    const fromAccounts = [...accounts].sort((a, b) => {
+      const rank = (k: string) =>
+        k === "Assets" ? 0 : k === "Liabilities" ? 1 : k === "Income" ? 2 : 3;
+      const d = rank(a.kind) - rank(b.kind);
+      return d !== 0 ? d : a.name.localeCompare(b.name);
+    });
+    const toAccounts = [...accounts].sort((a, b) => {
+      const rank = (k: string) =>
+        k === "Expenses" ? 0 : k === "Assets" ? 1 : k === "Liabilities" ? 2 : 3;
+      const d = rank(a.kind) - rank(b.kind);
+      return d !== 0 ? d : a.name.localeCompare(b.name);
+    });
 
-    new Setting(form).addButton((b) =>
-      b
-        .setButtonText(bi("保存模板", "Save Snippet"))
-        .setCta()
-        .onClick(async () => {
-          if (!name || amount <= 0) {
-            new Notice(
-              bi("请填写模板名称和大于 0 的金额", "Enter a snippet name and amount > 0")
-            );
-            return;
-          }
-          const tpl: TransactionTemplate = {
-            id: `tpl-${Date.now()}`,
-            name,
-            flag: "*",
-            payee: payee || name,
-            narration: narration || name,
-            tags: tagsRaw
-              .split(/[,，\s]+/)
-              .map((s) => s.trim().replace(/^#/, ""))
-              .filter(Boolean),
-            links: [],
-            postings: [
-              { account: toAccount, amount: amount.toFixed(2), currency },
-              { account: fromAccount, amount: (-amount).toFixed(2), currency },
-            ],
-          };
-          await this.opts.onSaveTemplate(tpl);
-          this.templates = [...this.templates, tpl];
-          this.showAddForm = false;
-          new Notice(bi("已保存交易模板", "Saved snippet"));
-          this.render();
+    addAccountPickerSetting(form, {
+      label: bi("转出账户", "From Account"),
+      accounts: fromAccounts,
+      accountAliases: this.opts.accountAliases,
+      initialValue: fromAccount,
+      onChange: (v) => {
+        fromAccount = v;
+      },
+    });
+    addAccountPickerSetting(form, {
+      label: bi("分类/转入账户", "To Account"),
+      accounts: toAccounts,
+      accountAliases: this.opts.accountAliases,
+      initialValue: toAccount,
+      onChange: (v) => {
+        toAccount = v;
+      },
+    });
+    new Setting(form).setName(bi("标签（逗号分隔）", "Tags (comma-separated)")).addText((t) =>
+      t
+        .setValue(tagsRaw)
+        .setPlaceholder("coffee, work")
+        .onChange((v) => {
+          tagsRaw = v;
         })
     );
+
+    new Setting(form)
+      .addButton((b) =>
+        b.setButtonText(bi("取消", "Cancel")).onClick(() => {
+          this.showAddForm = false;
+          this.editingId = null;
+          this.render();
+        })
+      )
+      .addButton((b) =>
+        b
+          .setButtonText(
+            existing
+              ? bi("保存修改", "Save Changes")
+              : bi("保存模板", "Save Snippet")
+          )
+          .setCta()
+          .onClick(async () => {
+            if (!name || amount <= 0) {
+              new Notice(
+                bi("请填写模板名称和大于 0 的金额", "Enter a snippet name and amount > 0")
+              );
+              return;
+            }
+            const tpl: TransactionTemplate = {
+              id: existing?.id ?? `tpl-${Date.now()}`,
+              name,
+              flag: existing?.flag ?? "*",
+              payee: payee || name,
+              narration: narration || name,
+              tags: tagsRaw
+                .split(/[,，\s]+/)
+                .map((s) => s.trim().replace(/^#/, ""))
+                .filter(Boolean),
+              links: existing?.links ? [...existing.links] : [],
+              postings: [
+                { account: toAccount, amount: amount.toFixed(2), currency },
+                { account: fromAccount, amount: (-amount).toFixed(2), currency },
+              ],
+            };
+            await this.opts.onSaveTemplate(tpl);
+            this.templates = existing
+              ? this.templates.map((t) => (t.id === existing.id ? tpl : t))
+              : [...this.templates, tpl];
+            this.showAddForm = false;
+            this.editingId = null;
+            this.render();
+          })
+      );
   }
 }

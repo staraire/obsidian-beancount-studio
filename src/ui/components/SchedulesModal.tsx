@@ -11,9 +11,11 @@ import {
 } from "../../scheduler/recurring";
 import { formatMoney } from "../format";
 import { bi, fallbackCurrency } from "../../i18n";
+import { addAccountPickerSetting } from "./domAccountPicker";
 
 export interface SchedulesModalOptions {
   ledger: LedgerData;
+  accountAliases?: Record<string, string>;
   schedules: ScheduledTransaction[];
   onSaveSchedules: (schedules: ScheduledTransaction[]) => Promise<void>;
   onPostOccurrence: (occurrence: DueOccurrence) => Promise<void>;
@@ -32,6 +34,7 @@ export class SchedulesModal extends Modal {
   private opts: SchedulesModalOptions;
   private schedules: ScheduledTransaction[];
   private showAddForm = false;
+  private editingId: string | null = null;
 
   constructor(app: App, opts: SchedulesModalOptions) {
     super(app);
@@ -65,7 +68,13 @@ export class SchedulesModal extends Modal {
     });
     addBtn.type = "button";
     addBtn.addEventListener("click", () => {
-      this.showAddForm = !this.showAddForm;
+      if (this.showAddForm) {
+        this.showAddForm = false;
+        this.editingId = null;
+      } else {
+        this.showAddForm = true;
+        this.editingId = null;
+      }
       this.render();
     });
 
@@ -158,17 +167,26 @@ export class SchedulesModal extends Modal {
       }
     }
 
-    // Add form
+    // Add / edit form
     if (this.showAddForm) {
-      this.renderAddForm(contentEl, today);
+      const existing = this.editingId
+        ? this.schedules.find((s) => s.id === this.editingId)
+        : undefined;
+      this.renderForm(contentEl, today, existing);
     }
 
-    // All schedules list
+    // All schedules list (scoped to active ledger while preserving other ledgers' schedules on save)
+    const visibleSchedules = this.schedules.filter(
+      (s) => !s.ledgerId || s.ledgerId === ledgerId
+    );
     const listSection = contentEl.createDiv({ cls: "bcs-modal-section" });
     listSection.createEl("h3", {
-      text: bi(`全部计划 (${this.schedules.length})`, `All Schedules (${this.schedules.length})`),
+      text: bi(
+        `全部计划 (${visibleSchedules.length})`,
+        `All Schedules (${visibleSchedules.length})`
+      ),
     });
-    if (this.schedules.length === 0) {
+    if (visibleSchedules.length === 0) {
       listSection.createDiv({
         cls: "bcs-live-empty",
         text: bi(
@@ -177,7 +195,7 @@ export class SchedulesModal extends Modal {
         ),
       });
     } else {
-      for (const sch of this.schedules) {
+      for (const sch of visibleSchedules) {
         const row = listSection.createDiv({
           cls: `bcs-schedule-row${sch.enabled ? "" : " disabled"}`,
         });
@@ -193,6 +211,16 @@ export class SchedulesModal extends Modal {
           text: `${bi("下次", "Next")}: ${sch.nextDueDate} · ${formatMoney(sch.amount, sch.currency)} · ${sch.fromAccount} → ${sch.toAccount}`,
         });
         const actions = row.createDiv({ cls: "bcs-btn-group" });
+        const editBtn = actions.createEl("button", {
+          cls: "bcs-btn",
+          text: bi("编辑", "Edit"),
+        });
+        editBtn.type = "button";
+        editBtn.addEventListener("click", () => {
+          this.editingId = sch.id;
+          this.showAddForm = true;
+          this.render();
+        });
         const toggleBtn = actions.createEl("button", {
           cls: "bcs-btn",
           text: sch.enabled ? bi("停用", "Pause") : bi("启用", "Enable"),
@@ -223,8 +251,17 @@ export class SchedulesModal extends Modal {
     }
   }
 
-  private renderAddForm(container: HTMLElement, today: string): void {
+  private renderForm(
+    container: HTMLElement,
+    today: string,
+    existing?: ScheduledTransaction
+  ): void {
     const form = container.createDiv({ cls: "bcs-modal-form" });
+    form.createEl("h4", {
+      text: existing
+        ? bi("编辑计划", "Edit Schedule")
+        : bi("新增计划", "Add Schedule"),
+    });
     const accounts = Array.from(this.opts.ledger.accounts.values())
       .filter((a) => !a.closeDate)
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -234,25 +271,28 @@ export class SchedulesModal extends Modal {
       accounts.find((a) => a.kind === "Expenses")?.name || "Expenses:Uncategorized";
     const defaultCcy = this.opts.ledger.operatingCurrency || fallbackCurrency();
 
-    const draft: ScheduledTransaction = {
-      id: `sch-${Date.now()}`,
-      ledgerId: this.opts.ledger.config.id,
-      name: "",
-      frequency: "monthly",
-      nextDueDate: today,
-      endDate: "",
-      enabled: true,
-      flag: "*",
-      payee: "",
-      narration: "",
-      amount: 0,
-      currency: defaultCcy,
-      fromAccount: defaultFrom,
-      toAccount: defaultTo,
-    };
+    const draft: ScheduledTransaction = existing
+      ? { ...existing, tags: existing.tags ? [...existing.tags] : undefined }
+      : {
+          id: `sch-${Date.now()}`,
+          ledgerId: this.opts.ledger.config.id,
+          name: "",
+          frequency: "monthly",
+          nextDueDate: today,
+          endDate: "",
+          enabled: true,
+          flag: "*",
+          payee: "",
+          narration: "",
+          amount: 0,
+          currency: defaultCcy,
+          fromAccount: defaultFrom,
+          toAccount: defaultTo,
+        };
 
     new Setting(form).setName(bi("计划名称", "Name")).addText((t) =>
       t
+        .setValue(draft.name)
         .setPlaceholder(bi("如：房租 / Netflix 会员", "e.g. Rent / Netflix"))
         .onChange((v) => {
           draft.name = v.trim();
@@ -282,16 +322,18 @@ export class SchedulesModal extends Modal {
       .setName(bi("结束日期（可选）", "End Date (optional)"))
       .addText((t) => {
         t.inputEl.type = "date";
-        t.onChange((v) => {
+        t.setValue(draft.endDate ?? "").onChange((v) => {
           draft.endDate = v.trim();
         });
       });
 
     new Setting(form).setName(bi("金额", "Amount")).addText((t) => {
       t.inputEl.type = "number";
-      t.setPlaceholder("100.00").onChange((v) => {
-        draft.amount = Number(v) || 0;
-      });
+      t.setValue(draft.amount > 0 ? String(draft.amount) : "")
+        .setPlaceholder("100.00")
+        .onChange((v) => {
+          draft.amount = Number(v) || 0;
+        });
     });
 
     new Setting(form).setName(bi("币种", "Currency")).addText((t) =>
@@ -300,47 +342,87 @@ export class SchedulesModal extends Modal {
       })
     );
 
-    new Setting(form).setName(bi("转出 / 支付账户", "From Account")).addText((t) =>
-      t.setValue(draft.fromAccount).onChange((v) => {
-        draft.fromAccount = v.trim();
-      })
-    );
+    const fromAccounts = [...accounts].sort((a, b) => {
+      const rank = (k: string) =>
+        k === "Assets" ? 0 : k === "Liabilities" ? 1 : k === "Income" ? 2 : 3;
+      const d = rank(a.kind) - rank(b.kind);
+      return d !== 0 ? d : a.name.localeCompare(b.name);
+    });
+    const toAccounts = [...accounts].sort((a, b) => {
+      const rank = (k: string) =>
+        k === "Expenses" ? 0 : k === "Assets" ? 1 : k === "Liabilities" ? 2 : 3;
+      const d = rank(a.kind) - rank(b.kind);
+      return d !== 0 ? d : a.name.localeCompare(b.name);
+    });
 
-    new Setting(form).setName(bi("转入 / 分类账户", "To Account")).addText((t) =>
-      t.setValue(draft.toAccount).onChange((v) => {
-        draft.toAccount = v.trim();
-      })
-    );
+    addAccountPickerSetting(form, {
+      label: bi("转出 / 支付账户", "From Account"),
+      accounts: fromAccounts,
+      accountAliases: this.opts.accountAliases,
+      initialValue: draft.fromAccount,
+      onChange: (v) => {
+        draft.fromAccount = v;
+      },
+    });
+
+    addAccountPickerSetting(form, {
+      label: bi("转入 / 分类账户", "To Account"),
+      accounts: toAccounts,
+      accountAliases: this.opts.accountAliases,
+      initialValue: draft.toAccount,
+      onChange: (v) => {
+        draft.toAccount = v;
+      },
+    });
 
     new Setting(form).setName(bi("摘要 / 备注", "Narration")).addText((t) =>
-      t.onChange((v) => {
+      t.setValue(draft.narration).onChange((v) => {
         draft.narration = v.trim();
       })
     );
 
-    new Setting(form).addButton((b) =>
-      b
-        .setButtonText(bi("保存计划", "Save Schedule"))
-        .setCta()
-        .onClick(async () => {
-          if (!draft.name || !draft.nextDueDate || draft.amount <= 0) {
-            new Notice(
-              bi(
-                "请填写计划名称、到期日和大于 0 的金额",
-                "Please enter name, due date, and amount > 0"
-              )
-            );
-            return;
-          }
-          if (!draft.narration) draft.narration = draft.name;
-          if (!draft.payee) draft.payee = draft.name;
-          if (!draft.endDate) delete draft.endDate;
-          this.schedules = [...this.schedules, draft];
-          await this.opts.onSaveSchedules(this.schedules);
+    new Setting(form)
+      .addButton((b) =>
+        b.setButtonText(bi("取消", "Cancel")).onClick(() => {
           this.showAddForm = false;
-          new Notice(bi("已保存计划交易", "Saved scheduled transaction"));
+          this.editingId = null;
           this.render();
         })
-    );
+      )
+      .addButton((b) =>
+        b
+          .setButtonText(
+            existing
+              ? bi("保存修改", "Save Changes")
+              : bi("保存计划", "Save Schedule")
+          )
+          .setCta()
+          .onClick(async () => {
+            if (!draft.name || !draft.nextDueDate || draft.amount <= 0) {
+              new Notice(
+                bi(
+                  "请填写计划名称、到期日和大于 0 的金额",
+                  "Please enter name, due date, and amount > 0"
+                )
+              );
+              return;
+            }
+            if (!draft.narration) draft.narration = draft.name;
+            if (!draft.payee) draft.payee = draft.name;
+            if (!draft.endDate) delete draft.endDate;
+            this.schedules = existing
+              ? this.schedules.map((s) => (s.id === existing.id ? draft : s))
+              : [...this.schedules, draft];
+            await this.opts.onSaveSchedules(this.schedules);
+            this.showAddForm = false;
+            this.editingId = null;
+            new Notice(
+              existing
+                ? bi("已更新计划交易", "Updated scheduled transaction")
+                : bi("已保存计划交易", "Saved scheduled transaction")
+            );
+            this.render();
+          })
+      );
   }
 }

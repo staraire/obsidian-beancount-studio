@@ -34,7 +34,8 @@ interface TransactionModalOptions {
   onSaveBalance: (draft: BalanceAssertionDraft) => Promise<void>;
   onSaveNote: (draft: NoteDirectiveDraft) => Promise<void>;
   onSaveTemplate: (tpl: TransactionTemplate) => Promise<void>;
-  onDeleteTemplate: (templateId: string) => Promise<void>;
+  onDeleteTemplate?: (templateId: string) => Promise<void>;
+  onOpenSnippets?: () => void;
 }
 
 function todayStr(): string {
@@ -105,7 +106,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
   onSaveBalance,
   onSaveNote,
   onSaveTemplate,
-  onDeleteTemplate,
+  onOpenSnippets,
   onClose,
 }) => {
   const isEdit = Boolean(editTx);
@@ -178,6 +179,8 @@ const TransactionModalContent: React.FC<ContentProps> = ({
   const [busy, setBusy] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [templates, setTemplates] = useState<TransactionTemplate[]>(initialTemplates);
+  const [activeTemplateId, setActiveTemplateId] = useState<string | null>(null);
+  const [moreTplOpen, setMoreTplOpen] = useState(false);
   const [showSaveTpl, setShowSaveTpl] = useState(false);
   const [tplName, setTplName] = useState("");
   const [showPreview, setShowPreview] = useState(true);
@@ -332,6 +335,8 @@ const TransactionModalContent: React.FC<ContentProps> = ({
     setTags([...tpl.tags]);
     setLinks([...tpl.links]);
     setPostings(tpl.postings.map((p) => ({ ...p })));
+    setActiveTemplateId(tpl.id);
+    setMoreTplOpen(false);
     new Notice(bi(`已套用模板「${tpl.name}」`, `Applied template "${tpl.name}"`));
   };
 
@@ -353,13 +358,9 @@ const TransactionModalContent: React.FC<ContentProps> = ({
     };
     await onSaveTemplate(tpl);
     setTemplates((prev) => [...prev, tpl]);
+    setActiveTemplateId(tpl.id);
     setTplName("");
     setShowSaveTpl(false);
-  };
-
-  const handleDeleteTpl = async (id: string) => {
-    await onDeleteTemplate(id);
-    setTemplates((prev) => prev.filter((t) => t.id !== id));
   };
 
   const handleSubmit = async () => {
@@ -516,79 +517,133 @@ const TransactionModalContent: React.FC<ContentProps> = ({
 
       {tab === "tx" && (
         <div className="bcs-tx-form">
-          {!isEdit && (
-            <div className="bcs-template-bar">
-              <div className="bcs-template-chips">
-                <span className="bcs-muted">{bi("模板：", "Templates:")}</span>
-                {templates.length === 0 && (
-                  <span className="bcs-muted" style={{ fontSize: 12 }}>
-                    {bi("暂无模板", "None yet")}
+          {!isEdit && (() => {
+            const MAX_VISIBLE = 5;
+            const visibleTpls = templates.slice(0, MAX_VISIBLE);
+            const overflowTpls = templates.slice(MAX_VISIBLE);
+            return (
+              <div className="bcs-template-bar bcs-template-bar-single">
+                <div className="bcs-template-chips bcs-template-chips-single">
+                  <span className="bcs-muted bcs-tpl-label">
+                    {bi("模板：", "Templates:")}
                   </span>
-                )}
-                {templates.map((tpl) => (
-                  <span key={tpl.id} className="bcs-tpl-chip">
+                  {templates.length === 0 && (
+                    <span className="bcs-muted" style={{ fontSize: 12 }}>
+                      {bi("暂无模板", "None yet")}
+                    </span>
+                  )}
+                  {visibleTpls.map((tpl) => (
                     <button
+                      key={tpl.id}
                       type="button"
-                      className="bcs-tpl-apply"
+                      className={`bcs-tpl-chip-btn${activeTemplateId === tpl.id ? " active" : ""}`}
                       onClick={() => applyTemplate(tpl)}
                     >
                       {tpl.name}
                     </button>
+                  ))}
+                  {overflowTpls.length > 0 && (
+                    <div className="bcs-tpl-more-wrap">
+                      <button
+                        type="button"
+                        className="bcs-tpl-chip-btn"
+                        onClick={() => setMoreTplOpen((v) => !v)}
+                      >
+                        {bi(
+                          `更多 (${overflowTpls.length}) ▾`,
+                          `More (${overflowTpls.length}) ▾`
+                        )}
+                      </button>
+                      {moreTplOpen && (
+                        <div className="bcs-tpl-dropdown">
+                          {overflowTpls.map((tpl) => (
+                            <button
+                              key={tpl.id}
+                              type="button"
+                              className={`bcs-tpl-dropdown-item${activeTemplateId === tpl.id ? " active" : ""}`}
+                              onClick={() => applyTemplate(tpl)}
+                            >
+                              <span>{tpl.name}</span>
+                            </button>
+                          ))}
+                          {onOpenSnippets && (
+                            <>
+                              <div className="bcs-tpl-dropdown-divider" />
+                              <button
+                                type="button"
+                                className="bcs-tpl-dropdown-item bcs-tpl-manage"
+                                onClick={() => {
+                                  setMoreTplOpen(false);
+                                  onClose();
+                                  onOpenSnippets();
+                                }}
+                              >
+                                {bi("管理 / 编辑模板…", "Manage / Edit Snippets…")}
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+                  {!showSaveTpl && templates.length > 0 && overflowTpls.length === 0 && onOpenSnippets && (
                     <button
                       type="button"
-                      className="bcs-tpl-del"
-                      title={bi("删除模板", "Delete template")}
-                      onClick={() => void handleDeleteTpl(tpl.id)}
+                      className="bcs-btn bcs-tpl-manage-btn"
+                      onClick={() => {
+                        onClose();
+                        onOpenSnippets();
+                      }}
                     >
-                      ×
+                      {bi("管理", "Manage")}
                     </button>
-                  </span>
-                ))}
+                  )}
+                {showSaveTpl ? (
+                  <div className="bcs-inline-edit">
+                    <input
+                      className="bcs-input bcs-input-inline"
+                      type="text"
+                      placeholder={bi("模板名称…", "Template name…")}
+                      value={tplName}
+                      onChange={(e) => setTplName(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void handleSaveCurrentAsTemplate();
+                        }
+                      }}
+                    />
+                    <button
+                      type="button"
+                      className="bcs-btn"
+                      onClick={() => void handleSaveCurrentAsTemplate()}
+                    >
+                      {bi("确定", "Save")}
+                    </button>
+                    <button
+                      type="button"
+                      className="bcs-btn"
+                      onClick={() => {
+                        setShowSaveTpl(false);
+                        setTplName("");
+                      }}
+                    >
+                      {bi("取消", "Cancel")}
+                    </button>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    className="bcs-btn"
+                    onClick={() => setShowSaveTpl(true)}
+                  >
+                    {bi("存为模板", "Save as template")}
+                  </button>
+                )}
               </div>
-              {showSaveTpl ? (
-                <div className="bcs-inline-edit">
-                  <input
-                    className="bcs-input bcs-input-inline"
-                    type="text"
-                    placeholder={bi("模板名称…", "Template name…")}
-                    value={tplName}
-                    onChange={(e) => setTplName(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        void handleSaveCurrentAsTemplate();
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    className="bcs-btn"
-                    onClick={() => void handleSaveCurrentAsTemplate()}
-                  >
-                    {bi("确定", "Save")}
-                  </button>
-                  <button
-                    type="button"
-                    className="bcs-btn"
-                    onClick={() => {
-                      setShowSaveTpl(false);
-                      setTplName("");
-                    }}
-                  >
-                    {bi("取消", "Cancel")}
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  className="bcs-btn"
-                  onClick={() => setShowSaveTpl(true)}
-                >
-                  {bi("存为模板", "Save as template")}
-                </button>
-              )}
-            </div>
-          )}
+            );
+          })()}
 
           <div className="bcs-tx-grid-header">
             <label>

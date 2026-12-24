@@ -1731,6 +1731,7 @@ export default class BeancountStudioPlugin extends Plugin {
     }
     new SchedulesModal(this.app, {
       ledger: this.currentLedger,
+      accountAliases: this.settings.accountAliases,
       schedules: this.settings.scheduledTransactions ?? [],
       onSaveSchedules: (schedules) => this.saveScheduledTransactions(schedules),
       onPostOccurrence: (occ) => this.postScheduledOccurrence(occ),
@@ -1788,6 +1789,7 @@ export default class BeancountStudioPlugin extends Plugin {
     const ledger = this.currentLedger;
     new SnippetsModal(this.app, {
       ledger,
+      accountAliases: this.settings.accountAliases,
       templates: this.settings.templates ?? [],
       onSaveTemplate: (tpl) => this.saveTemplate(tpl),
       onDeleteTemplate: (id) => this.deleteTemplate(id),
@@ -1860,6 +1862,7 @@ export default class BeancountStudioPlugin extends Plugin {
       onSaveNote: (draft) => this.saveNoteDirective(draft),
       onSaveTemplate: (tpl) => this.saveTemplate(tpl),
       onDeleteTemplate: (id) => this.deleteTemplate(id),
+      onOpenSnippets: () => this.openSnippetsModal(),
     }).open();
   }
 
@@ -1986,7 +1989,10 @@ export default class BeancountStudioPlugin extends Plugin {
   }
 
   async saveTemplate(tpl: TransactionTemplate): Promise<void> {
-    this.settings.templates = [...this.settings.templates, tpl];
+    const exists = this.settings.templates.some((t) => t.id === tpl.id);
+    this.settings.templates = exists
+      ? this.settings.templates.map((t) => (t.id === tpl.id ? tpl : t))
+      : [...this.settings.templates, tpl];
     await this.saveSettings();
     new Notice(bi(`已保存模板「${tpl.name}」`, `Saved template "${tpl.name}"`));
   }

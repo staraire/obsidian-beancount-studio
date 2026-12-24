@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.2.2] - 2026-12-24
+
+- Replace plain text account inputs in **Schedules** and **Snippets** modals with a searchable account combobox (aliases, display names, account paths, keyboard navigation).
+- Add in-place **Edit** buttons to both **Schedules** and **Snippets** modals (`saveTemplate` now upserts by `id`).
+- Scope the **All Schedules** list to the active ledger while preserving other ledgers' schedules on save.
+- Redesign the **Quick Entry** template bar into a clean single-row layout: up to 5 pill buttons without accidental inline `×` delete buttons, active highlight, a `More (N) ▾` overflow dropdown, and a `Manage` shortcut to **Snippets**.
+
+- 将「周期/计划交易」和「交易模板片段」弹窗中的账户输入框替换为可搜索下拉选择框（支持别名/显示名/路径搜索与键盘操作）。
+- 为「计划」与「模板」均增加原地**编辑**按钮（`saveTemplate` 改为按 `id` 覆盖更新）。
+- 修复「全部计划」列表按当前账本严格隔离显示，保存时保留其他账本数据。
+- 优化「快速录入」模板栏为单行混合方案：前 5 个常用模板一键点选（移除易误点的 `×`）、高亮当前套用项、超出收进「更多 (N) ▾」下拉，并提供直达「模板」管理的入口。
+
 ## [0.2.1] - 2026-12-24
 
 - Integrate `eslint-plugin-obsidianmd` (mirroring the Obsidian community plugin review scanner) into `npm run lint`, CI, and Release workflows.
