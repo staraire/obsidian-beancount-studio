@@ -2,6 +2,10 @@ import React, { useMemo, useState } from "react";
 import type { ChartConfiguration } from "chart.js/auto";
 import type { AccountTreeNode, AnalyticsSnapshot } from "../../analytics/metrics";
 import { ChartCanvas } from "../components/ChartCanvas";
+import {
+  sliceOrAggregateTrend,
+  type TrendRangeMode,
+} from "../components/chartHelpers";
 import { CHART_PALETTE, formatMoney, formatPercent, formatShortMoney } from "../format";
 import { bi } from "../../i18n";
 
@@ -225,7 +229,21 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
   onSelectTag,
 }) => {
   const [viewMode, setViewMode] = useState<"tree" | "tag">("tree");
+  const [trendRange, setTrendRange] = useState<TrendRangeMode>("12m");
   const hasComparison = Boolean(analytics.comparison);
+  const showRangePicker = analytics.monthlyTrend.length > 12;
+  const anchorMonth = analytics.periodEndDate.slice(0, 7);
+
+  const trendSeries = useMemo(
+    () =>
+      sliceOrAggregateTrend(
+        analytics.monthlyTrend,
+        showRangePicker ? trendRange : "all",
+        anchorMonth
+      ),
+    [analytics.monthlyTrend, showRangePicker, trendRange, anchorMonth]
+  );
+  const isDenseTrend = trendSeries.labels.length > 12;
 
   // Horizontal income flow bar segments
   const flowSegments = useMemo(() => {
@@ -253,15 +271,17 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
     () => ({
       type: "bar",
       data: {
-        labels: analytics.monthlyTrend.map((m) => m.month),
+        labels: trendSeries.labels,
         datasets: [
           {
-            label: bi("月度净结余", "Monthly Net"),
-            data: analytics.monthlyTrend.map((m) => m.net),
-            backgroundColor: analytics.monthlyTrend.map((m) =>
-              m.net >= 0 ? "rgba(16, 185, 129, 0.78)" : "rgba(239, 68, 68, 0.78)"
+            label: trendSeries.isYearly
+              ? bi("年度净结余", "Yearly Net")
+              : bi("月度净结余", "Monthly Net"),
+            data: trendSeries.net,
+            backgroundColor: trendSeries.net.map((val) =>
+              val >= 0 ? "rgba(16, 185, 129, 0.78)" : "rgba(239, 68, 68, 0.78)"
             ),
-            borderRadius: 4,
+            borderRadius: isDenseTrend ? 2 : 4,
           },
         ],
       },
@@ -276,6 +296,13 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
           },
         },
         scales: {
+          x: {
+            ticks: {
+              autoSkip: true,
+              maxTicksLimit: 12,
+              maxRotation: 45,
+            },
+          },
           y: {
             ticks: {
               callback: (v) => formatShortMoney(Number(v), currency),
@@ -284,7 +311,7 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
         },
       },
     }),
-    [analytics.monthlyTrend, currency]
+    [trendSeries, isDenseTrend, currency]
   );
 
   return (
@@ -451,8 +478,35 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
 
       <div className="bcs-card">
         <div className="bcs-card-header">
-          <h3>{bi("月度净结余走势", "Monthly Net Savings")}</h3>
-          <span className="bcs-hint">{bi("绿色为结余，红色为超支", "Green = surplus, Red = deficit")}</span>
+          <h3>
+            {trendSeries.isYearly
+              ? bi("年度净结余走势", "Yearly Net Savings")
+              : bi("月度净结余走势", "Monthly Net Savings")}
+          </h3>
+          <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <span className="bcs-hint">{bi("绿色为结余，红色为超支", "Green = surplus, Red = deficit")}</span>
+            {showRangePicker && (
+              <div className="bcs-seg bcs-seg-sm">
+                {(
+                  [
+                    { id: "12m", label: bi("近 12 月", "12M") },
+                    { id: "24m", label: bi("近 24 月", "24M") },
+                    { id: "yearly", label: bi("按年", "Yearly") },
+                    { id: "all", label: bi("全部", "All") },
+                  ] as Array<{ id: TrendRangeMode; label: string }>
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`bcs-seg-btn${trendRange === opt.id ? " active" : ""}`}
+                    onClick={() => setTrendRange(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
         {analytics.monthlyTrend.length === 0 ? (
           <div className="bcs-empty">{bi("暂无月度收支数据", "No monthly data")}</div>

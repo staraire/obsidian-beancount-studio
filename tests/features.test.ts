@@ -187,3 +187,33 @@ test("formatTemplateAsBeancount formats snippet with tags and postings", () => {
     ].join("\n")
   );
 });
+
+test("templates filter by ledgerId while keeping legacy untagged templates visible", () => {
+  const base = {
+    flag: "*" as const,
+    payee: "Shop",
+    narration: "Buy",
+    tags: [],
+    links: [],
+    postings: [
+      { account: "Expenses:Food", amount: "10", currency: "CNY" },
+      { account: "Assets:Cash", amount: "-10", currency: "CNY" },
+    ],
+  };
+  const all: TransactionTemplate[] = [
+    { id: "t-a", ledgerId: "ledger-a", name: "A only", ...base },
+    { id: "t-b", ledgerId: "ledger-b", name: "B only", ...base },
+    { id: "t-legacy", name: "Legacy", ...base },
+  ];
+  const forLedger = (id: string) =>
+    all.filter((t) => !t.ledgerId || t.ledgerId === id);
+
+  assert.deepEqual(
+    forLedger("ledger-a").map((t) => t.id),
+    ["t-a", "t-legacy"]
+  );
+  assert.deepEqual(
+    forLedger("ledger-b").map((t) => t.id),
+    ["t-b", "t-legacy"]
+  );
+});

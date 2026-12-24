@@ -150,6 +150,17 @@
   font-weight: 600;
 }
 
+.bcs-seg.bcs-seg-sm {
+  padding: 2px;
+  border-radius: 6px;
+}
+
+.bcs-seg.bcs-seg-sm button.bcs-seg-btn {
+  padding: 2px 8px;
+  font-size: 11px;
+  border-radius: 4px;
+}
+
 .bcs-btn {
   border: 1px solid var(--background-modifier-border);
   background: var(--background-secondary);
@@ -381,6 +392,12 @@
 .bcs-muted {
   color: var(--text-muted);
   font-size: 12px;
+}
+
+.bcs-chart-scroll {
+  width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .bcs-chart-wrap {

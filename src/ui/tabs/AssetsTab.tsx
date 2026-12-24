@@ -6,6 +6,7 @@ import type {
   BalanceGroupSummary,
 } from "../../analytics/metrics";
 import { ChartCanvas } from "../components/ChartCanvas";
+import { createDoughnutOverlayPlugin } from "../components/chartHelpers";
 import { CHART_PALETTE, formatMoney, formatPercent, formatShortMoney } from "../format";
 import { bi } from "../../i18n";
 
@@ -231,11 +232,29 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
     [analytics.netWorthHistory, currency]
   );
 
+  const positiveTotal = useMemo(
+    () => positiveGroups.reduce((sum, g) => sum + g.total, 0),
+    [positiveGroups]
+  );
+
+  const allocOverlayPlugin = useMemo(
+    () =>
+      createDoughnutOverlayPlugin({
+        centerTitle: bi("总资产", "Assets"),
+        centerValue: formatShortMoney(positiveTotal, currency),
+        minSliceShare: 0.06,
+      }),
+    [positiveTotal, currency]
+  );
+
   const allocConfig = useMemo<ChartConfiguration<"doughnut">>(
     () => ({
       type: "doughnut",
       data: {
-        labels: positiveGroups.map((g) => g.groupKey),
+        labels: positiveGroups.map(
+          (g) =>
+            `${g.groupKey}  ${formatPercent(positiveTotal > 0 ? g.total / positiveTotal : 0)}`
+        ),
         datasets: [
           {
             data: positiveGroups.map((g) => g.total),
@@ -245,20 +264,30 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
           },
         ],
       },
+      plugins: [allocOverlayPlugin],
       options: {
-        cutout: "56%",
+        cutout: "60%",
         plugins: {
-          legend: { position: "right" },
+          legend: {
+            position: "right",
+            labels: {
+              padding: positiveGroups.length > 7 ? 8 : 12,
+            },
+          },
           tooltip: {
             callbacks: {
-              label: (ctx) =>
-                `${ctx.label}: ${formatMoney(Number(ctx.raw ?? 0), currency)}`,
+              label: (ctx) => {
+                const item = positiveGroups[ctx.dataIndex];
+                if (!item) return "";
+                const share = positiveTotal > 0 ? item.total / positiveTotal : 0;
+                return `${item.groupKey}: ${formatMoney(item.total, currency)} (${formatPercent(share)})`;
+              },
             },
           },
         },
       },
     }),
-    [positiveGroups, currency]
+    [positiveGroups, positiveTotal, allocOverlayPlugin, currency]
   );
 
   return (

@@ -493,6 +493,7 @@ export const App: React.FC<AppProps> = ({
                 dueSchedulesCount={dueSchedulesCount}
                 onOpenSchedules={onOpenSchedules}
                 onSelectCategory={handleDrillCategory}
+                onSelectTag={(tag) => handleDrillMerchant(tag)}
                 onSelectMerchant={handleDrillMerchant}
                 onOpenSource={onOpenSource}
                 onGoReview={() => setTab("review")}

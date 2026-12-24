@@ -112,7 +112,7 @@ export class BeancountFileView extends TextFileView {
             createBeancountCompletionSource(
               () => this.plugin.currentLedger,
               () => this.plugin.settings.accountAliases,
-              () => this.plugin.settings.templates
+              () => this.plugin.getTemplatesForLedger()
             ),
           ],
           activateOnTyping: true,

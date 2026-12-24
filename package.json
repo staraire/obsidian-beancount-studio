@@ -16,7 +16,7 @@
     "build": "node esbuild.config.mjs production",
     "dev": "node esbuild.config.mjs",
     "lint": "eslint .",
-    "test": "tsx --test tests/parser.test.ts tests/poster.test.ts tests/i18n.test.ts tests/scaffold.test.ts tests/rules.test.ts tests/fixes.test.ts tests/features.test.ts",
+    "test": "tsx --test tests/parser.test.ts tests/poster.test.ts tests/i18n.test.ts tests/scaffold.test.ts tests/rules.test.ts tests/fixes.test.ts tests/features.test.ts tests/chartHelpers.test.ts",
     "typecheck": "tsc --noEmit",
     "version": "node version-bump.mjs && git add manifest.json versions.json"
   },

@@ -299,6 +299,7 @@ export class SnippetsModal extends Modal {
             }
             const tpl: TransactionTemplate = {
               id: existing?.id ?? `tpl-${Date.now()}`,
+              ledgerId: existing?.ledgerId ?? this.opts.ledger.config.id,
               name,
               flag: existing?.flag ?? "*",
               payee: payee || name,

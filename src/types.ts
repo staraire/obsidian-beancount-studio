@@ -201,6 +201,7 @@ export interface NoteDirectiveDraft {
 
 export interface TransactionTemplate {
   id: string;
+  ledgerId?: string;
   name: string;
   flag: "*" | "!";
   payee: string;

@@ -1,8 +1,13 @@
-import React, { useMemo } from "react";
+import React, { useMemo, useState } from "react";
 import type { ChartConfiguration } from "chart.js/auto";
 import type { AnalyticsSnapshot } from "../../analytics/metrics";
 import type { Transaction } from "../../types";
 import { ChartCanvas } from "../components/ChartCanvas";
+import {
+  createDoughnutOverlayPlugin,
+  sliceOrAggregateTrend,
+  type TrendRangeMode,
+} from "../components/chartHelpers";
 import {
   CHART_PALETTE,
   formatMoney,
@@ -11,6 +16,8 @@ import {
 } from "../format";
 import { bi } from "../../i18n";
 
+type BreakdownMode = "expense" | "income" | "tag";
+
 interface OverviewTabProps {
   analytics: AnalyticsSnapshot;
   currency: string;
@@ -18,6 +25,7 @@ interface OverviewTabProps {
   dueSchedulesCount?: number;
   onOpenSchedules?: () => void;
   onSelectCategory: (categoryAccount: string) => void;
+  onSelectTag?: (tag: string) => void;
   onSelectMerchant: (merchant: string) => void;
   onOpenSource: (tx: Transaction) => void;
   onGoReview: () => void;
@@ -59,38 +67,57 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
   dueSchedulesCount = 0,
   onOpenSchedules,
   onSelectCategory,
+  onSelectTag,
   onSelectMerchant,
   onOpenSource,
   onGoReview,
 }) => {
+  const [trendRange, setTrendRange] = useState<TrendRangeMode>("12m");
+  const [breakdownMode, setBreakdownMode] = useState<BreakdownMode>("expense");
+  const showRangePicker = analytics.monthlyTrend.length > 12;
+  const anchorMonth = analytics.periodEndDate.slice(0, 7);
+
+  const trendSeries = useMemo(
+    () =>
+      sliceOrAggregateTrend(
+        analytics.monthlyTrend,
+        showRangePicker ? trendRange : "all",
+        anchorMonth
+      ),
+    [analytics.monthlyTrend, showRangePicker, trendRange, anchorMonth]
+  );
+
+  const isDenseTrend = trendSeries.labels.length > 12;
+
   const trendConfig = useMemo<ChartConfiguration<"bar" | "line">>(
     () => ({
       type: "bar",
       data: {
-        labels: analytics.monthlyTrend.map((m) => m.month),
+        labels: trendSeries.labels,
         datasets: [
           {
             type: "bar",
             label: bi("收入", "Income"),
-            data: analytics.monthlyTrend.map((m) => m.income),
+            data: trendSeries.income,
             backgroundColor: "rgba(16, 185, 129, 0.72)",
-            borderRadius: 4,
+            borderRadius: isDenseTrend ? 2 : 4,
           },
           {
             type: "bar",
             label: bi("支出", "Expense"),
-            data: analytics.monthlyTrend.map((m) => m.expense),
+            data: trendSeries.expense,
             backgroundColor: "rgba(239, 68, 68, 0.72)",
-            borderRadius: 4,
+            borderRadius: isDenseTrend ? 2 : 4,
           },
           {
             type: "line",
             label: bi("结余", "Net"),
-            data: analytics.monthlyTrend.map((m) => m.net),
+            data: trendSeries.net,
             borderColor: "#3b82f6",
             backgroundColor: "#3b82f6",
             tension: 0.3,
-            pointRadius: 3,
+            pointRadius: isDenseTrend ? 0 : 3,
+            pointHoverRadius: 5,
             fill: false,
           },
         ],
@@ -105,6 +132,13 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           },
         },
         scales: {
+          x: {
+            ticks: {
+              autoSkip: true,
+              maxTicksLimit: 12,
+              maxRotation: 45,
+            },
+          },
           y: {
             ticks: {
               callback: (v) => formatShortMoney(Number(v), currency),
@@ -113,33 +147,104 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         },
       },
     }),
-    [analytics.monthlyTrend, currency]
+    [trendSeries, isDenseTrend, currency]
   );
 
-  const catSlices = analytics.expenseCategories.slice(0, 10);
+  const hasTags = analytics.tagBreakdown.length > 0;
+  const activeBreakdownMode: BreakdownMode =
+    breakdownMode === "tag" && !hasTags ? "expense" : breakdownMode;
+
+  const breakdownMeta = useMemo(() => {
+    if (activeBreakdownMode === "income") {
+      return {
+        title: bi("收入来源占比", "Income Breakdown"),
+        centerTitle: bi("总收入", "Income"),
+        centerValue: formatShortMoney(analytics.income, currency),
+        emptyText: bi("当前筛选条件下暂无收入记录", "No income for this period"),
+        slices: analytics.incomeCategories.slice(0, 10).map((c) => ({
+          key: c.account,
+          label: c.label,
+          amount: c.amount,
+          share: c.share,
+        })),
+      };
+    }
+    if (activeBreakdownMode === "tag") {
+      const tagTotal = analytics.tagBreakdown.reduce(
+        (sum, t) => sum + t.amount,
+        0
+      );
+      return {
+        title: bi("标签支出占比", "Tag Breakdown"),
+        centerTitle: bi("标签合计", "Tagged"),
+        centerValue: formatShortMoney(tagTotal, currency),
+        emptyText: bi(
+          "当前筛选条件下暂无标签记录",
+          "No tagged expenses for this period"
+        ),
+        slices: analytics.tagBreakdown.slice(0, 10).map((t) => ({
+          key: t.tag,
+          label: `#${t.tag}`,
+          amount: t.amount,
+          share: tagTotal > 0 ? t.amount / tagTotal : 0,
+        })),
+      };
+    }
+    return {
+      title: bi("支出分类占比", "Expense Breakdown"),
+      centerTitle: bi("总支出", "Total"),
+      centerValue: formatShortMoney(analytics.expense, currency),
+      emptyText: bi("当前筛选条件下暂无支出记录", "No expenses for this period"),
+      slices: analytics.expenseCategories.slice(0, 10).map((c) => ({
+        key: c.account,
+        label: c.label,
+        amount: c.amount,
+        share: c.share,
+      })),
+    };
+  }, [activeBreakdownMode, analytics, currency]);
+
+  const categoryOverlayPlugin = useMemo(
+    () =>
+      createDoughnutOverlayPlugin({
+        centerTitle: breakdownMeta.centerTitle,
+        centerValue: breakdownMeta.centerValue,
+        minSliceShare: 0.06,
+      }),
+    [breakdownMeta.centerTitle, breakdownMeta.centerValue]
+  );
+
   const categoryConfig = useMemo<ChartConfiguration<"doughnut">>(
     () => ({
       type: "doughnut",
       data: {
-        labels: catSlices.map((c) => c.label),
+        labels: breakdownMeta.slices.map(
+          (c) => `${c.label}  ${formatPercent(c.share)}`
+        ),
         datasets: [
           {
-            data: catSlices.map((c) => c.amount),
-            backgroundColor: catSlices.map(
+            data: breakdownMeta.slices.map((c) => c.amount),
+            backgroundColor: breakdownMeta.slices.map(
               (_, i) => CHART_PALETTE[i % CHART_PALETTE.length]
             ),
             borderWidth: 1,
           },
         ],
       },
+      plugins: [categoryOverlayPlugin],
       options: {
-        cutout: "58%",
+        cutout: "60%",
         plugins: {
-          legend: { position: "right" },
+          legend: {
+            position: "right",
+            labels: {
+              padding: breakdownMeta.slices.length > 7 ? 8 : 12,
+            },
+          },
           tooltip: {
             callbacks: {
               label: (ctx) => {
-                const item = catSlices[ctx.dataIndex];
+                const item = breakdownMeta.slices[ctx.dataIndex];
                 if (!item) return "";
                 return `${item.label}: ${formatMoney(item.amount, currency)} (${formatPercent(item.share)})`;
               },
@@ -149,13 +254,26 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         onClick: (_event, elements) => {
           if (elements.length > 0) {
             const idx = elements[0].index;
-            const target = catSlices[idx];
-            if (target) onSelectCategory(target.account);
+            const target = breakdownMeta.slices[idx];
+            if (!target) return;
+            if (activeBreakdownMode === "tag") {
+              (onSelectTag ?? onSelectMerchant)(target.key);
+            } else {
+              onSelectCategory(target.key);
+            }
           }
         },
       },
     }),
-    [catSlices, currency, onSelectCategory]
+    [
+      breakdownMeta.slices,
+      categoryOverlayPlugin,
+      currency,
+      activeBreakdownMode,
+      onSelectCategory,
+      onSelectTag,
+      onSelectMerchant,
+    ]
   );
 
   return (
@@ -314,18 +432,62 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       <div className="bcs-grid-2">
         <div className="bcs-card">
           <div className="bcs-card-header">
-            <h3>{bi("月度收支趋势", "Monthly Cash Flow")}</h3>
+            <h3>
+              {trendSeries.isYearly
+                ? bi("年度收支趋势", "Yearly Cash Flow")
+                : bi("月度收支趋势", "Monthly Cash Flow")}
+            </h3>
+            {showRangePicker && (
+              <div className="bcs-seg bcs-seg-sm">
+                {(
+                  [
+                    { id: "12m", label: bi("近 12 月", "12M") },
+                    { id: "24m", label: bi("近 24 月", "24M") },
+                    { id: "yearly", label: bi("按年", "Yearly") },
+                    { id: "all", label: bi("全部", "All") },
+                  ] as Array<{ id: TrendRangeMode; label: string }>
+                ).map((opt) => (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    className={`bcs-seg-btn${trendRange === opt.id ? " active" : ""}`}
+                    onClick={() => setTrendRange(opt.id)}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <ChartCanvas config={trendConfig} height={260} />
         </div>
 
         <div className="bcs-card">
           <div className="bcs-card-header">
-            <h3>{bi("支出分类占比", "Expense Breakdown")}</h3>
-            <span className="bcs-hint">{bi("点击分类可下钻流水", "Click slice to drill down")}</span>
+            <h3>{breakdownMeta.title}</h3>
+            <div className="bcs-seg bcs-seg-sm">
+              {(
+                [
+                  { id: "expense", label: bi("支出", "Expense") },
+                  { id: "income", label: bi("收入", "Income") },
+                  ...(hasTags
+                    ? [{ id: "tag", label: bi("标签", "Tags") }]
+                    : []),
+                ] as Array<{ id: BreakdownMode; label: string }>
+              ).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`bcs-seg-btn${activeBreakdownMode === opt.id ? " active" : ""}`}
+                  onClick={() => setBreakdownMode(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
           </div>
-          {catSlices.length === 0 ? (
-            <div className="bcs-empty">{bi("当前筛选条件下暂无支出记录", "No expenses for this period")}</div>
+          {breakdownMeta.slices.length === 0 ? (
+            <div className="bcs-empty">{breakdownMeta.emptyText}</div>
           ) : (
             <ChartCanvas config={categoryConfig} height={260} />
           )}

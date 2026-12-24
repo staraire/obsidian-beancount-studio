@@ -348,6 +348,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
     }
     const tpl: TransactionTemplate = {
       id: `tpl-${Date.now()}`,
+      ledgerId: ledger.config.id,
       name,
       flag: txFlag,
       payee,

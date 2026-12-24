@@ -1790,7 +1790,7 @@ export default class BeancountStudioPlugin extends Plugin {
     new SnippetsModal(this.app, {
       ledger,
       accountAliases: this.settings.accountAliases,
-      templates: this.settings.templates ?? [],
+      templates: this.getTemplatesForLedger(ledger.config.id),
       onSaveTemplate: (tpl) => this.saveTemplate(tpl),
       onDeleteTemplate: (id) => this.deleteTemplate(id),
       onPostNow: (draft) => this.saveMultiTransaction(draft),
@@ -1852,7 +1852,7 @@ export default class BeancountStudioPlugin extends Plugin {
     new TransactionModal(this.app, {
       ledger,
       accountAliases: this.settings.accountAliases,
-      templates: this.settings.templates,
+      templates: this.getTemplatesForLedger(ledger.config.id),
       editTx,
       initialTab,
       onSaveTransaction: (draft) => this.saveMultiTransaction(draft),
@@ -1988,13 +1988,28 @@ export default class BeancountStudioPlugin extends Plugin {
     await this.reloadLedger();
   }
 
+  getTemplatesForLedger(ledgerId?: string): TransactionTemplate[] {
+    const activeId =
+      ledgerId ?? this.currentLedger?.config.id ?? this.settings.activeLedgerId;
+    return (this.settings.templates ?? []).filter(
+      (t) => !t.ledgerId || t.ledgerId === activeId
+    );
+  }
+
   async saveTemplate(tpl: TransactionTemplate): Promise<void> {
-    const exists = this.settings.templates.some((t) => t.id === tpl.id);
+    const stamped: TransactionTemplate = {
+      ...tpl,
+      ledgerId:
+        tpl.ledgerId ??
+        this.currentLedger?.config.id ??
+        this.settings.activeLedgerId,
+    };
+    const exists = this.settings.templates.some((t) => t.id === stamped.id);
     this.settings.templates = exists
-      ? this.settings.templates.map((t) => (t.id === tpl.id ? tpl : t))
-      : [...this.settings.templates, tpl];
+      ? this.settings.templates.map((t) => (t.id === stamped.id ? stamped : t))
+      : [...this.settings.templates, stamped];
     await this.saveSettings();
-    new Notice(bi(`已保存模板「${tpl.name}」`, `Saved template "${tpl.name}"`));
+    new Notice(bi(`已保存模板「${stamped.name}」`, `Saved template "${stamped.name}"`));
   }
 
   async deleteTemplate(templateId: string): Promise<void> {
