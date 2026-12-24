@@ -27,12 +27,12 @@ export function ChartCanvas<T extends ChartType = ChartType>({
     const borderCol =
       styles.getPropertyValue("--background-modifier-border").trim() || "#e2e8f0";
 
-    const baseConfig = config as unknown as ChartConfiguration;
-    const baseOptions = (baseConfig.options ?? {}) as Record<string, unknown>;
-    const basePlugins = (baseOptions.plugins ?? {}) as Record<string, unknown>;
-    const baseLegend = (basePlugins.legend ?? {}) as Record<string, unknown>;
-    const baseTooltip = (basePlugins.tooltip ?? {}) as Record<string, unknown>;
-    const baseScales = baseOptions.scales as Record<string, unknown> | undefined;
+    const baseConfig = config as ChartConfiguration;
+    const baseOptions = baseConfig.options ?? {};
+    const basePlugins = baseOptions.plugins ?? {};
+    const baseLegend = basePlugins.legend ?? {};
+    const baseTooltip = basePlugins.tooltip ?? {};
+    const baseScales = baseOptions.scales;
     const isDoughnut = baseConfig.type === "doughnut" || baseConfig.type === "pie";
 
     const mergedConfig: ChartConfiguration = {
@@ -62,7 +62,7 @@ export function ChartCanvas<T extends ChartType = ChartType>({
               boxHeight: 8,
               padding: 14,
               font: { size: 12 },
-              ...((baseLegend.labels as object) ?? {}),
+              ...baseLegend.labels,
             },
           },
           tooltip: {
@@ -76,34 +76,34 @@ export function ChartCanvas<T extends ChartType = ChartType>({
         scales: baseScales
           ? Object.fromEntries(
               Object.entries(baseScales).map(([key, scale]) => {
-                const s = (scale ?? {}) as Record<string, unknown>;
+                const s = scale ?? {};
                 return [
                   key,
                   {
                     ...s,
                     border: {
                       display: false,
-                      ...((s.border as object) ?? {}),
+                      ...("border" in s ? s.border : undefined),
                     },
                     grid:
                       key === "x"
-                        ? { display: false, ...((s.grid as object) ?? {}) }
+                        ? { display: false, ...s.grid }
                         : {
                             color: borderCol,
                             drawTicks: false,
-                            ...((s.grid as object) ?? {}),
+                            ...s.grid,
                           },
                     ticks: {
                       color: textMuted,
                       padding: 6,
-                      ...((s.ticks as object) ?? {}),
+                      ...s.ticks,
                     },
                   },
                 ];
               })
             )
           : undefined,
-      } as ChartConfiguration["options"],
+      },
     };
 
     chartRef.current = new Chart(canvas, mergedConfig);

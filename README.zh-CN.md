@@ -13,7 +13,7 @@
 <p>
   <a href="https://github.com/staraire/obsidian-beancount-studio/releases"><img src="https://img.shields.io/github/v/release/staraire/obsidian-beancount-studio?style=flat-square&color=3b82f6" alt="Release"></a>
   <a href="./LICENSE"><img src="https://img.shields.io/github/license/staraire/obsidian-beancount-studio?style=flat-square&color=10b981" alt="License"></a>
-  <img src="https://img.shields.io/badge/Obsidian-1.5.0%2B-7c3aed?style=flat-square" alt="Obsidian">
+  <img src="https://img.shields.io/badge/Obsidian-1.7.2%2B-7c3aed?style=flat-square" alt="Obsidian">
   <img src="https://img.shields.io/badge/TypeScript-Pure%20TS-3178c6?style=flat-square" alt="TypeScript">
   <img src="https://img.shields.io/badge/Python-Not%20Required-16a34a?style=flat-square" alt="Zero Python">
   <a href="https://github.com/staraire/obsidian-beancount-studio/actions/workflows/ci.yml"><img src="https://github.com/staraire/obsidian-beancount-studio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>

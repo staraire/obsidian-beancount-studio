@@ -8,6 +8,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -49,6 +51,13 @@ jobs:
           if [ ! -s release-notes.md ]; then
             echo "Release ${TAG}" > release-notes.md
           fi
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/main.js
+            dist/styles.css
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2

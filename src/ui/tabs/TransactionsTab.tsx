@@ -123,6 +123,15 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
   const displayed = rows.slice(0, pageSize);
 
+  const handleUpdateCategory = async (tx: Transaction, postingIndex: number, newAccount: string) => {
+    setSavingId(tx.id);
+    try {
+      await onUpdateCategory(tx, postingIndex, newAccount);
+    } finally {
+      setSavingId(null);
+    }
+  };
+
   return (
     <div className="bcs-tab-stack">
       <div className="bcs-card">
@@ -279,15 +288,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                           className="bcs-select-inline"
                           disabled={savingId === tx.id}
                           value={tx.postings[expIdx].account}
-                          onChange={async (e) => {
-                            const newAcc = e.target.value;
-                            setSavingId(tx.id);
-                            try {
-                              await onUpdateCategory(tx, expIdx, newAcc);
-                            } finally {
-                              setSavingId(null);
-                            }
-                          }}
+                          onChange={(e) => void handleUpdateCategory(tx, expIdx, e.target.value)}
                         >
                           {expenseAccounts.map((a) => (
                             <option key={a.name} value={a.name}>

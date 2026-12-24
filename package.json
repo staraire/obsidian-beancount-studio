@@ -1,6 +1,6 @@
 {
   "name": "beancount-studio",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pure TypeScript Beancount dashboard, CSV importer, native .bean editor, and report/poster exporter for Obsidian (zero Python required).",
   "license": "MIT",
   "repository": {
@@ -29,6 +29,8 @@
     "@codemirror/language": "^6.13.1",
     "@codemirror/lint": "^6.9.8",
     "@codemirror/search": "^6.7.3",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/view": "^6.44.4",
     "@lezer/highlight": "^1.2.5",
     "@types/node": "^22.10.0",
     "@types/react": "^18.3.18",

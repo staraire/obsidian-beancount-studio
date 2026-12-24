@@ -189,7 +189,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
         </div>
         <div className="bcs-btn-group">
           {canUndo && (
-            <button className="bcs-btn" onClick={onUndo} disabled={busy}>
+            <button className="bcs-btn" onClick={() => void onUndo()} disabled={busy}>
               {bi("撤销上次修改", "Undo")}
             </button>
           )}

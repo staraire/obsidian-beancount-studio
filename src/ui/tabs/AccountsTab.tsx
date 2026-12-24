@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import type { AccountInfo, AccountKind, LedgerData } from "../../types";
+import type { AccountInfo, LedgerData } from "../../types";
 import {
   resolveAccountFilePath,
   type NewAccountDraft,
@@ -119,7 +119,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
     if (mode !== "raw" || !selectedRawFile) return;
     let active = true;
     setRawLoading(true);
-    onReadBeanFile(selectedRawFile)
+    void onReadBeanFile(selectedRawFile)
       .then((text) => {
         if (!active) return;
         setRawContent(text);
@@ -157,7 +157,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   const targetAccountFile =
     subView === "Opening" || subView === "ImportRules"
       ? ""
-      : resolveAccountFilePath(ledger.config.mainFile, subView as AccountKind);
+      : resolveAccountFilePath(ledger.config.mainFile, subView);
 
   const handleCreateAccount = async () => {
     if (subView === "Opening" || subView === "ImportRules") return;
@@ -211,6 +211,43 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   };
 
   const rawDirty = rawContent !== rawOriginal;
+
+  const handleUpdateAccountName = async (account: AccountInfo, draftName: string) => {
+    setBusy(true);
+    try {
+      await onUpdateAccountName(account, draftName);
+      setEditingDrafts((prev) => {
+        const next = { ...prev };
+        delete next[account.name];
+        return next;
+      });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleAccountStatusChange = async (account: AccountInfo) => {
+    setBusy(true);
+    try {
+      if (account.closeDate) {
+        await onReopenAccount(account);
+      } else {
+        await onCloseAccount(account, todayStr());
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSaveRawFile = async () => {
+    setBusy(true);
+    try {
+      await onSaveBeanFile(selectedRawFile, rawContent);
+      setRawOriginal(rawContent);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <div className="bcs-tab-stack">
@@ -508,19 +545,9 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                     [acc.name]: e.target.value,
                                   }))
                                 }
-                                onKeyDown={async (e) => {
+                                onKeyDown={(e) => {
                                   if (e.key === "Enter" && isDirty) {
-                                    setBusy(true);
-                                    try {
-                                      await onUpdateAccountName(acc, draftName);
-                                      setEditingDrafts((prev) => {
-                                        const next = { ...prev };
-                                        delete next[acc.name];
-                                        return next;
-                                      });
-                                    } finally {
-                                      setBusy(false);
-                                    }
+                                    void handleUpdateAccountName(acc, draftName);
                                   }
                                 }}
                               />
@@ -528,19 +555,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                                 <button
                                   className="bcs-btn bcs-btn-primary"
                                   disabled={busy}
-                                  onClick={async () => {
-                                    setBusy(true);
-                                    try {
-                                      await onUpdateAccountName(acc, draftName);
-                                      setEditingDrafts((prev) => {
-                                        const next = { ...prev };
-                                        delete next[acc.name];
-                                        return next;
-                                      });
-                                    } finally {
-                                      setBusy(false);
-                                    }
-                                  }}
+                                  onClick={() => void handleUpdateAccountName(acc, draftName)}
                                 >
                                   {bi("保存", "Save")}
                                 </button>
@@ -563,37 +578,13 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                           </td>
                           <td>
                             <div className="bcs-btn-group">
-                              {acc.closeDate ? (
-                                <button
-                                  className="bcs-btn-link"
-                                  disabled={busy}
-                                  onClick={async () => {
-                                    setBusy(true);
-                                    try {
-                                      await onReopenAccount(acc);
-                                    } finally {
-                                      setBusy(false);
-                                    }
-                                  }}
-                                >
-                                  {bi("重新启用", "Reopen")}
-                                </button>
-                              ) : (
-                                <button
-                                  className="bcs-btn-link"
-                                  disabled={busy}
-                                  onClick={async () => {
-                                    setBusy(true);
-                                    try {
-                                      await onCloseAccount(acc, todayStr());
-                                    } finally {
-                                      setBusy(false);
-                                    }
-                                  }}
-                                >
-                                  {bi("停用", "Close")}
-                                </button>
-                              )}
+                              <button
+                                className="bcs-btn-link"
+                                disabled={busy}
+                                onClick={() => void handleAccountStatusChange(acc)}
+                              >
+                                {acc.closeDate ? bi("重新启用", "Reopen") : bi("停用", "Close")}
+                              </button>
                               <button
                                 className="bcs-btn-link"
                                 onClick={() =>
@@ -659,15 +650,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 <button
                   className="bcs-btn bcs-btn-primary"
                   disabled={!rawDirty || busy || rawLoading}
-                  onClick={async () => {
-                    setBusy(true);
-                    try {
-                      await onSaveBeanFile(selectedRawFile, rawContent);
-                      setRawOriginal(rawContent);
-                    } finally {
-                      setBusy(false);
-                    }
-                  }}
+                  onClick={() => void handleSaveRawFile()}
                 >
                   {bi("保存并刷新", "Save & Reload")}
                 </button>

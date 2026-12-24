@@ -26,7 +26,7 @@ export function createBeancountCompletionSource(
     const before = line.text.slice(0, context.pos - line.from);
 
     // 1. Tag completion (#tag)
-    const tagMatch = /#([A-Za-z0-9\-_./]*)$/.exec(before);
+    const tagMatch = /#([A-Za-z0-9_./-]*)$/.exec(before);
     if (tagMatch && ledger) {
       const tags = new Set<string>();
       for (const tx of ledger.rawTransactions) {
@@ -45,7 +45,7 @@ export function createBeancountCompletionSource(
     }
 
     // 2. Link completion (^link)
-    const linkMatch = /\^([A-Za-z0-9\-_./]*)$/.exec(before);
+    const linkMatch = /\^([A-Za-z0-9_./-]*)$/.exec(before);
     if (linkMatch && ledger) {
       const links = new Set<string>();
       for (const tx of ledger.rawTransactions) {
@@ -64,7 +64,7 @@ export function createBeancountCompletionSource(
     }
 
     // 3. Currency completion after amount number
-    const ccyMatch = /[+\-]?\d+(?:\.\d+)?\s+([A-Za-z]*)$/.exec(before);
+    const ccyMatch = /[+-]?\d+(?:\.\d+)?\s+([A-Za-z]*)$/.exec(before);
     if (ccyMatch) {
       const ccys = new Set<string>(["CNY", "USD", "HKD", "EUR", "JPY"]);
       if (ledger) {
@@ -82,13 +82,13 @@ export function createBeancountCompletionSource(
 
     // 4. Account completion on indented lines or after account directives
     const isAccountContext =
-      /^[ \t]+[A-Za-z0-9:\-_]*$/.test(before) ||
-      /^\d{4}-\d{2}-\d{2}\s+(?:open|close|balance|pad|note)\s+(?:[A-Za-z0-9:\-_]+\s+)?[A-Za-z0-9:\-_]*$/.test(
+      /^[ \t]+[A-Za-z0-9:_-]*$/.test(before) ||
+      /^\d{4}-\d{2}-\d{2}\s+(?:open|close|balance|pad|note)\s+(?:[A-Za-z0-9:_-]+\s+)?[A-Za-z0-9:_-]*$/.test(
         before
       );
 
     if (isAccountContext && ledger && ledger.accounts.size > 0) {
-      const wordMatch = /([A-Za-z0-9:\-_]*)$/.exec(before);
+      const wordMatch = /([A-Za-z0-9:_-]*)$/.exec(before);
       const from = wordMatch ? context.pos - wordMatch[1].length : context.pos;
       const query = (wordMatch?.[1] || "").toLowerCase();
 

@@ -172,7 +172,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
               ledger.mainFile = val.trim();
               await this.plugin.saveSettings();
             });
-          text.inputEl.style.width = "260px";
+          text.inputEl.addClass("bcs-setting-w-260");
         })
         .addButton((btn) =>
           btn
@@ -199,7 +199,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
               ledger.entryFilePattern = val.trim();
               await this.plugin.saveSettings();
             });
-          text.inputEl.style.width = "260px";
+          text.inputEl.addClass("bcs-setting-w-260");
         });
 
       new Setting(box)
@@ -225,7 +225,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
               ledger.insertBeforeMarker = val;
               await this.plugin.saveSettings();
             });
-          text.inputEl.style.width = "260px";
+          text.inputEl.addClass("bcs-setting-w-260");
         });
 
       new Setting(box)
@@ -248,7 +248,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
               ledger.defaultFromAccount = val.trim();
               await this.plugin.saveSettings();
             });
-          text.inputEl.style.width = "180px";
+          text.inputEl.addClass("bcs-setting-w-180");
         })
         .addText((text) => {
           text
@@ -260,7 +260,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
               ledger.defaultToAccount = val.trim();
               await this.plugin.saveSettings();
             });
-          text.inputEl.style.width = "180px";
+          text.inputEl.addClass("bcs-setting-w-180");
         });
     });
 
@@ -308,7 +308,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
           .onChange((val) => {
             this.demoFolderPath = val.trim();
           });
-        text.inputEl.style.width = "220px";
+        text.inputEl.addClass("bcs-setting-w-220");
       })
       .addButton((btn) =>
         btn
@@ -398,7 +398,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
             this.plugin.notifyDataChanged();
           });
-        text.inputEl.style.width = "300px";
+        text.inputEl.addClass("bcs-setting-w-300");
       });
 
     new Setting(containerEl)
@@ -418,7 +418,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
             await this.plugin.saveSettings();
             this.plugin.notifyDataChanged();
           });
-        text.inputEl.style.width = "260px";
+        text.inputEl.addClass("bcs-setting-w-260");
       });
   }
 
@@ -481,7 +481,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
           .onChange((val) => {
             this.newAliasAccount = val.trim();
           });
-        text.inputEl.style.width = "210px";
+        text.inputEl.addClass("bcs-setting-w-210");
       })
       .addText((text) => {
         text
@@ -490,7 +490,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
           .onChange((val) => {
             this.newAliasLabel = val.trim();
           });
-        text.inputEl.style.width = "140px";
+        text.inputEl.addClass("bcs-setting-w-140");
       })
       .addButton((btn) =>
         btn
@@ -644,7 +644,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
             this.plugin.settings.favaCommand = value.trim() || "fava";
             await this.plugin.saveSettings();
           });
-        text.inputEl.style.width = "240px";
+        text.inputEl.addClass("bcs-setting-w-240");
       });
 
     new Setting(containerEl)

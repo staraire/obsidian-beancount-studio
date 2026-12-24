@@ -368,7 +368,6 @@ export function getDemoLedgerFiles(
     const ym = `${year}${mm}`;
     const lastDay = String(new Date(Number(year), m, 0).getDate()).padStart(2, "0");
     const balCheckDate = m === 12 ? `${year}-12-22` : `${year}-${mm}-${lastDay}`;
-    const padDate = m === 12 ? `${year}-12-21` : `${year}-${mm}-${String(Number(lastDay) - 1).padStart(2, "0")}`;
 
     monthIncludes.push(`include "${ym}.bean"`);
 

@@ -84,7 +84,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
 
   const activeTarget = batchTarget || expenseAccounts[0]?.name || "";
 
-  const handleBatchByMerchant = async (merchant: string, items: ReviewItem[]) => {
+  const handleBatchByMerchant = async (items: ReviewItem[]) => {
     if (!activeTarget) return;
     setBusy(true);
     try {
@@ -96,6 +96,16 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
         }))
       );
       setSelectedMerchant("");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleUpdateSingle = async (item: ReviewItem, newAccount: string) => {
+    if (!newAccount) return;
+    setBusy(true);
+    try {
+      await onUpdateSingle(item.tx, item.postingIndex, newAccount);
     } finally {
       setBusy(false);
     }
@@ -153,7 +163,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
           </div>
           <div className="bcs-btn-group">
             {canUndo && (
-              <button className="bcs-btn" onClick={onUndo} disabled={busy}>
+              <button className="bcs-btn" onClick={() => void onUndo()} disabled={busy}>
                 {bi("撤销上次修改", "Undo")}
               </button>
             )}
@@ -191,7 +201,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
                   disabled={busy}
                   onClick={() => {
                     const found = merchantGroups.find(([m]) => m === selectedMerchant);
-                    if (found) handleBatchByMerchant(found[0], found[1]);
+                    if (found) void handleBatchByMerchant(found[1]);
                   }}
                 >
                   {bi(`批量归类「${selectedMerchant}」`, `Apply to "${selectedMerchant}"`)}
@@ -267,16 +277,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
                             className="bcs-select-inline"
                             disabled={busy}
                             defaultValue=""
-                            onChange={async (e) => {
-                              const newAcc = e.target.value;
-                              if (!newAcc) return;
-                              setBusy(true);
-                              try {
-                                await onUpdateSingle(item.tx, item.postingIndex, newAcc);
-                              } finally {
-                                setBusy(false);
-                              }
-                            }}
+                            onChange={(e) => void handleUpdateSingle(item, e.target.value)}
                           >
                             <option value="">{bi("选择分类…", "Select…")}</option>
                             {expenseAccounts.map((a) => (

@@ -9,19 +9,19 @@ export interface BeanDiagnostic {
   message: string;
 }
 
-const VALID_ACCOUNT_RE = /^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Za-z0-9\-_]+)*$/;
+const VALID_ACCOUNT_RE = /^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Za-z0-9_-]+)*$/;
 const OPTION_RE = /^option\s+"[^"]*"\s+"[^"]*"(?:\s*;.*)?$/;
 const PLUGIN_RE = /^plugin\s+"[^"]*"(?:\s+"[^"]*")?(?:\s*;.*)?$/;
 const INCLUDE_RE = /^include\s+"[^"]*"(?:\s*;.*)?$/;
-const OPEN_RE = /^\d{4}-\d{2}-\d{2}\s+open\s+[A-Z][A-Za-z0-9:\-_]+(?:\s+[A-Z0-9,\s]+?)?(?:\s*;.*)?$/;
-const CLOSE_RE = /^\d{4}-\d{2}-\d{2}\s+close\s+[A-Z][A-Za-z0-9:\-_]+(?:\s*;.*)?$/;
-const PAD_RE = /^\d{4}-\d{2}-\d{2}\s+pad\s+[A-Z][A-Za-z0-9:\-_]+\s+[A-Z][A-Za-z0-9:\-_]+(?:\s*;.*)?$/;
-const BALANCE_RE = /^\d{4}-\d{2}-\d{2}\s+balance\s+[A-Z][A-Za-z0-9:\-_]+\s+[+\-]?\d+(?:\.\d+)?\s+[A-Z][A-Z0-9.\-_]*(?:\s*;.*)?$/;
+const OPEN_RE = /^\d{4}-\d{2}-\d{2}\s+open\s+[A-Z][A-Za-z0-9:_-]+(?:\s+[A-Z0-9,\s]+?)?(?:\s*;.*)?$/;
+const CLOSE_RE = /^\d{4}-\d{2}-\d{2}\s+close\s+[A-Z][A-Za-z0-9:_-]+(?:\s*;.*)?$/;
+const PAD_RE = /^\d{4}-\d{2}-\d{2}\s+pad\s+[A-Z][A-Za-z0-9:_-]+\s+[A-Z][A-Za-z0-9:_-]+(?:\s*;.*)?$/;
+const BALANCE_RE = /^\d{4}-\d{2}-\d{2}\s+balance\s+[A-Z][A-Za-z0-9:_-]+\s+[+-]?\d+(?:\.\d+)?\s+[A-Z][A-Z0-9._-]*(?:\s*;.*)?$/;
 const OTHER_DIRECTIVE_RE = /^\d{4}-\d{2}-\d{2}\s+(?:custom|event|note|price|commodity|query|document)\b/;
 const TAG_DIRECTIVE_RE = /^(?:pushtag|poptag)\s+#\S+(?:\s*;.*)?$/;
 const TXN_HEADER_RE = /^(\d{4}-\d{2}-\d{2})\s+([*!]|txn)\s+(.*)$/;
-const META_RE = /^[a-zA-Z][a-zA-Z0-9\-_]*:\s+/;
-const POSTING_RE = /^([A-Z][A-Za-z0-9:\-_]+)(?:\s+([+\-]?\d+(?:\.\d+)?)\s+([A-Z][A-Z0-9.\-_]*))?(?:\s+.*?)?$/;
+const META_RE = /^[a-zA-Z][a-zA-Z0-9_-]*:\s+/;
+const POSTING_RE = /^([A-Z][A-Za-z0-9:_-]+)(?:\s+([+-]?\d+(?:\.\d+)?)\s+([A-Z][A-Z0-9._-]*))?(?:\s+.*?)?$/;
 
 function stripInlineComment(line: string): string {
   let inQuotes = false;

@@ -75,8 +75,6 @@ import { bi, setLocale } from "./i18n";
 import type {
   AccountInfo,
   BalanceAssertionDraft,
-  ImportAccountMapRule,
-  ImportCategoryRule,
   LedgerData,
   NoteDirectiveDraft,
   PluginSettings,
@@ -86,6 +84,54 @@ import type {
   TransactionTemplate,
   UndoEntry,
 } from "./types";
+
+interface ExportBrowserWindow {
+  loadFile(filePath: string): Promise<void>;
+  isDestroyed(): boolean;
+  destroy(): void;
+  setContentSize(width: number, height: number): void;
+  webContents: {
+    printToPDF(options: {
+      pageSize: "A4";
+      printBackground: boolean;
+      preferCSSPageSize: boolean;
+    }): Promise<Uint8Array>;
+    executeJavaScript(code: string): Promise<unknown>;
+    capturePage(bounds: {
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+    }): Promise<{ toPNG(): Uint8Array }>;
+  };
+}
+
+interface ElectronRemote {
+  BrowserWindow?: new (options: {
+    show: boolean;
+    width: number;
+    height: number;
+    useContentSize?: boolean;
+    webPreferences?: { offscreen: boolean };
+  }) => ExportBrowserWindow;
+}
+
+interface DesktopExportModules {
+  electron: {
+    remote?: ElectronRemote;
+    shell?: { openPath(filePath: string): Promise<string> };
+  };
+  "@electron/remote": ElectronRemote;
+  fs: typeof import("fs");
+  os: typeof import("os");
+  path: typeof import("path");
+  url: typeof import("url");
+  child_process: typeof import("child_process");
+}
+
+interface DesktopExportWindow extends Window {
+  require?: <Name extends keyof DesktopExportModules>(name: Name) => DesktopExportModules[Name];
+}
 
 export default class BeancountStudioPlugin extends Plugin {
   settings: PluginSettings = DEFAULT_SETTINGS;
@@ -133,7 +179,7 @@ export default class BeancountStudioPlugin extends Plugin {
     });
 
     this.addCommand({
-      id: "open-beancount-studio",
+      id: "open-dashboard",
       name: bi("打开 Beancount Studio 看板", "Open dashboard"),
       callback: () => {
         void this.activateView();
@@ -602,13 +648,7 @@ export default class BeancountStudioPlugin extends Plugin {
     if (Platform.isDesktopApp && adapter instanceof FileSystemAdapter) {
       try {
         const absPath = adapter.getFullPath(targetPath);
-        const electronMod = (
-          window as unknown as {
-            require?: (name: string) => {
-              shell?: { openPath?: (p: string) => Promise<string> };
-            };
-          }
-        ).require?.("electron");
+        const electronMod = (window as DesktopExportWindow).require?.("electron");
         if (electronMod?.shell?.openPath) {
           void electronMod.shell.openPath(absPath);
         }
@@ -642,20 +682,16 @@ export default class BeancountStudioPlugin extends Plugin {
     const targetPath = `${reportsDir}/${pdfFileName}`;
     const absPdfPath = adapter.getFullPath(targetPath);
 
-    const req = (
-      window as unknown as {
-        require?: (name: string) => any;
-      }
-    ).require;
+    const req = (window as DesktopExportWindow).require;
     if (!req) {
       throw new Error(bi("无法访问桌面端导出接口", "Desktop export API is unavailable"));
     }
 
-    const fs = req("fs") as typeof import("fs");
-    const os = req("os") as typeof import("os");
-    const pathMod = req("path") as typeof import("path");
-    const urlMod = req("url") as typeof import("url");
-    const cp = req("child_process") as typeof import("child_process");
+    const fs = req("fs");
+    const os = req("os");
+    const pathMod = req("path");
+    const urlMod = req("url");
+    const cp = req("child_process");
 
     const tmpHtmlPath = pathMod.join(
       os.tmpdir(),
@@ -730,8 +766,8 @@ export default class BeancountStudioPlugin extends Plugin {
               fileUrl,
             ],
             { windowsHide: true, timeout: 30000 },
-            (err) => {
-              if (err) reject(err);
+            (err: unknown) => {
+              if (err) reject(err instanceof Error ? err : new Error(String(err)));
               else resolve();
             }
           );
@@ -787,20 +823,16 @@ export default class BeancountStudioPlugin extends Plugin {
     const targetPath = `${reportsDir}/${pngFileName}`;
     const absPngPath = adapter.getFullPath(targetPath);
 
-    const req = (
-      window as unknown as {
-        require?: (name: string) => any;
-      }
-    ).require;
+    const req = (window as DesktopExportWindow).require;
     if (!req) {
       throw new Error(bi("无法访问桌面端导出接口", "Desktop export API is unavailable"));
     }
 
-    const fs = req("fs") as typeof import("fs");
-    const os = req("os") as typeof import("os");
-    const pathMod = req("path") as typeof import("path");
-    const urlMod = req("url") as typeof import("url");
-    const cp = req("child_process") as typeof import("child_process");
+    const fs = req("fs");
+    const os = req("os");
+    const pathMod = req("path");
+    const urlMod = req("url");
+    const cp = req("child_process");
 
     const tmpHtmlPath = pathMod.join(
       os.tmpdir(),
@@ -837,15 +869,15 @@ export default class BeancountStudioPlugin extends Plugin {
           });
           try {
             await win.loadFile(tmpHtmlPath);
-            await new Promise((r) => setTimeout(r, 120));
-            const measured: number = await win.webContents.executeJavaScript(
+            await new Promise<void>((resolve) => window.setTimeout(resolve, 120));
+            const measured = await win.webContents.executeJavaScript(
               "Math.ceil(document.querySelector('main')?.getBoundingClientRect().height || document.documentElement.scrollHeight)"
             );
-            if (Number.isFinite(measured) && measured > 200) {
+            if (typeof measured === "number" && Number.isFinite(measured) && measured > 200) {
               measuredHeight = Math.min(measured, 8000);
             }
             win.setContentSize(width, measuredHeight);
-            await new Promise((r) => setTimeout(r, 120));
+            await new Promise<void>((resolve) => window.setTimeout(resolve, 120));
             const img = await win.webContents.capturePage({
               x: 0,
               y: 0,
@@ -894,8 +926,8 @@ export default class BeancountStudioPlugin extends Plugin {
                 fileUrl,
               ],
               { windowsHide: true, timeout: 30000 },
-              (err) => {
-                if (err) reject(err);
+              (err: unknown) => {
+                if (err) reject(err instanceof Error ? err : new Error(String(err)));
                 else resolve();
               }
             );

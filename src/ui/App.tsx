@@ -239,7 +239,7 @@ export const App: React.FC<AppProps> = ({
           <select
             className="bcs-select"
             value={activeLedgerId}
-            onChange={(e) => onSwitchLedger(e.target.value)}
+            onChange={(e) => void onSwitchLedger(e.target.value)}
           >
             {ledgers.map((l) => (
               <option key={l.id} value={l.id}>
@@ -353,7 +353,7 @@ export const App: React.FC<AppProps> = ({
           >
             {bi("+ 记一笔", "+ Add Entry")}
           </button>
-          <button className="bcs-btn" onClick={onRefresh} disabled={loading}>
+          <button className="bcs-btn" onClick={() => void onRefresh()} disabled={loading}>
             {loading ? bi("加载中…", "Loading…") : bi("刷新", "Refresh")}
           </button>
         </div>

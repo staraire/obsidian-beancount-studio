@@ -154,7 +154,7 @@ function editorial(m: PosterMetrics, money: Money) {
   const html = `${row(bi(`${m.year} · 年度消费报告`, `${m.year} · ANNUAL REPORT`), e(m.startDate) + " — " + e(m.endDate))}
     <h1>${bi("这一年，钱都去哪了？", "Where did the money go?")}</h1>
     <div class="sun">${sun}<div>${bi("全年总支出", "Total Spent")}<strong style="font-size:${Math.max(12, Math.min(28, 300 / total.length))}px">${total}</strong>${bi(`${m.year} / ${m.daysCovered} 天`, `${m.year} / ${m.daysCovered} days`)}</div></div>
-    <center>${bi("从正上方顺时针，每天一线", "Clockwise from top, one ray per day")}　<em>${bi(`高支出 ≥ ${money(m.highSpendThreshold)} · ${m.highSpendDaysCount} 天`, `Peak ≥ ${money(m.highSpendThreshold)} · ${m.highSpendDaysCount} days`)}</em></center>
+    <center>${bi("从正上方顺时针，每天一线", "Clockwise from top, one ray per day")}&emsp;<em>${bi(`高支出 ≥ ${money(m.highSpendThreshold)} · ${m.highSpendDaysCount} 天`, `Peak ≥ ${money(m.highSpendThreshold)} · ${m.highSpendDaysCount} days`)}</em></center>
     ${section(
       bi("01 / 消费集中度", "01 / CONCENTRATION"),
       "THE BIG N",
@@ -235,32 +235,32 @@ function wrapped(m: PosterMetrics, money: Money) {
   const biggest = m.topSingleExpenses[0];
   const brands = m.brands.slice(0, 10);
   const cats = m.categories.slice(0, 6);
-  const html = `${row("BEANCOUNT　/　REPLAY", m.year + "　● LIVE")}
+  const html = `${row("BEANCOUNT&emsp;/&emsp;REPLAY", m.year + "&emsp;● LIVE")}
     <h1>${bi(`认真生活了<br><strong>${m.activeDays}</strong> 天`, `You lived actively<br><strong>${m.activeDays}</strong> days`)}</h1>
     <article>${bi("年度总支出", "Annual Total")} <span class="pill">${bi("储蓄率", "Savings")} ${pct(m.savingsRate)}</span>
     <h3>${money(m.totalExpense)}</h3>
     <div class="three"><div>${bi("总消费笔数", "Transactions")}<br><b>${m.txCount}</b></div><div>${bi("日均", "Daily Avg")}<br><b>${money(m.avgPerDay)}</b></div><div>${bi("笔均", "Per Txn")}<br><b>${money(m.avgPerTx)}</b></div></div></article>
-    <article class="spot">★　SPOTLIGHT BRAND
+    <article class="spot">★&emsp;SPOTLIGHT BRAND
     ${
       s
         ? `<h3>${e(s.emoji)} ${e(s.name)}</h3>
       ${s.count} ${bi("笔", "visits")} · ${money(s.amount)}${s.thursdayCount ? ` · ${bi(`周四打卡 ${s.thursdayCount} 次`, `${s.thursdayCount} Thu visits`)}` : ""}
       ${s.topStore ? `<div>${bi("最常去", "Top Spot")} ▸ ${e(s.topStore)}</div>` : ""}
-      ${s.maxTx ? `<div>${bi("最高单笔", "Max Order")} ▸ ${e(s.maxTx.date)}　${money(s.maxTx.amount)}</div>` : ""}`
+      ${s.maxTx ? `<div>${bi("最高单笔", "Max Order")} ▸ ${e(s.maxTx.date)}&emsp;${money(s.maxTx.amount)}</div>` : ""}`
         : `<h3>${bi("本年度自由探索", "Free Explorer")}</h3>${bi("还没有常驻品牌。", "No standout repeat brand yet.")}`
     }
     </article>
-    <h2>01　BRAND FOOTPRINTS</h2>
+    <h2>01&emsp;BRAND FOOTPRINTS</h2>
     <div class="grid">${brands.map((v) => `<article><b>${e(v.emoji)} ${e(v.name)}</b><div>${money(v.amount)} · ${v.count}${bi(" 笔", "x")}</div>${bi(`平均每 ${v.freqDays} 天一次`, `Every ${v.freqDays}d avg`)}</article>`).join("") || emptyText()}</div>
-    <h2>02　MONTHLY RHYTHM</h2>
-    ${row(bi("消费音量 / 月", "Spend Volume / Mo"), m.totalExpense ? `${e(m.peakMonth.label)} ${bi("达到峰值", "peaked at")}　${money(m.peakMonth.expense)}` : bi("全年静音", "Silent year"))}
+    <h2>02&emsp;MONTHLY RHYTHM</h2>
+    ${row(bi("消费音量 / 月", "Spend Volume / Mo"), m.totalExpense ? `${e(m.peakMonth.label)} ${bi("达到峰值", "peaked at")}&emsp;${money(m.peakMonth.expense)}` : bi("全年静音", "Silent year"))}
     ${columns(m.monthly.map((v) => v.expense), m.monthly.map((v) => String(v.month)), (i) => (m.monthly[i].month === m.peakMonth.month ? "#f5b942" : "#38bdf8"), true)}
-    <h2>03　SPENDING DNA</h2>
+    <h2>03&emsp;SPENDING DNA</h2>
     ${cats.map((v, i) => row(e(v.name), money(v.amount) + " / " + pct(v.share)) + `<div class="track"><div style="width:${100 * clamp(v.share)}%;background:${["#ff5f6d", "#f5b942", "#38bdf8"][i % 3]}"></div></div>`).join("") || emptyText()}
-    <h2>04　MEMORIES</h2>
-    ${biggest ? `<article>${bi("最贵的一次", "Biggest Spend")}　/　${e(biggest.date)}${row(e(biggest.payee || biggest.categoryName), money(biggest.amount))}</article>` : ""}
+    <h2>04&emsp;MEMORIES</h2>
+    ${biggest ? `<article>${bi("最贵的一次", "Biggest Spend")}&emsp;/&emsp;${e(biggest.date)}${row(e(biggest.payee || biggest.categoryName), money(biggest.amount))}</article>` : ""}
     <article>${m.txCount ? row(p.weekday >= 5 ? bi("周末派", "Weekend Spender") : bi("工作日派", "Weekday Spender"), `${e(p.label)} ${bi("日均最高", "peak avg")} ${money(p.avgAmount)}`) : bi("还在等待第一笔消费", "Waiting for your first transaction")}</article>
-    ${late ? `<article>${bi("最晚的一笔", "Latest Purchase")}　/　${e(late.date)}　${e(late.time)}${row(e(late.payee || late.narration), money(late.amount))}</article>` : ""}
+    ${late ? `<article>${bi("最晚的一笔", "Latest Purchase")}&emsp;/&emsp;${e(late.date)}&emsp;${e(late.time)}${row(e(late.payee || late.narration), money(late.amount))}</article>` : ""}
     <footer><h3>${e(m.persona.title)}</h3>${tags(m)}<strong>${m.year}</strong></footer>`;
   return {
     html,
@@ -352,7 +352,7 @@ function bento(m: PosterMetrics, money: Money) {
   if (rest.length) parts.push({ name: bi("其他", "Other"), share: rest.reduce((sum, v) => sum + v.share, 0) });
   const day = m.dailySeries.reduce<PosterMetrics["dailySeries"][number] | undefined>((a, b) => (!a || b.amount > a.amount ? b : a), undefined);
   const tile = (title: string, value: string, note: string) => `<article>${title}<strong>${value}</strong>${note}</article>`;
-  const html = `<header>${row(bi("☀　财富手账", "☀　WEALTH YEARBOOK"), m.year + " / YEARBOOK")}</header>
+  const html = `<header>${row(bi("☀&emsp;财富手账", "☀&emsp;WEALTH YEARBOOK"), m.year + " / YEARBOOK")}</header>
     <section class="split"><div>${bi("全年净结余", "Annual Net Savings")}<strong>${money(m.netSavings)}</strong>
     <span class="pill">${bi("收入", "Income")} ${money(m.totalIncome)}</span> <span class="pill">${bi("支出", "Expense")} ${money(m.totalExpense)}</span></div>
     <div>${ring([{ share: m.savingsRate, color: "#059669" }], pct(m.savingsRate))}${bi("储蓄率", "Savings Rate")}</div></section>
@@ -364,7 +364,7 @@ function bento(m: PosterMetrics, money: Money) {
     </div>
     <section><h2>${bi("支出构成", "Spending Mix")}</h2><div class="split"><div>${ring(parts.map((v, i) => ({ ...v, color: colors[i] })), bi(`${m.categories.length} 类`, `${m.categories.length} cats`))}</div>
     <div>${parts.map((v, i) => row(`<i style="color:${colors[i]}">●</i> ${e(v.name)}`, pct(v.share))).join("") || emptyText()}</div></div></section>
-    <section><h2>${bi("月度收支", "Monthly Flow")}</h2><b>${bi("● 收入", "● Income")}</b>　<em>${bi("● 支出", "● Expense")}</em>
+    <section><h2>${bi("月度收支", "Monthly Flow")}</h2><b>${bi("● 收入", "● Income")}</b>&emsp;<em>${bi("● 支出", "● Expense")}</em>
     ${curves(m.monthly.map((v) => v.income), m.monthly.map((v) => v.expense), m.monthly.map((v) => String(v.month)), ["#059669", "#f27358"], true)}</section>
     <section><h2>${bi("年度关键词 & 明年展望", "Keywords & Next Year")}</h2><strong>${e(m.persona.title)}</strong>${tags(m)}
     <p>${

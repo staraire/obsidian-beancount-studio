@@ -2,8 +2,8 @@ import type { EditorView } from "@codemirror/view";
 
 const TXN_HEADER_RE = /^\d{4}-\d{2}-\d{2}\s+(?:[*!]|txn)(?=\s|$)/;
 const POSTING_LINE_RE =
-  /^([ \t]+)((?:Assets|Liabilities|Equity|Income|Expenses)(?::[A-Za-z0-9\-_]+)*)(?:\s+([+\-]?\d+(?:\.\d+)?)\s+([A-Z][A-Z0-9.\-_]*))?(?:\s*;(.*))?$/;
-const META_LINE_RE = /^[ \t]+[a-zA-Z][a-zA-Z0-9\-_]*:\s+/;
+  /^([ \t]+)((?:Assets|Liabilities|Equity|Income|Expenses)(?::[A-Za-z0-9_-]+)*)(?:\s+([+-]?\d+(?:\.\d+)?)\s+([A-Z][A-Z0-9._-]*))?(?:\s*;(.*))?$/;
+const META_LINE_RE = /^[ \t]+[a-zA-Z][a-zA-Z0-9_-]*:\s+/;
 const TOP_DIRECTIVE_RE =
   /^(?:\d{4}-\d{2}-\d{2}\s+(?:[*!]|(?:txn|open|close|pad|balance|note|event|custom|price|commodity|query|document)\b)|(?:option|plugin|include|pushtag|poptag)\b)/;
 

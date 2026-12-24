@@ -1,9 +1,6 @@
 import type {
   AccountInfo,
   AccountKind,
-  BalanceDirective,
-  PadDirective,
-  ParseError,
   Posting,
   RawLedger,
   Transaction,
@@ -11,17 +8,17 @@ import type {
 
 export type FileReaderFn = (relativePath: string) => Promise<string | null>;
 
-const ACCOUNT_RE = /^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Za-z0-9\-_]+)*$/;
+const ACCOUNT_RE = /^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Za-z0-9_-]+)*$/;
 const OPTION_RE = /^option\s+"([^"]*)"\s+"([^"]*)"(?:\s*;.*)?$/;
 const PLUGIN_RE = /^plugin\s+"([^"]*)"(?:\s+"([^"]*)")?(?:\s*;.*)?$/;
 const INCLUDE_RE = /^include\s+"([^"]*)"(?:\s*;.*)?$/;
-const OPEN_RE = /^(\d{4}-\d{2}-\d{2})\s+open\s+([A-Z][A-Za-z0-9:\-_]+)(?:\s+([A-Z0-9,\s]+?))?(?:\s*;(.*))?$/;
-const CLOSE_RE = /^(\d{4}-\d{2}-\d{2})\s+close\s+([A-Z][A-Za-z0-9:\-_]+)(?:\s*;.*)?$/;
-const PAD_RE = /^(\d{4}-\d{2}-\d{2})\s+pad\s+([A-Z][A-Za-z0-9:\-_]+)\s+([A-Z][A-Za-z0-9:\-_]+)(?:\s*;.*)?$/;
-const BALANCE_RE = /^(\d{4}-\d{2}-\d{2})\s+balance\s+([A-Z][A-Za-z0-9:\-_]+)\s+([+\-]?\d+(?:\.\d+)?)\s+([A-Z][A-Z0-9.\-_]*)(?:\s*;.*)?$/;
+const OPEN_RE = /^(\d{4}-\d{2}-\d{2})\s+open\s+([A-Z][A-Za-z0-9:_-]+)(?:\s+([A-Z0-9,\s]+?))?(?:\s*;(.*))?$/;
+const CLOSE_RE = /^(\d{4}-\d{2}-\d{2})\s+close\s+([A-Z][A-Za-z0-9:_-]+)(?:\s*;.*)?$/;
+const PAD_RE = /^(\d{4}-\d{2}-\d{2})\s+pad\s+([A-Z][A-Za-z0-9:_-]+)\s+([A-Z][A-Za-z0-9:_-]+)(?:\s*;.*)?$/;
+const BALANCE_RE = /^(\d{4}-\d{2}-\d{2})\s+balance\s+([A-Z][A-Za-z0-9:_-]+)\s+([+-]?\d+(?:\.\d+)?)\s+([A-Z][A-Z0-9._-]*)(?:\s*;.*)?$/;
 const TX_HEADER_RE = /^(\d{4}-\d{2}-\d{2})\s+([*!]|txn)\s+(.*)$/;
-const META_RE = /^([a-zA-Z][a-zA-Z0-9\-_]*):\s+(.*)$/;
-const POSTING_RE = /^([A-Z][A-Za-z0-9:\-_]+)(?:\s+([+\-]?\d+(?:\.\d+)?)\s+([A-Z][A-Z0-9.\-_]*))?(?:\s+.*?)?$/;
+const META_RE = /^([a-zA-Z][a-zA-Z0-9_-]*):\s+(.*)$/;
+const POSTING_RE = /^([A-Z][A-Za-z0-9:_-]+)(?:\s+([+-]?\d+(?:\.\d+)?)\s+([A-Z][A-Z0-9._-]*))?(?:\s+.*?)?$/;
 
 export function normalizePath(p: string): string {
   const parts = p.replace(/\\/g, "/").split("/");

@@ -78,16 +78,21 @@ export class BeanSourceModal extends Modal {
       text: bi("保存修改", "Save"),
       cls: "bcs-btn bcs-btn-primary",
     });
-    saveBtn.addEventListener("click", async () => {
-      if (!this.textareaEl) return;
-      try {
-        await this.opts.saveFile(this.opts.filePath, this.textareaEl.value);
-        new Notice(bi(`已保存 ${this.opts.filePath}`, `Saved ${this.opts.filePath}`));
-        this.close();
-      } catch (err) {
-        new Notice(bi(`保存失败: ${(err as Error).message}`, `Save failed: ${(err as Error).message}`));
-      }
+    saveBtn.addEventListener("click", () => {
+      void this.saveFile();
     });
+  }
+
+  private async saveFile(): Promise<void> {
+    if (!this.textareaEl) return;
+    try {
+      await this.opts.saveFile(this.opts.filePath, this.textareaEl.value);
+      new Notice(bi(`已保存 ${this.opts.filePath}`, `Saved ${this.opts.filePath}`));
+      this.close();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      new Notice(bi(`保存失败: ${message}`, `Save failed: ${message}`));
+    }
   }
 
   onClose(): void {

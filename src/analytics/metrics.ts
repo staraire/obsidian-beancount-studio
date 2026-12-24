@@ -540,11 +540,12 @@ export function computeAnalytics(
     }));
 
   // Cumulative net worth history across months
-  const sortedNwMonths = Array.from(nwDeltaMap.keys()).sort();
+  const sortedNwDeltas = Array.from(nwDeltaMap.entries()).sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0
+  );
   let cumAssets = 0;
   let cumLiabs = 0;
-  const netWorthHistory: NetWorthPoint[] = sortedNwMonths.map((month) => {
-    const delta = nwDeltaMap.get(month)!;
+  const netWorthHistory: NetWorthPoint[] = sortedNwDeltas.map(([month, delta]) => {
     cumAssets += delta.assets;
     cumLiabs += delta.liabilities;
     return {

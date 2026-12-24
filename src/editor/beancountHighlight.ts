@@ -10,12 +10,12 @@ import { tags } from "@lezer/highlight";
 const KEYWORDS =
   /^(?:open|close|pad|balance|note|option|include|plugin|commodity|price|event|custom|query|document|pushtag|poptag|txn)\b/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}\b/;
-const ACCOUNT_RE = /^(?:Assets|Liabilities|Equity|Income|Expenses)(?::[A-Za-z0-9\-_]+)*/;
-const TAG_RE = /^#[A-Za-z0-9\-_./]+/;
-const LINK_RE = /^\^[A-Za-z0-9\-_./]+/;
-const NUMBER_RE = /^[+\-]?\d+(?:\.\d+)?/;
-const CURRENCY_RE = /^[A-Z][A-Z0-9.\-_]{1,10}\b/;
-const META_KEY_RE = /^[a-zA-Z][a-zA-Z0-9\-_]*:/;
+const ACCOUNT_RE = /^(?:Assets|Liabilities|Equity|Income|Expenses)(?::[A-Za-z0-9_-]+)*/;
+const TAG_RE = /^#[A-Za-z0-9_./-]+/;
+const LINK_RE = /^\^[A-Za-z0-9_./-]+/;
+const NUMBER_RE = /^[+-]?\d+(?:\.\d+)?/;
+const CURRENCY_RE = /^[A-Z][A-Z0-9._-]{1,10}\b/;
+const META_KEY_RE = /^[a-zA-Z][a-zA-Z0-9_-]*:/;
 
 const beancountStream = StreamLanguage.define({
   token(stream) {

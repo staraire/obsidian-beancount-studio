@@ -78,7 +78,6 @@ function expandAmortizations(
   defaultCurrency: string
 ): Transaction[] {
   const result: Transaction[] = [];
-  let synthIdx = 0;
 
   for (const tx of transactions) {
     let hasAmortize = false;
@@ -112,7 +111,6 @@ function expandAmortizations(
             : basePerMonth;
         allocated = round2(allocated + amt);
 
-        synthIdx += 1;
         syntheticEntries.push({
           id: `${tx.id}:amort:${k + 1}`,
           date: addMonths(spec.startDate, k),

@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.1] - 2026-12-24
+
+- Require Obsidian 1.7.2 for dashboard navigation and rename the dashboard command ID.
+- Address Obsidian Community review findings on desktop export types, event handlers, regular expressions, and CSS.
+- Attest build provenance for the released JavaScript and stylesheet.
+
+- 将最低支持版本提升至 Obsidian 1.7.2，以支持打开看板，并更新看板命令 ID。
+- 修复 Obsidian 社区审核指出的桌面导出类型、事件处理、正则表达式和 CSS 问题。
+- 为发布的 JavaScript 和样式表生成构建来源证明。
+
 ## [0.1.0] - 2026-12-24
 
 Initial public open-source release of **Beancount Studio** for Obsidian — **zero Python required**, Desktop & Mobile ready.
