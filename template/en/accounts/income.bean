@@ -1,7 +1,0 @@
-; Income accounts
-; Naming tip: Income:<Source>:<Subtype>
-
-2026-01-01 open Income:Salary ; Salary
-2026-01-01 open Income:Interest ; Deposit interest
-2026-01-01 open Income:Invest:PnL ; Investment gains
-2026-01-01 open Income:Other ; Other income

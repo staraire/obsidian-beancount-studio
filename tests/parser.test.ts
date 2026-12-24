@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import fs from "node:fs/promises";
-import path from "node:path";
+import { setLocale } from "../src/i18n";
 import { parseBeancountFile } from "../src/parser/beancountParser";
 import { buildLedgerData } from "../src/parser/ledgerEngine";
 import {
@@ -27,6 +26,7 @@ import {
 } from "../src/writer/beanWriter";
 import {
   getEntryFilePatternForPeriod,
+  getStarterLedgerFiles,
   normalizeMainFilePath,
   scaffoldLedger,
   type ScaffoldAdapter,
@@ -269,47 +269,47 @@ test("resolveEntryFilePath and beanWriter handle templates, markers, EOF append,
   );
 });
 
-for (const [dir, cardName, foodName] of [
-  ["template/en", "Sample debit card", "Food & dining"],
-  ["template/zh-CN", "示例储蓄卡", "餐饮"],
+for (const [locale, expectedCurrency, cardName, foodName] of [
+  ["en", "USD", "Sample debit card", "Food & dining"],
+  ["zh", "CNY", "示例储蓄卡", "餐饮"],
 ] as const) {
-  test(`parses starter ${dir}/main.bean from disk with 0 errors and valid conventions`, async () => {
-    const reader = async (relPath: string): Promise<string | null> => {
-      const abs = path.resolve(process.cwd(), relPath);
-      try {
-        return await fs.readFile(abs, "utf8");
-      } catch {
-        return null;
+  test(`parses generated ${locale} starter ledger with 0 errors and valid conventions`, async () => {
+    setLocale(locale);
+    try {
+      const files = getStarterLedgerFiles({ year: "2026", month: "01", period: "monthly" });
+      const reader = async (relPath: string): Promise<string | null> => files[relPath] ?? null;
+
+      const raw = await parseBeancountFile("main.bean", reader);
+      assert.equal(raw.errors.length, 0, JSON.stringify(raw.errors));
+
+      const kinds = new Set(Array.from(raw.accounts.values()).map((a) => a.kind));
+      for (const k of ["Assets", "Liabilities", "Equity", "Income", "Expenses"]) {
+        assert.ok(kinds.has(k as never), `Missing account kind: ${k}`);
       }
-    };
 
-    const raw = await parseBeancountFile(`${dir}/main.bean`, reader);
-    assert.equal(raw.errors.length, 0, JSON.stringify(raw.errors));
+      assert.equal(raw.accounts.get("Assets:Bank:CN:DemoBank:C0001")?.displayName, cardName);
+      assert.equal(raw.accounts.get("Expenses:Food")?.displayName, foodName);
 
-    const kinds = new Set(Array.from(raw.accounts.values()).map((a) => a.kind));
-    for (const k of ["Assets", "Liabilities", "Equity", "Income", "Expenses"]) {
-      assert.ok(kinds.has(k as never), `Missing account kind: ${k}`);
+      const ledger = buildLedgerData(raw, {
+        id: `starter-${locale}`,
+        name: "Starter",
+        mainFile: "main.bean",
+      });
+      assert.equal(ledger.operatingCurrency, expectedCurrency);
+      const analytics = computeAnalytics(ledger, {
+        period: "all",
+        selectedYear: 2026,
+        selectedMonth: "2026-01",
+        anomalyThreshold: 500,
+        anomalyMultiplier: 3,
+      });
+      assert.equal(analytics.netWorth, 0);
+      assert.equal(analytics.income, 0);
+      assert.equal(analytics.expense, 0);
+      assert.equal(analytics.reviewItems.length, 0);
+    } finally {
+      setLocale("en");
     }
-
-    assert.equal(raw.accounts.get("Assets:Bank:CN:DemoBank:C0001")?.displayName, cardName);
-    assert.equal(raw.accounts.get("Expenses:Food")?.displayName, foodName);
-
-    const ledger = buildLedgerData(raw, {
-      id: "template",
-      name: "Template",
-      mainFile: `${dir}/main.bean`,
-    });
-    const analytics = computeAnalytics(ledger, {
-      period: "all",
-      selectedYear: 2026,
-      selectedMonth: "2026-01",
-      anomalyThreshold: 500,
-      anomalyMultiplier: 3,
-    });
-    assert.equal(analytics.netWorth, 0);
-    assert.equal(analytics.income, 0);
-    assert.equal(analytics.expense, 0);
-    assert.equal(analytics.reviewItems.length, 0);
   });
 }
 
