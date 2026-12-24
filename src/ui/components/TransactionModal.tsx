@@ -27,6 +27,8 @@ interface TransactionModalOptions {
   accountAliases: Record<string, string>;
   templates: TransactionTemplate[];
   editTx?: Transaction;
+  prefillDraft?: TransactionDraft;
+  prefillHint?: string;
   initialTab?: TransactionModalTab;
   onSaveTransaction: (draft: TransactionDraft) => Promise<void>;
   onUpdateTransaction: (tx: Transaction, draft: TransactionDraft) => Promise<void>;
@@ -99,6 +101,8 @@ const TransactionModalContent: React.FC<ContentProps> = ({
   accountAliases,
   templates: initialTemplates,
   editTx,
+  prefillDraft,
+  prefillHint,
   initialTab = "tx",
   onSaveTransaction,
   onUpdateTransaction,
@@ -186,19 +190,41 @@ const TransactionModalContent: React.FC<ContentProps> = ({
   const [showPreview, setShowPreview] = useState(true);
 
   // Transaction state
-  const [txDate, setTxDate] = useState(editTx?.date || todayStr());
-  const [txFlag, setTxFlag] = useState<"*" | "!">(
-    editTx?.flag === "!" ? "!" : "*"
+  const [txDate, setTxDate] = useState(
+    editTx?.date || prefillDraft?.date || todayStr()
   );
-  const [payee, setPayee] = useState(editTx?.payee || "");
-  const [narration, setNarration] = useState(editTx?.narration || "");
-  const [tags, setTags] = useState<string[]>(editTx ? [...editTx.tags] : []);
-  const [links, setLinks] = useState<string[]>(editTx ? [...editTx.links] : []);
+  const [txFlag, setTxFlag] = useState<"*" | "!">(
+    editTx
+      ? editTx.flag === "!"
+        ? "!"
+        : "*"
+      : prefillDraft?.flag === "!"
+        ? "!"
+        : "*"
+  );
+  const [payee, setPayee] = useState(editTx?.payee ?? prefillDraft?.payee ?? "");
+  const [narration, setNarration] = useState(
+    editTx?.narration ?? prefillDraft?.narration ?? ""
+  );
+  const [tags, setTags] = useState<string[]>(
+    editTx ? [...editTx.tags] : prefillDraft ? [...prefillDraft.tags] : []
+  );
+  const [links, setLinks] = useState<string[]>(
+    editTx ? [...editTx.links] : prefillDraft ? [...prefillDraft.links] : []
+  );
   const [postings, setPostings] = useState<PostingDraft[]>(() => {
     if (editTx && editTx.postings.length > 0) {
       return editTx.postings.map((p) => ({
         account: p.account,
         amount: p.amount !== null ? String(p.amount) : "",
+        currency: p.currency || defaultCurrency,
+        comment: p.comment || "",
+      }));
+    }
+    if (prefillDraft && prefillDraft.postings.length > 0) {
+      return prefillDraft.postings.map((p) => ({
+        account: p.account,
+        amount: p.amount ?? "",
         currency: p.currency || defaultCurrency,
         comment: p.comment || "",
       }));
@@ -489,6 +515,12 @@ const TransactionModalContent: React.FC<ContentProps> = ({
           </span>
         )}
       </div>
+
+      {!isEdit && prefillHint && (
+        <div className="bcs-overview-alert info" style={{ marginBottom: 10 }}>
+          {prefillHint}
+        </div>
+      )}
 
       {!isEdit && (
         <div className="bcs-modal-tabs">

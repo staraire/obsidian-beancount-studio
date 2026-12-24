@@ -19,6 +19,7 @@ export interface SchedulesModalOptions {
   schedules: ScheduledTransaction[];
   onSaveSchedules: (schedules: ScheduledTransaction[]) => Promise<void>;
   onPostOccurrence: (occurrence: DueOccurrence) => Promise<void>;
+  onReviewAndPostOccurrence: (occurrence: DueOccurrence) => void;
   onSkipOccurrence: (occurrence: DueOccurrence) => Promise<void>;
 }
 
@@ -35,6 +36,7 @@ export class SchedulesModal extends Modal {
   private schedules: ScheduledTransaction[];
   private showAddForm = false;
   private editingId: string | null = null;
+  private confirmPostAll = false;
 
   constructor(app: App, opts: SchedulesModalOptions) {
     super(app);
@@ -87,10 +89,20 @@ export class SchedulesModal extends Modal {
     if (due.length > 1) {
       const postAllBtn = dueHeader.createEl("button", {
         cls: "bcs-btn bcs-btn-primary",
-        text: bi("全部入账", "Post All Due"),
+        text: this.confirmPostAll
+          ? bi(`确认批量入账 ${due.length} 笔？`, `Confirm Post All (${due.length})?`)
+          : bi("全部入账", "Post All Due"),
       });
       postAllBtn.type = "button";
       postAllBtn.addEventListener("click", () => {
+        if (!this.confirmPostAll) {
+          this.confirmPostAll = true;
+          postAllBtn.textContent = bi(
+            `确认批量入账 ${due.length} 笔？`,
+            `Confirm Post All (${due.length})?`
+          );
+          return;
+        }
         postAllBtn.disabled = true;
         void (async () => {
           try {
@@ -102,6 +114,7 @@ export class SchedulesModal extends Modal {
           } catch (err) {
             new Notice(String(err));
             postAllBtn.disabled = false;
+            this.confirmPostAll = false;
           }
         })();
       });
@@ -127,24 +140,12 @@ export class SchedulesModal extends Modal {
         const actions = row.createDiv({ cls: "bcs-btn-group" });
         const postBtn = actions.createEl("button", {
           cls: "bcs-btn bcs-btn-primary",
-          text: bi("入账", "Post"),
+          text: bi("确认入账", "Review & Post"),
         });
         postBtn.type = "button";
         postBtn.addEventListener("click", () => {
-          postBtn.disabled = true;
-          void (async () => {
-            try {
-              await this.opts.onPostOccurrence(occ);
-              this.schedules = this.schedules.map((s) =>
-                s.id === occ.schedule.id ? { ...s, nextDueDate: s.nextDueDate } : s
-              );
-              new Notice(bi(`已入账：${occ.schedule.name} (${occ.dueDate})`, `Posted: ${occ.schedule.name} (${occ.dueDate})`));
-              this.close();
-            } catch (err) {
-              new Notice(String(err));
-              postBtn.disabled = false;
-            }
-          })();
+          this.close();
+          this.opts.onReviewAndPostOccurrence(occ);
         });
         const skipBtn = actions.createEl("button", {
           cls: "bcs-btn",

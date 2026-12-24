@@ -14,6 +14,7 @@ export interface LedgerConfig {
   insertBeforeMarker?: string; // optional comment marker to insert new entries before
   defaultFromAccount?: string; // optional preferred source account for quick entry
   defaultToAccount?: string; // optional preferred destination account for quick entry
+  enableFavaDashboards?: boolean; // optional per-ledger fava-dashboards integration (off by default)
 }
 
 export interface PluginSettings {

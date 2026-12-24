@@ -41,6 +41,11 @@ import {
   type ScaffoldAdapter,
   type ScaffoldMode,
 } from "./scaffold/ledgerTemplate";
+import {
+  generateFavaDashboardsYaml,
+  toggleFavaDashboardDirectiveInMainBean,
+} from "./scaffold/favaDashboardTemplate";
+import { withFileLock } from "./writer/fileLock";
 import { BeancountStudioSettingTab, DEFAULT_SETTINGS } from "./settings";
 import {
   BeancountStudioView,
@@ -79,7 +84,7 @@ import {
   updateDegRuleInYaml,
   type DegRule,
 } from "./importer/degRules";
-import { bi, fallbackCurrency, setLocale } from "./i18n";
+import { bi, fallbackCurrency, getLocale, setLocale } from "./i18n";
 import type {
   AccountInfo,
   BalanceAssertionDraft,
@@ -1735,6 +1740,7 @@ export default class BeancountStudioPlugin extends Plugin {
       schedules: this.settings.scheduledTransactions ?? [],
       onSaveSchedules: (schedules) => this.saveScheduledTransactions(schedules),
       onPostOccurrence: (occ) => this.postScheduledOccurrence(occ),
+      onReviewAndPostOccurrence: (occ) => this.reviewAndPostScheduledOccurrence(occ),
       onSkipOccurrence: (occ) => this.skipScheduledOccurrence(occ),
     }).open();
   }
@@ -1747,10 +1753,10 @@ export default class BeancountStudioPlugin extends Plugin {
     this.notifyDataChanged();
   }
 
-  async postScheduledOccurrence(occ: DueOccurrence): Promise<void> {
+  reviewAndPostScheduledOccurrence(occ: DueOccurrence): void {
     if (!this.currentLedger) return;
     const s = occ.schedule;
-    await this.saveMultiTransaction({
+    const prefillDraft: TransactionDraft = {
       date: occ.dueDate,
       flag: s.flag,
       payee: s.payee,
@@ -1761,7 +1767,38 @@ export default class BeancountStudioPlugin extends Plugin {
         { account: s.toAccount, amount: s.amount.toFixed(2), currency: s.currency },
         { account: s.fromAccount, amount: (-s.amount).toFixed(2), currency: s.currency },
       ],
+    };
+    this.openTransactionModal(undefined, "tx", {
+      prefillDraft,
+      prefillHint: bi(
+        `确认计划交易「${s.name}」（到期日 ${occ.dueDate}）—— 若续费金额或账户有变动，可直接修改后写入；写入后自动推进下次到期日。`,
+        `Confirm scheduled "${s.name}" (due ${occ.dueDate}) — adjust amount or accounts if needed before saving; next due date advances on save.`
+      ),
+      onSaveOverride: async (confirmedDraft) => {
+        await this.postScheduledOccurrence(occ, confirmedDraft);
+      },
     });
+  }
+
+  async postScheduledOccurrence(
+    occ: DueOccurrence,
+    draftOverride?: TransactionDraft
+  ): Promise<void> {
+    if (!this.currentLedger) return;
+    const s = occ.schedule;
+    const draft: TransactionDraft = draftOverride ?? {
+      date: occ.dueDate,
+      flag: s.flag,
+      payee: s.payee,
+      narration: s.narration,
+      tags: [...(s.tags || [])],
+      links: [],
+      postings: [
+        { account: s.toAccount, amount: s.amount.toFixed(2), currency: s.currency },
+        { account: s.fromAccount, amount: (-s.amount).toFixed(2), currency: s.currency },
+      ],
+    };
+    await this.saveMultiTransaction(draft);
     const list = this.settings.scheduledTransactions ?? [];
     this.settings.scheduledTransactions = list.map((item) =>
       item.id === s.id ? applyPostOccurrence(item, occ.dueDate) : item
@@ -1795,30 +1832,16 @@ export default class BeancountStudioPlugin extends Plugin {
       onDeleteTemplate: (id) => this.deleteTemplate(id),
       onPostNow: (draft) => this.saveMultiTransaction(draft),
       onOpenInEditor: (tpl) => {
-        const draftTx: Transaction = {
-          id: `tpl-preview-${tpl.id}`,
+        const prefillDraft: TransactionDraft = {
           date: new Date().toISOString().slice(0, 10),
           flag: tpl.flag,
           payee: tpl.payee,
           narration: tpl.narration,
           tags: [...(tpl.tags || [])],
           links: [...(tpl.links || [])],
-          meta: {},
-          postings: tpl.postings.map((p, i) => ({
-            account: p.account,
-            amount:
-              p.amount !== undefined && p.amount !== "" && Number.isFinite(Number(p.amount))
-                ? Number(p.amount)
-                : null,
-            currency: p.currency ?? null,
-            lineNumber: i + 1,
-            meta: {},
-          })),
-          filePath: "",
-          startLine: 0,
-          endLine: 0,
+          postings: tpl.postings.map((p) => ({ ...p })),
         };
-        this.openTransactionModal(draftTx, "tx");
+        this.openTransactionModal(undefined, "tx", { prefillDraft });
       },
     }).open();
   }
@@ -1842,7 +1865,12 @@ export default class BeancountStudioPlugin extends Plugin {
 
   openTransactionModal(
     editTx?: Transaction,
-    initialTab: TransactionModalTab = "tx"
+    initialTab: TransactionModalTab = "tx",
+    options?: {
+      prefillDraft?: TransactionDraft;
+      prefillHint?: string;
+      onSaveOverride?: (draft: TransactionDraft) => Promise<void>;
+    }
   ): void {
     if (!this.currentLedger) {
       new Notice(bi("请先打开 Beancount Studio 并加载账本", "Please open Beancount Studio and load a ledger first"));
@@ -1854,8 +1882,11 @@ export default class BeancountStudioPlugin extends Plugin {
       accountAliases: this.settings.accountAliases,
       templates: this.getTemplatesForLedger(ledger.config.id),
       editTx,
+      prefillDraft: options?.prefillDraft,
+      prefillHint: options?.prefillHint,
       initialTab,
-      onSaveTransaction: (draft) => this.saveMultiTransaction(draft),
+      onSaveTransaction:
+        options?.onSaveOverride ?? ((draft) => this.saveMultiTransaction(draft)),
       onUpdateTransaction: (tx, draft) => this.updateFullTransaction(tx, draft),
       onDeleteTransaction: (tx) => this.deleteTransactionEntry(tx),
       onSaveBalance: (draft) => this.saveBalanceAssertion(draft),
@@ -2018,6 +2049,107 @@ export default class BeancountStudioPlugin extends Plugin {
     );
     await this.saveSettings();
     new Notice(bi("已删除模板", "Deleted template"));
+  }
+
+  async setLedgerFavaDashboards(
+    ledgerId: string,
+    enabled: boolean
+  ): Promise<void> {
+    const config = this.settings.ledgers.find((l) => l.id === ledgerId);
+    if (!config) return;
+    config.enableFavaDashboards = enabled;
+    await this.saveSettings();
+
+    if (!config.mainFile.trim()) {
+      new Notice(
+        bi(
+          "请先配置账本路径 / main.bean 后再生成模板",
+          "Please set Ledger path / main.bean first"
+        )
+      );
+      return;
+    }
+
+    const mainFile = normalizeMainFilePath(config.mainFile);
+    const dir = dirname(mainFile);
+    const dashboardsPath = dir ? `${dir}/dashboards.yaml` : "dashboards.yaml";
+    const adapter = this.app.vault.adapter;
+
+    if (await adapter.exists(mainFile)) {
+      await withFileLock(mainFile, async () => {
+        const raw = await adapter.read(mainFile);
+        const res = toggleFavaDashboardDirectiveInMainBean(raw, enabled);
+        if (res.changed) {
+          await adapter.write(mainFile, res.content);
+        }
+      });
+    }
+
+    if (enabled) {
+      if (!(await adapter.exists(dashboardsPath))) {
+        const ccy =
+          (this.currentLedger?.config.id === ledgerId
+            ? this.currentLedger.operatingCurrency
+            : "") ||
+          this.settings.defaultCurrency ||
+          fallbackCurrency();
+        const yaml = generateFavaDashboardsYaml({
+          currency: ccy,
+          locale: getLocale(),
+        });
+        await adapter.write(dashboardsPath, yaml);
+      }
+      new Notice(
+        bi(
+          `已启用 Fava Dashboard 模板：${dashboardsPath}（需安装 pip install fava-dashboards）`,
+          `Enabled Fava Dashboards: ${dashboardsPath} (requires pip install fava-dashboards)`
+        )
+      );
+    } else {
+      new Notice(
+        bi(
+          "已在 main.bean 中停用 fava_dashboards（保留 dashboards.yaml）",
+          "Disabled fava_dashboards in main.bean (kept dashboards.yaml)"
+        )
+      );
+    }
+
+    if (this.settings.activeLedgerId === ledgerId) {
+      await this.reloadLedger();
+    }
+  }
+
+  async regenerateFavaDashboards(ledgerId: string): Promise<void> {
+    const config = this.settings.ledgers.find((l) => l.id === ledgerId);
+    if (!config || !config.mainFile.trim()) {
+      new Notice(
+        bi(
+          "请先配置账本路径 / main.bean",
+          "Please set Ledger path / main.bean first"
+        )
+      );
+      return;
+    }
+    const mainFile = normalizeMainFilePath(config.mainFile);
+    const dir = dirname(mainFile);
+    const dashboardsPath = dir ? `${dir}/dashboards.yaml` : "dashboards.yaml";
+    const ccy =
+      (this.currentLedger?.config.id === ledgerId
+        ? this.currentLedger.operatingCurrency
+        : "") ||
+      this.settings.defaultCurrency ||
+      fallbackCurrency();
+    const yaml = generateFavaDashboardsYaml({
+      currency: ccy,
+      locale: getLocale(),
+    });
+    await this.app.vault.adapter.write(dashboardsPath, yaml);
+    new Notice(
+      bi(
+        `已重新生成 Fava Dashboard 模板：${dashboardsPath}`,
+        `Regenerated Fava Dashboards template: ${dashboardsPath}`
+      )
+    );
   }
 
   openSourceAtLine(tx: Transaction): void {
