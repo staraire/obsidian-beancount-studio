@@ -40,7 +40,7 @@
 - **Native CodeMirror 6 `.bean` Editor** — Open `.bean` / `.beancount` files directly in Obsidian with syntax highlighting, account/directive autocomplete, column-aligned formatting, and live diagnostics.
 - **Offline HTML / PDF Financial Reports** — Self-contained A4 reports with inline SVG charts, automated insights, privacy masking, and silent desktop PDF export (Electron `printToPDF` with headless Edge/Chrome fallback).
 - **4-Style Annual Spending Poster Exporter** — Generate shareable long-image recaps with live preview, privacy masking, and true 2x Retina PNG export:
-  1. **Editorial Paper** — Warm paper data-journalism story with a 365-day sunburst and 6 spending规律 charts.
+  1. **Editorial Paper** — Warm paper data-journalism story with a 365-day sunburst and 6 spending-pattern charts.
   2. **Neon Vinyl** — Dark Wrapped-style replay with Spotlight Brand, brand footprints, and late-night memories.
   3. **Thermal Receipt** — Monospace retro check with torn zigzag edges, itemized totals, and dynamic SVG barcode.
   4. **Sunny Bento** — Warm apricot wealth yearbook with savings-rate gauge, donut mix, and income-vs-expense area chart.
