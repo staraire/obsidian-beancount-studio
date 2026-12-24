@@ -134,7 +134,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "open-beancount-studio",
-      name: bi("打开 Beancount Studio 看板", "Open Beancount Studio Dashboard"),
+      name: bi("打开 Beancount Studio 看板", "Open dashboard"),
       callback: () => {
         void this.activateView();
       },
@@ -142,7 +142,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "quick-add-transaction",
-      name: bi("快速记一笔（写入 .bean）", "Quick Add Transaction"),
+      name: bi("快速记一笔（写入 .bean）", "Quick add transaction"),
       callback: () => {
         this.openQuickEntry();
       },
@@ -150,7 +150,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "quick-add-balance",
-      name: bi("快速添加余额断言 (balance)", "Quick Add Balance Assertion"),
+      name: bi("快速添加余额断言 (balance)", "Quick add balance assertion"),
       callback: () => {
         this.openTransactionModal(undefined, "balance");
       },
@@ -158,7 +158,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "quick-add-note",
-      name: bi("快速添加账户备注 (note)", "Quick Add Account Note"),
+      name: bi("快速添加账户备注 (note)", "Quick add account note"),
       callback: () => {
         this.openTransactionModal(undefined, "note");
       },
@@ -166,7 +166,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "import-csv-statements",
-      name: bi("导入账单 CSV（微信 / 支付宝 / 银行）", "Import CSV Statements"),
+      name: bi("导入账单 CSV（微信 / 支付宝 / 银行）", "Import CSV statements"),
       callback: () => {
         this.openImportCsvModal();
       },
@@ -174,7 +174,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "export-html-pdf-report",
-      name: bi("导出财务报告（HTML / PDF）", "Export Report / Annual Poster"),
+      name: bi("导出财务报告（HTML / PDF）", "Export report or annual poster"),
       callback: () => {
         this.openExportReportModal();
       },
@@ -182,7 +182,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "run-onboarding-wizard",
-      name: bi("运行初始化向导（快速配置账本）", "Run Setup Wizard"),
+      name: bi("运行初始化向导（快速配置账本）", "Run setup wizard"),
       callback: () => {
         this.openOnboardingWizard();
       },
@@ -190,7 +190,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "format-beancount-file",
-      name: bi("格式化当前 .bean 文件", "Format Current .bean File"),
+      name: bi("格式化当前 .bean 文件", "Format current .bean file"),
       checkCallback: (checking) => {
         const view = this.app.workspace.getActiveViewOfType(BeancountFileView);
         if (!view) return false;
@@ -205,7 +205,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     this.addCommand({
       id: "launch-fava-dashboard",
-      name: bi("启动 Fava Dashboard（桌面端）", "Launch Fava Dashboard (Desktop)"),
+      name: bi("启动 Fava Dashboard（桌面端）", "Launch Fava dashboard (desktop)"),
       callback: () => {
         void this.launchFava();
       },
@@ -355,7 +355,7 @@ export default class BeancountStudioPlugin extends Plugin {
         (l) => l.id === (ledgerId ?? this.settings.activeLedgerId)
       ) || this.settings.ledgers[0];
     if (!config || !config.mainFile.trim()) {
-      new Notice("请先填写账本文件夹或 main.bean 路径");
+      new Notice(bi("请先填写账本文件夹或 main.bean 路径", "Please enter a ledger folder or main.bean path"));
       return false;
     }
 
@@ -375,18 +375,18 @@ export default class BeancountStudioPlugin extends Plugin {
     );
 
     if (res.created) {
-      const label = mode === "demo" ? "一年示例账本" : "标准空白账本";
-      new Notice(`已生成${label}（${res.createdFiles.length} 个文件）`);
+      const label = mode === "demo" ? bi("一年示例账本", "1-year demo ledger") : bi("标准空白账本", "blank ledger");
+      new Notice(bi(`已生成${label}（${res.createdFiles.length} 个文件）`, `Created ${label} (${res.createdFiles.length} files)`));
       await this.reloadLedger();
       return true;
     }
 
     if (res.reason === "dir-not-empty") {
-      new Notice("目标文件夹非空，未覆盖现有文件");
+      new Notice(bi("目标文件夹非空，未覆盖现有文件", "Target folder is not empty; existing files were not overwritten"));
     } else if (res.reason === "vault-root-not-allowed") {
-      new Notice("请指定一个子文件夹（例如 Finances/Ledger），不要直接指向 Vault 根目录");
+      new Notice(bi("请指定一个子文件夹（例如 Finances/Ledger），不要直接指向 Vault 根目录", "Please choose a subfolder (e.g. Finances/Ledger) instead of the vault root"));
     } else if (res.reason === "main-exists") {
-      new Notice("main.bean 已存在，直接加载现有账本");
+      new Notice(bi("main.bean 已存在，直接加载现有账本", "main.bean already exists; loading existing ledger"));
       await this.reloadLedger();
     }
     return false;
@@ -395,7 +395,7 @@ export default class BeancountStudioPlugin extends Plugin {
   async createDemoLedgerAtPath(folderPath: string): Promise<boolean> {
     const rawPath = folderPath.trim();
     if (!rawPath) {
-      new Notice("请先输入示例账本的生成路径（例如 Finances/Demo）");
+      new Notice(bi("请先输入示例账本的生成路径（例如 Finances/Demo）", "Please enter a folder path for the demo ledger (e.g. Finances/Demo)"));
       return false;
     }
     const normalizedMain = normalizeMainFilePath(rawPath);
@@ -412,11 +412,11 @@ export default class BeancountStudioPlugin extends Plugin {
 
     if (!res.created) {
       if (res.reason === "dir-not-empty") {
-        new Notice("目标文件夹非空，请换一个空目录或新目录名");
+        new Notice(bi("目标文件夹非空，请换一个空目录或新目录名", "Target folder is not empty; please pick an empty or new folder"));
       } else if (res.reason === "vault-root-not-allowed") {
-        new Notice("请指定一个子文件夹（例如 Finances/Demo），不要直接指向 Vault 根目录");
+        new Notice(bi("请指定一个子文件夹（例如 Finances/Demo），不要直接指向 Vault 根目录", "Please choose a subfolder (e.g. Finances/Demo) instead of the vault root"));
       } else if (res.reason === "main-exists") {
-        new Notice("该路径已存在 main.bean，未覆盖现有文件");
+        new Notice(bi("该路径已存在 main.bean，未覆盖现有文件", "main.bean already exists at that path; nothing was overwritten"));
       }
       return false;
     }
@@ -427,7 +427,7 @@ export default class BeancountStudioPlugin extends Plugin {
     if (!existing) {
       existing = {
         id: `demo-${Date.now()}`,
-        name: "示例账本 (Demo)",
+        name: bi("示例账本 (Demo)", "Demo Ledger"),
         mainFile: normalizedMain,
         entryFilePattern: "bills/{YYYY}/{YYYY}{MM}.bean",
         insertBeforeMarker: "; === Reconciliation ===",
@@ -438,7 +438,7 @@ export default class BeancountStudioPlugin extends Plugin {
     }
     this.settings.activeLedgerId = existing.id;
     await this.saveSettings();
-    new Notice(`已生成完整一年示例账本（${res.createdFiles.length} 个文件）`);
+    new Notice(bi(`已生成完整一年示例账本（${res.createdFiles.length} 个文件）`, `Created 1-year demo ledger (${res.createdFiles.length} files)`));
     await this.reloadLedger();
     return true;
   }
@@ -524,9 +524,9 @@ export default class BeancountStudioPlugin extends Plugin {
       }
     }
     if (created > 0) {
-      new Notice(`已初始化 ${created} 个导入规则文件（${rulesDir}/）`);
+      new Notice(bi(`已初始化 ${created} 个导入规则文件（${rulesDir}/）`, `Initialized ${created} rule file(s) in ${rulesDir}/`));
     } else {
-      new Notice(`导入规则文件已存在（${rulesDir}/）`);
+      new Notice(bi(`导入规则文件已存在（${rulesDir}/）`, `Import rule files already exist in ${rulesDir}/`));
     }
     return this.listLedgerRuleFiles(mainFile);
   }
@@ -537,7 +537,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
   async saveRuleFile(yamlPath: string, content: string): Promise<void> {
     await this.app.vault.adapter.write(yamlPath, content);
-    new Notice(`已保存规则文件 ${yamlPath}`);
+    new Notice(bi(`已保存规则文件 ${yamlPath}`, `Saved rule file ${yamlPath}`));
   }
 
   openRuleFile(yamlPath: string): void {
@@ -554,7 +554,7 @@ export default class BeancountStudioPlugin extends Plugin {
     const prev = await adapter.read(yamlPath);
     const next = appendDegRuleToYaml(prev, rule);
     await adapter.write(yamlPath, next);
-    new Notice(`已将规则写入 ${yamlPath}`);
+    new Notice(bi(`已将规则写入 ${yamlPath}`, `Added rule to ${yamlPath}`));
   }
 
   async updateRuleInYamlFile(
@@ -566,7 +566,7 @@ export default class BeancountStudioPlugin extends Plugin {
     const prev = await adapter.read(yamlPath);
     const next = updateDegRuleInYaml(prev, ruleIndex, rule);
     await adapter.write(yamlPath, next);
-    new Notice(`已更新 ${yamlPath} 中的规则`);
+    new Notice(bi(`已更新 ${yamlPath} 中的规则`, `Updated rule in ${yamlPath}`));
   }
 
   async removeRuleFromYamlFile(
@@ -577,7 +577,7 @@ export default class BeancountStudioPlugin extends Plugin {
     const prev = await adapter.read(yamlPath);
     const next = removeDegRuleFromYaml(prev, ruleIndex);
     await adapter.write(yamlPath, next);
-    new Notice(`已从 ${yamlPath} 删除规则`);
+    new Notice(bi(`已从 ${yamlPath} 删除规则`, `Removed rule from ${yamlPath}`));
   }
 
   async saveHtmlReportToLedger(
@@ -585,7 +585,7 @@ export default class BeancountStudioPlugin extends Plugin {
     fileName: string
   ): Promise<string> {
     if (!this.currentLedger) {
-      throw new Error("未加载账本");
+      throw new Error(bi("未加载账本", "No ledger loaded"));
     }
     const adapter = this.app.vault.adapter;
     const rootDir = dirname(
@@ -597,7 +597,7 @@ export default class BeancountStudioPlugin extends Plugin {
     }
     const targetPath = `${reportsDir}/${fileName}`;
     await adapter.write(targetPath, html);
-    new Notice(`已导出报告至 ${targetPath}`);
+    new Notice(bi(`已导出报告至 ${targetPath}`, `Exported report to ${targetPath}`));
 
     if (Platform.isDesktopApp && adapter instanceof FileSystemAdapter) {
       try {
@@ -624,12 +624,12 @@ export default class BeancountStudioPlugin extends Plugin {
     pdfFileName: string
   ): Promise<string> {
     if (!this.currentLedger) {
-      throw new Error("未加载账本");
+      throw new Error(bi("未加载账本", "No ledger loaded"));
     }
     const adapter = this.app.vault.adapter;
     if (!Platform.isDesktopApp || !(adapter instanceof FileSystemAdapter)) {
-      new Notice("移动端暂不支持直接生成 PDF，请使用「导出 HTML」");
-      throw new Error("当前平台不支持直接生成 PDF");
+      new Notice(bi("移动端暂不支持直接生成 PDF，请使用「导出 HTML」", "Direct PDF export is desktop-only; please use Export HTML"));
+      throw new Error(bi("当前平台不支持直接生成 PDF", "Direct PDF export is not supported on this platform"));
     }
 
     const rootDir = dirname(
@@ -648,7 +648,7 @@ export default class BeancountStudioPlugin extends Plugin {
       }
     ).require;
     if (!req) {
-      throw new Error("无法访问桌面端导出接口");
+      throw new Error(bi("无法访问桌面端导出接口", "Desktop export API is unavailable"));
     }
 
     const fs = req("fs") as typeof import("fs");
@@ -715,7 +715,7 @@ export default class BeancountStudioPlugin extends Plugin {
         const browserPath = candidates.find((p) => fs.existsSync(p));
         if (!browserPath) {
           throw new Error(
-            "未检测到 Edge / Chrome，无法直接生成 PDF，请改用「导出 HTML」"
+            bi("未检测到 Edge / Chrome，无法直接生成 PDF，请改用「导出 HTML」", "Edge/Chrome not found for PDF export; please use Export HTML")
           );
         }
         const fileUrl = urlMod.pathToFileURL(tmpHtmlPath).href;
@@ -740,10 +740,10 @@ export default class BeancountStudioPlugin extends Plugin {
       }
 
       if (!exported || !fs.existsSync(absPdfPath) || fs.statSync(absPdfPath).size === 0) {
-        throw new Error("PDF 文件生成失败或为空");
+        throw new Error(bi("PDF 文件生成失败或为空", "Generated PDF is empty or failed"));
       }
 
-      new Notice(`已导出 PDF 至 ${targetPath}`);
+      new Notice(bi(`已导出 PDF 至 ${targetPath}`, `Exported PDF to ${targetPath}`));
       try {
         const electronMod = req("electron");
         if (electronMod?.shell?.openPath) {
@@ -769,12 +769,12 @@ export default class BeancountStudioPlugin extends Plugin {
     estimatedHeight: number
   ): Promise<string> {
     if (!this.currentLedger) {
-      throw new Error("未加载账本");
+      throw new Error(bi("未加载账本", "No ledger loaded"));
     }
     const adapter = this.app.vault.adapter;
     if (!Platform.isDesktopApp || !(adapter instanceof FileSystemAdapter)) {
-      new Notice("移动端暂不支持直接生成 PNG，请使用「导出海报 HTML」");
-      throw new Error("当前平台不支持直接生成 PNG");
+      new Notice(bi("移动端暂不支持直接生成 PNG，请使用「导出海报 HTML」", "Direct PNG export is desktop-only; please use Export HTML"));
+      throw new Error(bi("当前平台不支持直接生成 PNG", "Direct PNG export is not supported on this platform"));
     }
 
     const rootDir = dirname(
@@ -793,7 +793,7 @@ export default class BeancountStudioPlugin extends Plugin {
       }
     ).require;
     if (!req) {
-      throw new Error("无法访问桌面端导出接口");
+      throw new Error(bi("无法访问桌面端导出接口", "Desktop export API is unavailable"));
     }
 
     const fs = req("fs") as typeof import("fs");
@@ -916,12 +916,12 @@ export default class BeancountStudioPlugin extends Plugin {
       if (!exported || !fs.existsSync(absPngPath) || fs.statSync(absPngPath).size === 0) {
         throw new Error(
           browserPath
-            ? "PNG 海报生成失败或为空"
-            : "未检测到 Edge / Chrome，无法直接生成 PNG，请改用「导出海报 HTML」"
+            ? bi("PNG 海报生成失败或为空", "Generated PNG poster is empty or failed")
+            : bi("未检测到 Edge / Chrome，无法直接生成 PNG，请改用「导出海报 HTML」", "Edge/Chrome not found for PNG export; please use Export HTML")
         );
       }
 
-      new Notice(`已导出高清海报 PNG 至 ${targetPath}`);
+      new Notice(bi(`已导出高清海报 PNG 至 ${targetPath}`, `Exported poster PNG to ${targetPath}`));
       try {
         const electronMod = req("electron");
         if (electronMod?.shell?.openPath) {
@@ -946,7 +946,7 @@ export default class BeancountStudioPlugin extends Plugin {
     selectedMonth: string;
   }): void {
     if (!this.currentLedger) {
-      new Notice("请先打开 Beancount Studio 并加载账本");
+      new Notice(bi("请先打开 Beancount Studio 并加载账本", "Please open Beancount Studio and load a ledger first"));
       return;
     }
     const ledger = this.currentLedger;
@@ -983,7 +983,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
   openImportCsvModal(): void {
     if (!this.currentLedger) {
-      new Notice("请先打开 Beancount Studio 并加载账本");
+      new Notice(bi("请先打开 Beancount Studio 并加载账本", "Please open Beancount Studio and load a ledger first"));
       return;
     }
     const mainFile = this.currentLedger.config.mainFile;
@@ -1027,7 +1027,7 @@ export default class BeancountStudioPlugin extends Plugin {
       if (this.undoStack.length > 20) this.undoStack.shift();
     }
     new Notice(
-      `已导入 ${res.count} 笔交易至 ${res.writtenFiles.length} 个文件（可在审核页撤销）`
+      bi(`已导入 ${res.count} 笔交易至 ${res.writtenFiles.length} 个文件（可在审核页撤销）`, `Imported ${res.count} transactions into ${res.writtenFiles.length} file(s) (undo available in Review)`)
     );
     await this.reloadLedger();
   }
@@ -1059,11 +1059,11 @@ export default class BeancountStudioPlugin extends Plugin {
     if (params.mode === "existing") {
       const mainFile = normalizeMainFilePath(params.existingMainFile);
       if (!mainFile) {
-        return { ok: false, error: "请输入有效的账本文件路径" };
+        return { ok: false, error: bi("请输入有效的账本文件路径", "Please enter a valid ledger file path") };
       }
       const exists = await this.app.vault.adapter.exists(mainFile);
       if (!exists) {
-        return { ok: false, error: `未找到文件：${mainFile}` };
+        return { ok: false, error: bi(`未找到文件：${mainFile}`, `File not found: ${mainFile}`) };
       }
 
       let profile = this.settings.ledgers.find(
@@ -1098,7 +1098,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     const normalizedMain = normalizeMainFilePath(params.folderPath);
     if (!normalizedMain) {
-      return { ok: false, error: "请输入有效的文件夹路径" };
+      return { ok: false, error: bi("请输入有效的文件夹路径", "Please enter a valid folder path") };
     }
 
     this.suppressWatcherUntil = Date.now() + 2000;
@@ -1113,22 +1113,22 @@ export default class BeancountStudioPlugin extends Plugin {
       if (res.reason === "dir-not-empty") {
         return {
           ok: false,
-          error: "目标文件夹非空，请换一个空目录或新目录名",
+          error: bi("目标文件夹非空，请换一个空目录或新目录名", "Target folder is not empty; please pick an empty or new folder"),
         };
       }
       if (res.reason === "vault-root-not-allowed") {
         return {
           ok: false,
-          error: "请指定子文件夹（例如 Finances/Ledger），不要直接指向 Vault 根目录",
+          error: bi("请指定子文件夹（例如 Finances/Ledger），不要直接指向 Vault 根目录", "Please choose a subfolder (e.g. Finances/Ledger) instead of the vault root"),
         };
       }
       if (res.reason === "main-exists") {
         return {
           ok: false,
-          error: `该路径已存在 ${normalizedMain}，如需连接请选择「连接已有账本」`,
+          error: bi(`该路径已存在 ${normalizedMain}，如需连接请选择「连接已有账本」`, `${normalizedMain} already exists there; use Connect Existing Ledger instead`),
         };
       }
-      return { ok: false, error: "创建账本失败" };
+      return { ok: false, error: bi("创建账本失败", "Failed to create ledger") };
     }
 
     let profile = this.settings.ledgers.find(
@@ -1165,7 +1165,7 @@ export default class BeancountStudioPlugin extends Plugin {
     await this.saveSettings();
     await this.reloadLedger();
     new Notice(
-      `已创建${params.mode === "demo" ? "示例账本" : "空白标准账本"}（${res.createdFiles.length} 个文件）`
+      bi(`已创建${params.mode === "demo" ? "示例账本" : "空白标准账本"}（${res.createdFiles.length} 个文件）`, `Created ${params.mode === "demo" ? "demo ledger" : "blank ledger"} (${res.createdFiles.length} files)`)
     );
 
     return {
@@ -1196,25 +1196,25 @@ export default class BeancountStudioPlugin extends Plugin {
 
   async launchFava(): Promise<void> {
     if (!Platform.isDesktopApp) {
-      new Notice("Fava 仅支持在 Obsidian 桌面端启动");
+      new Notice(bi("Fava 仅支持在 Obsidian 桌面端启动", "Fava can only be launched on Obsidian Desktop"));
       return;
     }
     const adapter = this.app.vault.adapter;
     if (!(adapter instanceof FileSystemAdapter)) {
-      new Notice("当前 Vault 适配器不支持本地路径");
+      new Notice(bi("当前 Vault 适配器不支持本地路径", "Current vault adapter does not expose local filesystem paths"));
       return;
     }
     const config =
       this.settings.ledgers.find((l) => l.id === this.settings.activeLedgerId) ||
       this.settings.ledgers[0];
     if (!config || !config.mainFile.trim()) {
-      new Notice("请先配置有效的账本 main.bean 路径");
+      new Notice(bi("请先配置有效的账本 main.bean 路径", "Please configure a valid main.bean ledger path first"));
       return;
     }
 
     const mainFile = normalizeMainFilePath(config.mainFile);
     if (!(await adapter.exists(mainFile))) {
-      new Notice(`未找到文件: ${mainFile}`);
+      new Notice(bi(`未找到文件: ${mainFile}`, `File not found: ${mainFile}`));
       return;
     }
 
@@ -1236,7 +1236,7 @@ export default class BeancountStudioPlugin extends Plugin {
 
     const req = (window as unknown as { require?: (id: string) => unknown }).require;
     if (!req) {
-      new Notice("当前环境不支持启动本地进程");
+      new Notice(bi("当前环境不支持启动本地进程", "Spawning local processes is not supported in this environment"));
       return;
     }
 
@@ -1352,7 +1352,7 @@ export default class BeancountStudioPlugin extends Plugin {
         this.favaRunning = false;
         this.favaLedgerPath = null;
         this.notifyDataChanged();
-        new Notice(`启动 Fava 失败: ${(err as Error)?.message || String(err)}`);
+        new Notice(bi(`启动 Fava 失败: ${(err as Error)?.message || String(err)}`, `Failed to launch Fava: ${(err as Error)?.message || String(err)}`));
       });
 
       proc.on("exit", (code: unknown) => {
@@ -1370,13 +1370,19 @@ export default class BeancountStudioPlugin extends Plugin {
             decoded.toLowerCase().includes("command not found");
           if (missingCmd) {
             new Notice(
-              "未找到 Fava 命令：请先安装（pip install fava）或在「设置 → 通用与提醒 → Fava 启动命令」中填写完整路径",
+              bi(
+                "未找到 Fava 命令：请先安装（pip install fava）或在「设置 → 通用与提醒 → Fava 启动命令」中填写完整路径",
+                "Fava command not found: install it (pip install fava) or set the full path in Settings -> General & Alerts -> Fava command"
+              ),
               8000
             );
           } else {
             const detail = decoded.split(/\r?\n/).slice(-2).join(" ");
             new Notice(
-              `Fava 已退出 (code ${String(code)})${detail ? `: ${detail}` : ""}`,
+              bi(
+                `Fava 已退出 (code ${String(code)})${detail ? `: ${detail}` : ""}`,
+                `Fava exited (code ${String(code)})${detail ? `: ${detail}` : ""}`
+              ),
               8000
             );
           }
@@ -1386,7 +1392,7 @@ export default class BeancountStudioPlugin extends Plugin {
       window.setTimeout(() => {
         if (this.favaRunning && this.favaLedgerPath === absMain) {
           window.open(url, "_blank");
-          new Notice(`Fava Dashboard 已启动: ${url}`);
+          new Notice(bi(`Fava Dashboard 已启动: ${url}`, `Fava started: ${url}`));
         }
       }, 1200);
     } catch (err) {
@@ -1394,7 +1400,7 @@ export default class BeancountStudioPlugin extends Plugin {
       this.favaRunning = false;
       this.favaLedgerPath = null;
       this.notifyDataChanged();
-      new Notice(`启动 Fava 失败: ${(err as Error).message}`);
+      new Notice(bi(`启动 Fava 失败: ${(err as Error).message}`, `Failed to launch Fava: ${(err as Error).message}`));
     }
   }
 
@@ -1473,7 +1479,7 @@ export default class BeancountStudioPlugin extends Plugin {
     }
 
     if (!silent) {
-      new Notice("已停止 Fava 服务");
+      new Notice(bi("已停止 Fava 服务", "Stopped Fava server"));
     }
     this.notifyDataChanged();
   }
@@ -1490,7 +1496,7 @@ export default class BeancountStudioPlugin extends Plugin {
       this.settings.ledgers.find((l) => l.id === this.settings.activeLedgerId) ||
       this.settings.ledgers[0];
     if (!config || !config.mainFile.trim()) {
-      this.lastError = "请先在插件设置中配置有效的账本文件夹或 main.bean 路径";
+      this.lastError = bi("请先在插件设置中配置有效的账本文件夹或 main.bean 路径", "Please configure a valid ledger folder or main.bean path in settings");
       this.notifyDataChanged();
       return;
     }
@@ -1510,7 +1516,7 @@ export default class BeancountStudioPlugin extends Plugin {
       const mainExists = await adapter.exists(normalizedMain);
       if (!mainExists) {
         this.currentLedger = null;
-        this.lastError = `未找到文件: ${normalizedMain}（可在下方或设置中点击「初始化空白账本」）`;
+        this.lastError = bi(`未找到文件: ${normalizedMain}（可在下方或设置中点击「初始化空白账本」）`, `File not found: ${normalizedMain} (click Initialize Blank Ledger below or in settings)`);
         return;
       }
 
@@ -1547,7 +1553,7 @@ export default class BeancountStudioPlugin extends Plugin {
     if (undoEntries.length > 0) {
       this.undoStack.push(undoEntries);
       if (this.undoStack.length > 20) this.undoStack.shift();
-      new Notice(`已更新 ${updates.length} 笔分录并写回 .bean`);
+      new Notice(bi(`已更新 ${updates.length} 笔分录并写回 .bean`, `Updated ${updates.length} posting(s) in .bean`));
       await this.reloadLedger();
     }
   }
@@ -1557,7 +1563,7 @@ export default class BeancountStudioPlugin extends Plugin {
     if (!entries || entries.length === 0) return;
     this.suppressWatcherUntil = Date.now() + 1500;
     await restoreUndoEntries(this.getFileAdapter(), entries);
-    new Notice("已撤销上次写入");
+    new Notice(bi("已撤销上次写入", "Undid last change"));
     await this.reloadLedger();
   }
 
@@ -1587,7 +1593,7 @@ export default class BeancountStudioPlugin extends Plugin {
     initialTab: TransactionModalTab = "tx"
   ): void {
     if (!this.currentLedger) {
-      new Notice("请先打开 Beancount Studio 并加载账本");
+      new Notice(bi("请先打开 Beancount Studio 并加载账本", "Please open Beancount Studio and load a ledger first"));
       return;
     }
     const ledger = this.currentLedger;
@@ -1629,7 +1635,7 @@ export default class BeancountStudioPlugin extends Plugin {
     );
     this.undoStack.push([undo, ...incUndos]);
     if (this.undoStack.length > 20) this.undoStack.shift();
-    new Notice(`已写入 ${targetFile}`);
+    new Notice(bi(`已写入 ${targetFile}`, `Saved to ${targetFile}`));
     await this.reloadLedger();
   }
 
@@ -1641,7 +1647,7 @@ export default class BeancountStudioPlugin extends Plugin {
     const undo = await replaceTransaction(this.getFileAdapter(), tx, draft);
     this.undoStack.push([undo]);
     if (this.undoStack.length > 20) this.undoStack.shift();
-    new Notice(`已更新交易: ${tx.filePath}:${tx.startLine}`);
+    new Notice(bi(`已更新交易: ${tx.filePath}:${tx.startLine}`, `Updated transaction: ${tx.filePath}:${tx.startLine}`));
     await this.reloadLedger();
   }
 
@@ -1650,7 +1656,7 @@ export default class BeancountStudioPlugin extends Plugin {
     const undo = await deleteTransaction(this.getFileAdapter(), tx);
     this.undoStack.push([undo]);
     if (this.undoStack.length > 20) this.undoStack.shift();
-    new Notice(`已删除交易: ${tx.filePath}:${tx.startLine}`);
+    new Notice(bi(`已删除交易: ${tx.filePath}:${tx.startLine}`, `Deleted transaction: ${tx.filePath}:${tx.startLine}`));
     await this.reloadLedger();
   }
 
@@ -1672,7 +1678,7 @@ export default class BeancountStudioPlugin extends Plugin {
       if (this.undoStack.length > 20) this.undoStack.shift();
     }
     new Notice(
-      `已写入 ${res.count} 条核账记录至 ${res.writtenFiles.join(", ")}`
+      bi(`已写入 ${res.count} 条核账记录至 ${res.writtenFiles.join(", ")}`, `Saved ${res.count} balance assertion(s) to ${res.writtenFiles.join(", ")}`)
     );
     await this.reloadLedger();
   }
@@ -1699,7 +1705,7 @@ export default class BeancountStudioPlugin extends Plugin {
     );
     this.undoStack.push([undo, ...incUndos]);
     if (this.undoStack.length > 20) this.undoStack.shift();
-    new Notice(`已写入余额断言至 ${targetFile}`);
+    new Notice(bi(`已写入余额断言至 ${targetFile}`, `Saved balance assertion to ${targetFile}`));
     await this.reloadLedger();
   }
 
@@ -1725,14 +1731,14 @@ export default class BeancountStudioPlugin extends Plugin {
     );
     this.undoStack.push([undo, ...incUndos]);
     if (this.undoStack.length > 20) this.undoStack.shift();
-    new Notice(`已写入备注至 ${targetFile}`);
+    new Notice(bi(`已写入备注至 ${targetFile}`, `Saved note to ${targetFile}`));
     await this.reloadLedger();
   }
 
   async saveTemplate(tpl: TransactionTemplate): Promise<void> {
     this.settings.templates = [...this.settings.templates, tpl];
     await this.saveSettings();
-    new Notice(`已保存模板「${tpl.name}」`);
+    new Notice(bi(`已保存模板「${tpl.name}」`, `Saved template "${tpl.name}"`));
   }
 
   async deleteTemplate(templateId: string): Promise<void> {
@@ -1740,7 +1746,7 @@ export default class BeancountStudioPlugin extends Plugin {
       (t) => t.id !== templateId
     );
     await this.saveSettings();
-    new Notice("已删除模板");
+    new Notice(bi("已删除模板", "Deleted template"));
   }
 
   openSourceAtLine(tx: Transaction): void {
@@ -1796,7 +1802,7 @@ export default class BeancountStudioPlugin extends Plugin {
   async readBeanFile(filePath: string): Promise<string> {
     const adapter = this.app.vault.adapter;
     if (!(await adapter.exists(filePath))) {
-      throw new Error(`找不到文件: ${filePath}`);
+      throw new Error(bi(`找不到文件: ${filePath}`, `File not found: ${filePath}`));
     }
     return adapter.read(filePath);
   }
@@ -1805,7 +1811,7 @@ export default class BeancountStudioPlugin extends Plugin {
     const adapter = this.app.vault.adapter;
     this.suppressWatcherUntil = Date.now() + 1500;
     await adapter.write(filePath, content);
-    new Notice(`已保存 ${filePath}`);
+    new Notice(bi(`已保存 ${filePath}`, `Saved ${filePath}`));
     await this.reloadLedger();
   }
 
@@ -1813,7 +1819,7 @@ export default class BeancountStudioPlugin extends Plugin {
     this.suppressWatcherUntil = Date.now() + 1500;
     const undo = await addAccountDirective(this.getFileAdapter(), targetFile, draft);
     this.undoStack.push([undo]);
-    new Notice(`已新建账户 ${draft.account}`);
+    new Notice(bi(`已新建账户 ${draft.account}`, `Created account ${draft.account}`));
     await this.reloadLedger();
   }
 
@@ -1821,7 +1827,7 @@ export default class BeancountStudioPlugin extends Plugin {
     this.suppressWatcherUntil = Date.now() + 1500;
     const undo = await updateAccountDisplayName(this.getFileAdapter(), account, newName);
     this.undoStack.push([undo]);
-    new Notice(`已更新显示名称: ${account.name}`);
+    new Notice(bi(`已更新显示名称: ${account.name}`, `Updated display name: ${account.name}`));
     await this.reloadLedger();
   }
 
@@ -1829,7 +1835,7 @@ export default class BeancountStudioPlugin extends Plugin {
     this.suppressWatcherUntil = Date.now() + 1500;
     const undo = await closeAccountDirective(this.getFileAdapter(), account, closeDate);
     this.undoStack.push([undo]);
-    new Notice(`已停用账户: ${account.name}`);
+    new Notice(bi(`已停用账户: ${account.name}`, `Closed account: ${account.name}`));
     await this.reloadLedger();
   }
 
@@ -1837,7 +1843,7 @@ export default class BeancountStudioPlugin extends Plugin {
     this.suppressWatcherUntil = Date.now() + 1500;
     const undo = await reopenAccountDirective(this.getFileAdapter(), account);
     this.undoStack.push([undo]);
-    new Notice(`已重新启用账户: ${account.name}`);
+    new Notice(bi(`已重新启用账户: ${account.name}`, `Reopened account: ${account.name}`));
     await this.reloadLedger();
   }
 
@@ -1847,7 +1853,7 @@ export default class BeancountStudioPlugin extends Plugin {
     this.suppressWatcherUntil = Date.now() + 1500;
     const undo = await addOpeningBalance(this.getFileAdapter(), entryFile, draft);
     this.undoStack.push([undo]);
-    new Notice(`已添加期初余额: ${draft.account}`);
+    new Notice(bi(`已添加期初余额: ${draft.account}`, `Added opening balance: ${draft.account}`));
     await this.reloadLedger();
   }
 }

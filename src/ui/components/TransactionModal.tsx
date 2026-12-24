@@ -18,6 +18,7 @@ import {
 } from "../../writer/beanWriter";
 import { AccountSearchInput } from "./AccountSearchInput";
 import { TagLinkInput } from "./TagLinkInput";
+import { bi } from "../../i18n";
 
 export type TransactionModalTab = "tx" | "balance" | "note";
 
@@ -331,13 +332,13 @@ const TransactionModalContent: React.FC<ContentProps> = ({
     setTags([...tpl.tags]);
     setLinks([...tpl.links]);
     setPostings(tpl.postings.map((p) => ({ ...p })));
-    new Notice(`已套用模板「${tpl.name}」`);
+    new Notice(bi(`已套用模板「${tpl.name}」`, `Applied template "${tpl.name}"`));
   };
 
   const handleSaveCurrentAsTemplate = async () => {
     const name = tplName.trim();
     if (!name) {
-      new Notice("请输入模板名称");
+      new Notice(bi("请输入模板名称", "Please enter a template name"));
       return;
     }
     const tpl: TransactionTemplate = {
@@ -365,11 +366,11 @@ const TransactionModalContent: React.FC<ContentProps> = ({
     if (busy) return;
     if (tab === "tx") {
       if (!validation.valid) {
-        new Notice(validation.errors[0] || "交易数据有误");
+        new Notice(validation.errors[0] || bi("交易数据有误", "Invalid transaction data"));
         return;
       }
       if (!payee.trim() && !narration.trim()) {
-        new Notice("请填写商户或备注");
+        new Notice(bi("请填写商户或备注", "Please enter a payee or narration"));
         return;
       }
       setBusy(true);
@@ -381,7 +382,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
         }
         onClose();
       } catch (err) {
-        new Notice(`写入失败: ${(err as Error).message}`);
+        new Notice(bi(`写入失败: ${(err as Error).message}`, `Save failed: ${(err as Error).message}`));
       } finally {
         setBusy(false);
       }
@@ -390,16 +391,16 @@ const TransactionModalContent: React.FC<ContentProps> = ({
 
     if (tab === "balance") {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(balDate.trim())) {
-        new Notice("日期格式必须为 YYYY-MM-DD");
+        new Notice(bi("日期格式必须为 YYYY-MM-DD", "Date must be YYYY-MM-DD"));
         return;
       }
       if (!balAccount.trim()) {
-        new Notice("请选择账户");
+        new Notice(bi("请选择账户", "Please select an account"));
         return;
       }
       const amt = Number(balAmount.trim());
       if (balAmount.trim() === "" || !Number.isFinite(amt)) {
-        new Notice("请输入有效的断言金额");
+        new Notice(bi("请输入有效的断言金额", "Please enter a valid balance amount"));
         return;
       }
       setBusy(true);
@@ -414,7 +415,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
         });
         onClose();
       } catch (err) {
-        new Notice(`写入失败: ${(err as Error).message}`);
+        new Notice(bi(`写入失败: ${(err as Error).message}`, `Save failed: ${(err as Error).message}`));
       } finally {
         setBusy(false);
       }
@@ -423,15 +424,15 @@ const TransactionModalContent: React.FC<ContentProps> = ({
 
     if (tab === "note") {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(noteDate.trim())) {
-        new Notice("日期格式必须为 YYYY-MM-DD");
+        new Notice(bi("日期格式必须为 YYYY-MM-DD", "Date must be YYYY-MM-DD"));
         return;
       }
       if (!noteAccount.trim()) {
-        new Notice("请选择账户");
+        new Notice(bi("请选择账户", "Please select an account"));
         return;
       }
       if (!noteComment.trim()) {
-        new Notice("请填写备注内容");
+        new Notice(bi("请填写备注内容", "Please enter note text"));
         return;
       }
       setBusy(true);
@@ -443,7 +444,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
         });
         onClose();
       } catch (err) {
-        new Notice(`写入失败: ${(err as Error).message}`);
+        new Notice(bi(`写入失败: ${(err as Error).message}`, `Save failed: ${(err as Error).message}`));
       } finally {
         setBusy(false);
       }
@@ -461,7 +462,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
       await onDeleteTransaction(editTx);
       onClose();
     } catch (err) {
-      new Notice(`删除失败: ${(err as Error).message}`);
+      new Notice(bi(`删除失败: ${(err as Error).message}`, `Delete failed: ${(err as Error).message}`));
     } finally {
       setBusy(false);
     }
@@ -479,7 +480,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
   return (
     <div className="bcs-tx-modal-inner" onKeyDown={handleRootKeyDown}>
       <div className="bcs-modal-header">
-        <h3>{isEdit ? "编辑交易" : "快速录入"}</h3>
+        <h3>{isEdit ? bi("编辑交易", "Edit Transaction") : bi("快速录入", "Quick Entry")}</h3>
         {isEdit && editTx && (
           <span className="bcs-badge bcs-mono">
             {editTx.filePath}:L{editTx.startLine}-{editTx.endLine}
@@ -494,21 +495,21 @@ const TransactionModalContent: React.FC<ContentProps> = ({
             className={`bcs-modal-tab ${tab === "tx" ? "active" : ""}`}
             onClick={() => setTab("tx")}
           >
-            交易 (Transaction)
+            {bi("交易 (Transaction)", "Transaction")}
           </button>
           <button
             type="button"
             className={`bcs-modal-tab ${tab === "balance" ? "active" : ""}`}
             onClick={() => setTab("balance")}
           >
-            余额断言 (Balance)
+            {bi("余额断言 (Balance)", "Balance")}
           </button>
           <button
             type="button"
             className={`bcs-modal-tab ${tab === "note" ? "active" : ""}`}
             onClick={() => setTab("note")}
           >
-            备注 (Note)
+            {bi("备注 (Note)", "Note")}
           </button>
         </div>
       )}
@@ -518,10 +519,10 @@ const TransactionModalContent: React.FC<ContentProps> = ({
           {!isEdit && (
             <div className="bcs-template-bar">
               <div className="bcs-template-chips">
-                <span className="bcs-muted">模板：</span>
+                <span className="bcs-muted">{bi("模板：", "Templates:")}</span>
                 {templates.length === 0 && (
                   <span className="bcs-muted" style={{ fontSize: 12 }}>
-                    暂无模板
+                    {bi("暂无模板", "None yet")}
                   </span>
                 )}
                 {templates.map((tpl) => (
@@ -536,7 +537,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
                     <button
                       type="button"
                       className="bcs-tpl-del"
-                      title="删除模板"
+                      title={bi("删除模板", "Delete template")}
                       onClick={() => void handleDeleteTpl(tpl.id)}
                     >
                       ×
@@ -549,7 +550,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
                   <input
                     className="bcs-input bcs-input-inline"
                     type="text"
-                    placeholder="模板名称…"
+                    placeholder={bi("模板名称…", "Template name…")}
                     value={tplName}
                     onChange={(e) => setTplName(e.target.value)}
                     onKeyDown={(e) => {
@@ -564,7 +565,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
                     className="bcs-btn"
                     onClick={() => void handleSaveCurrentAsTemplate()}
                   >
-                    确定
+                    {bi("确定", "Save")}
                   </button>
                   <button
                     type="button"
@@ -574,7 +575,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
                       setTplName("");
                     }}
                   >
-                    取消
+                    {bi("取消", "Cancel")}
                   </button>
                 </div>
               ) : (
@@ -583,7 +584,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
                   className="bcs-btn"
                   onClick={() => setShowSaveTpl(true)}
                 >
-                  存为模板
+                  {bi("存为模板", "Save as template")}
                 </button>
               )}
             </div>
@@ -591,7 +592,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
 
           <div className="bcs-tx-grid-header">
             <label>
-              日期
+              {bi("日期", "Date")}
               <input
                 className="bcs-input"
                 type="date"
@@ -600,7 +601,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
               />
             </label>
             <label>
-              状态
+              {bi("状态", "Flag")}
               <select
                 className="bcs-select"
                 value={txFlag}
@@ -608,17 +609,17 @@ const TransactionModalContent: React.FC<ContentProps> = ({
                   setTxFlag(e.target.value === "!" ? "!" : "*")
                 }
               >
-                <option value="*">已确认 (*)</option>
-                <option value="!">待核对 (!)</option>
+                <option value="*">{bi("已确认 (*)", "Cleared (*)")}</option>
+                <option value="!">{bi("待核对 (!)", "Pending (!)")}</option>
               </select>
             </label>
             <label>
-              商户 / 收款方
+              {bi("商户 / 收款方", "Payee")}
               <input
                 className="bcs-input"
                 type="text"
                 list="bcs-payee-list"
-                placeholder="例如：Coffee Shop"
+                placeholder={bi("例如：Coffee Shop", "e.g. Coffee Shop")}
                 value={payee}
                 onChange={(e) => setPayee(e.target.value)}
               />
@@ -629,11 +630,11 @@ const TransactionModalContent: React.FC<ContentProps> = ({
               </datalist>
             </label>
             <label>
-              备注 / 说明
+              {bi("备注 / 说明", "Narration")}
               <input
                 className="bcs-input"
                 type="text"
-                placeholder="例如：Lunch"
+                placeholder={bi("例如：Lunch", "e.g. Lunch")}
                 value={narration}
                 onChange={(e) => setNarration(e.target.value)}
               />
@@ -642,51 +643,51 @@ const TransactionModalContent: React.FC<ContentProps> = ({
 
           <div className="bcs-tx-grid-2">
             <label>
-              标签 (#tag)
+              {bi("标签 (#tag)", "Tags (#tag)")}
               <TagLinkInput
                 prefix="#"
                 values={tags}
                 suggestions={tagSuggestions}
                 onChange={setTags}
-                placeholder="输入标签后回车…"
+                placeholder={bi("输入标签后回车…", "Type tag and press Enter…")}
               />
             </label>
             <label>
-              链接 (^link)
+              {bi("链接 (^link)", "Links (^link)")}
               <TagLinkInput
                 prefix="^"
                 values={links}
                 suggestions={linkSuggestions}
                 onChange={setLinks}
-                placeholder="输入链接后回车…"
+                placeholder={bi("输入链接后回车…", "Type link and press Enter…")}
               />
             </label>
           </div>
 
           <div className="bcs-posting-section">
             <div className="bcs-posting-head">
-              <strong>分录 (Postings)</strong>
+              <strong>{bi("分录 (Postings)", "Postings")}</strong>
               <div className="bcs-btn-group">
                 <button
                   type="button"
                   className="bcs-btn"
                   onClick={handleAutoBalance}
                 >
-                  自动补齐差额
+                  {bi("自动补齐差额", "Auto-balance")}
                 </button>
                 <button
                   type="button"
                   className="bcs-btn"
                   onClick={handleNegateAll}
                 >
-                  金额取反
+                  {bi("金额取反", "Flip signs")}
                 </button>
                 <button
                   type="button"
                   className="bcs-btn"
                   onClick={handleAddPosting}
                 >
-                  + 添加分录
+                  {bi("+ 添加分录", "+ Add posting")}
                 </button>
               </div>
             </div>
@@ -700,14 +701,14 @@ const TransactionModalContent: React.FC<ContentProps> = ({
                     onChange={(acc) => updatePostingField(idx, { account: acc })}
                     accounts={allAccounts}
                     accountAliases={accountAliases}
-                    placeholder="搜索账户…"
+                    placeholder={bi("搜索账户…", "Search account…")}
                     allowClosed={isEdit}
                   />
                   <input
                     type="text"
                     inputMode="decimal"
                     className="bcs-input bcs-posting-amt"
-                    placeholder="留空自动平衡"
+                    placeholder={bi("留空自动平衡", "Leave blank to balance")}
                     value={p.amount}
                     onChange={(e) =>
                       updatePostingField(idx, { amount: e.target.value })
@@ -729,7 +730,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
                   <input
                     type="text"
                     className="bcs-input bcs-posting-comment"
-                    placeholder="行注释（可选）"
+                    placeholder={bi("行注释（可选）", "Comment (optional)")}
                     value={p.comment || ""}
                     onChange={(e) =>
                       updatePostingField(idx, { comment: e.target.value })
@@ -739,7 +740,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
                     type="button"
                     className="bcs-btn bcs-posting-remove"
                     disabled={postings.length <= 2}
-                    title="移除此分录"
+                    title={bi("移除此分录", "Remove posting")}
                     onClick={() => handleRemovePosting(idx)}
                   >
                     ×
@@ -760,7 +761,10 @@ const TransactionModalContent: React.FC<ContentProps> = ({
               {validation.valid ? (
                 validation.elidedCount === 1 ? (
                   <span>
-                    自动补齐：第 {validation.elidedIndex + 1} 行将由 Beancount 自动平衡
+                    {bi(
+                      `自动补齐：第 ${validation.elidedIndex + 1} 行将由 Beancount 自动平衡`,
+                      `Auto-balance: posting #${validation.elidedIndex + 1} will be calculated`
+                    )}
                     {balanceResiduals.length > 0 &&
                       ` (${balanceResiduals
                         .map(
@@ -769,10 +773,10 @@ const TransactionModalContent: React.FC<ContentProps> = ({
                         .join(", ")})`}
                   </span>
                 ) : (
-                  <span>借贷已平衡</span>
+                  <span>{bi("借贷已平衡", "Balanced")}</span>
                 )
               ) : (
-                <span>{validation.errors.join("；")}</span>
+                <span>{validation.errors.join(bi("；", "; "))}</span>
               )}
             </div>
           </div>
@@ -783,7 +787,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
               className="bcs-btn-link"
               onClick={() => setShowPreview((v) => !v)}
             >
-              {showPreview ? "隐藏 .bean 预览" : "显示 .bean 预览"}
+              {showPreview ? bi("隐藏 .bean 预览", "Hide .bean preview") : bi("显示 .bean 预览", "Show .bean preview")}
             </button>
             {showPreview && <pre className="bcs-preview-pre">{txPreview}</pre>}
           </div>
@@ -794,7 +798,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
         <div className="bcs-tx-form">
           <div className="bcs-tx-grid-2">
             <label>
-              日期
+              {bi("日期", "Date")}
               <input
                 className="bcs-input"
                 type="date"
@@ -803,28 +807,28 @@ const TransactionModalContent: React.FC<ContentProps> = ({
               />
             </label>
             <label>
-              账户
+              {bi("账户", "Account")}
               <AccountSearchInput
                 value={balAccount}
                 onChange={setBalAccount}
                 accounts={allAccounts}
                 accountAliases={accountAliases}
-                placeholder="选择要断言余额的账户…"
+                placeholder={bi("选择要断言余额的账户…", "Select account…")}
               />
             </label>
             <label>
-              断言余额
+              {bi("断言余额", "Asserted balance")}
               <input
                 className="bcs-input"
                 type="text"
                 inputMode="decimal"
-                placeholder="例如：1234.56"
+                placeholder={bi("例如：1234.56", "e.g. 1234.56")}
                 value={balAmount}
                 onChange={(e) => setBalAmount(e.target.value)}
               />
             </label>
             <label>
-              币种
+              {bi("币种", "Currency")}
               <select
                 className="bcs-select"
                 value={balCurrency}
@@ -838,21 +842,21 @@ const TransactionModalContent: React.FC<ContentProps> = ({
               </select>
             </label>
             <label>
-              同时生成 pad 来源账户（可选）
+              {bi("同时生成 pad 来源账户（可选）", "Pad source account (optional)")}
               <AccountSearchInput
                 value={balPadSource}
                 onChange={setBalPadSource}
                 accounts={allAccounts}
                 accountAliases={accountAliases}
-                placeholder="留空则仅写入 balance；如 Equity:Opening-Balances"
+                placeholder={bi("留空则仅写入 balance；如 Equity:Opening-Balances", "Leave blank for balance only, e.g. Equity:Opening-Balances")}
               />
             </label>
             <label>
-              行尾注释（可选）
+              {bi("行尾注释（可选）", "Comment (optional)")}
               <input
                 className="bcs-input"
                 type="text"
-                placeholder="例如：月末对账"
+                placeholder={bi("例如：月末对账", "e.g. Month-end check")}
                 value={balComment}
                 onChange={(e) => setBalComment(e.target.value)}
               />
@@ -866,7 +870,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
         <div className="bcs-tx-form">
           <div className="bcs-tx-grid-2">
             <label>
-              日期
+              {bi("日期", "Date")}
               <input
                 className="bcs-input"
                 type="date"
@@ -875,22 +879,22 @@ const TransactionModalContent: React.FC<ContentProps> = ({
               />
             </label>
             <label>
-              账户
+              {bi("账户", "Account")}
               <AccountSearchInput
                 value={noteAccount}
                 onChange={setNoteAccount}
                 accounts={allAccounts}
                 accountAliases={accountAliases}
-                placeholder="选择关联账户…"
+                placeholder={bi("选择关联账户…", "Select account…")}
               />
             </label>
           </div>
           <label className="bcs-tx-full">
-            备注内容
+            {bi("备注内容", "Note")}
             <textarea
               className="bcs-input"
               rows={3}
-              placeholder="例如：更换银行卡尾号或调整额度…"
+              placeholder={bi("例如：更换银行卡尾号或调整额度…", "e.g. Replaced card or updated limit…")}
               value={noteComment}
               onChange={(e) => setNoteComment(e.target.value)}
             />
@@ -908,16 +912,16 @@ const TransactionModalContent: React.FC<ContentProps> = ({
               disabled={busy}
               onClick={() => void handleDelete()}
             >
-              {confirmDelete ? "确认删除此交易？" : "删除交易"}
+              {confirmDelete ? bi("确认删除此交易？", "Confirm delete?") : bi("删除交易", "Delete")}
             </button>
           )}
         </div>
         <div className="bcs-btn-group">
           <span className="bcs-muted" style={{ fontSize: 11.5 }}>
-            Ctrl+Enter 提交
+            {bi("Ctrl+Enter 提交", "Ctrl+Enter to save")}
           </span>
           <button type="button" className="bcs-btn" onClick={onClose}>
-            取消
+            {bi("取消", "Cancel")}
           </button>
           <button
             type="button"
@@ -926,14 +930,14 @@ const TransactionModalContent: React.FC<ContentProps> = ({
             onClick={() => void handleSubmit()}
           >
             {busy
-              ? "写入中…"
+              ? bi("写入中…", "Saving…")
               : isEdit
-                ? "保存修改"
+                ? bi("保存修改", "Save changes")
                 : tab === "tx"
-                  ? "写入 .bean"
+                  ? bi("写入 .bean", "Save to .bean")
                   : tab === "balance"
-                    ? "写入余额断言"
-                    : "写入备注"}
+                    ? bi("写入余额断言", "Save balance")
+                    : bi("写入备注", "Save note")}
           </button>
         </div>
       </div>

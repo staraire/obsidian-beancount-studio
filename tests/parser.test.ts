@@ -1092,7 +1092,10 @@ test("csvImporter detects WeChat/Alipay presets, applies rules, deduplicates, an
   assert.equal(preview[0].narration, "冰美式, 大杯");
   // Row 1: duplicate orderId -> deselected
   assert.equal(preview[1].selected, false);
-  assert.equal(preview[1].duplicateReason, "单号已存在");
+  assert.ok(
+    preview[1].duplicateReason === "单号已存在" ||
+      preview[1].duplicateReason === "Order ID exists"
+  );
   assert.equal(preview[1].paymentAccount, "Assets:Bank:CMB");
   // Row 2: closed status -> skipped
   assert.equal(preview[2].selected, false);
@@ -1259,7 +1262,10 @@ test("degRules parses alipay/wechat YAML rules, applies last-match-wins, time wi
   assert.equal(preview[0].paymentAccount, "Assets:Web:Alipay:Purse:Consume");
   assert.equal(preview[0].targetAccount, "Expenses:CateringFruits");
   assert.equal(preview[1].selected, false);
-  assert.ok(preview[1].skipReason?.includes("ignore"));
+  assert.ok(
+    preview[1].skipReason?.includes("ignore") ||
+      preview[1].skipReason?.includes("Ignored")
+  );
 
   // Append rule round-trip
   const updatedYaml = appendDegRuleToYaml(alipayYaml, {
@@ -1430,7 +1436,10 @@ test("csvImporter smart refund pairing skips closed originals and reverses parti
   // Closed original + its refund -> both skipped
   assert.equal(preview[0].selected, false);
   assert.equal(preview[1].selected, false);
-  assert.equal(preview[1].skipReason, "原单已关闭");
+  assert.ok(
+    preview[1].skipReason === "原单已关闭" ||
+      preview[1].skipReason === "Original order closed"
+  );
 
   // Partial refund of successful order in same CSV -> refund reversal inheriting Expenses:Food
   assert.equal(preview[3].selected, true);

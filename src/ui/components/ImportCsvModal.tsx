@@ -26,6 +26,7 @@ import {
 import { getAccountLabel } from "../../analytics/metrics";
 import { formatMoney } from "../format";
 import { AccountSearchInput } from "./AccountSearchInput";
+import { bi } from "../../i18n";
 
 interface ImportCsvModalOptions {
   ledger: LedgerData;
@@ -100,11 +101,16 @@ interface ContentProps extends ImportCsvModalOptions {
   onClose: () => void;
 }
 
-const PRESET_LABEL: Record<CsvDetectionResult["preset"], string> = {
-  wechat: "微信支付账单",
-  alipay: "支付宝账单",
-  custom: "自定义 CSV",
-};
+function getPresetLabel(preset: CsvDetectionResult["preset"]): string {
+  switch (preset) {
+    case "wechat":
+      return bi("微信支付账单", "WeChat Pay CSV");
+    case "alipay":
+      return bi("支付宝账单", "Alipay CSV");
+    default:
+      return bi("自定义 CSV", "Custom CSV");
+  }
+}
 
 const ImportCsvContent: React.FC<ContentProps> = ({
   app,
@@ -204,24 +210,29 @@ const ImportCsvContent: React.FC<ContentProps> = ({
       if (parsed.defaultPlusAccount) {
         setDefaultExpense(parsed.defaultPlusAccount);
       }
-      new Notice(`已加载规则文件（${parsed.rules.length} 条规则）`);
+      new Notice(bi(`已加载规则文件（${parsed.rules.length} 条规则）`, `Loaded rule file (${parsed.rules.length} rules)`));
     } catch (err) {
       setDegConfig(undefined);
-      new Notice(`读取规则文件失败: ${(err as Error).message}`);
+      new Notice(bi(`读取规则文件失败: ${(err as Error).message}`, `Failed to read rule file: ${(err as Error).message}`));
     }
   };
 
   const loadCsvText = (name: string, text: string) => {
     const rows = parseCsvRows(text);
     if (rows.length < 2) {
-      new Notice("CSV 文件内容为空或格式不正确");
+      new Notice(bi("CSV 文件内容为空或格式不正确", "CSV file is empty or invalid"));
       return;
     }
     const det = detectCsvPresetAndHeader(rows);
     setFileName(name);
     setDetection(det);
     setMapping(det.mapping);
-    new Notice(`已识别为「${PRESET_LABEL[det.preset]}」，共 ${det.dataRows.length} 行数据`);
+    new Notice(
+      bi(
+        `已识别为「${getPresetLabel(det.preset)}」，共 ${det.dataRows.length} 行数据`,
+        `Detected "${getPresetLabel(det.preset)}" (${det.dataRows.length} rows)`
+      )
+    );
 
     // Auto-select matching per-ledger YAML rule file
     if (ruleFiles.length > 0) {
@@ -253,7 +264,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
         }
       }
     } catch (err) {
-      new Notice(`初始化规则文件失败: ${(err as Error).message}`);
+      new Notice(bi(`初始化规则文件失败: ${(err as Error).message}`, `Failed to initialize rule files: ${(err as Error).message}`));
     }
   };
 
@@ -269,7 +280,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
       const text = decodeCsvBytes(buf);
       loadCsvText(vaultPath, text);
     } catch (err) {
-      new Notice(`读取失败: ${(err as Error).message}`);
+      new Notice(bi(`读取失败: ${(err as Error).message}`, `Read failed: ${(err as Error).message}`));
     }
   };
 
@@ -431,7 +442,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
   const goToPreview = () => {
     if (!detection || !mapping) return;
     if (mapping.dateCol < 0 || mapping.amountCol < 0) {
-      new Notice("请至少指定「日期」和「金额」列");
+      new Notice(bi("请至少指定「日期」和「金额」列", "Please map at least Date and Amount columns"));
       return;
     }
     const rows = buildImportPreview(detection.dataRows, mapping, {
@@ -468,7 +479,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
   const handleConfirmImport = async () => {
     const selected = previewRows.filter((r) => r.selected);
     if (selected.length === 0) {
-      new Notice("请至少勾选 1 笔交易");
+      new Notice(bi("请至少勾选 1 笔交易", "Please select at least 1 transaction"));
       return;
     }
     setBusy(true);
@@ -477,7 +488,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
       await onImport(drafts);
       onClose();
     } catch (err) {
-      new Notice(`导入失败: ${(err as Error).message}`);
+      new Notice(bi(`导入失败: ${(err as Error).message}`, `Import failed: ${(err as Error).message}`));
     } finally {
       setBusy(false);
     }
@@ -485,28 +496,31 @@ const ImportCsvContent: React.FC<ContentProps> = ({
 
   const colOptions = (detection?.headers ?? []).map((h, idx) => (
     <option key={idx} value={idx}>
-      {idx + 1}. {h || "(空)"}
+      {idx + 1}. {h || bi("(空)", "(empty)")}
     </option>
   ));
 
   return (
     <div className="bcs-onboard-inner">
       <div className="bcs-onboard-header">
-        <h2>导入账单 CSV（微信 / 支付宝 / 银行）</h2>
+        <h2>{bi("导入账单 CSV（微信 / 支付宝 / 银行）", "Import CSV Statements")}</h2>
         <p className="bcs-onboard-sub">
-          纯本地解析 · 自动识别 UTF-8 / GBK 编码 · 智能去重后批量写入 .bean
+          {bi(
+            "纯本地解析 · 自动识别 UTF-8 / GBK 编码 · 智能去重后批量写入 .bean",
+            "Local parsing · Auto UTF-8 / GBK detection · Smart deduplication"
+          )}
         </p>
       </div>
 
       <div className="bcs-modal-tabs">
         <span className={`bcs-modal-tab ${step === 1 ? "active" : ""}`}>
-          1 选择文件
+          {bi("1 选择文件", "1 Select file")}
         </span>
         <span className={`bcs-modal-tab ${step === 2 ? "active" : ""}`}>
-          2 映射与规则
+          {bi("2 映射与规则", "2 Mapping & rules")}
         </span>
         <span className={`bcs-modal-tab ${step === 3 ? "active" : ""}`}>
-          3 预览与导入
+          {bi("3 预览与导入", "3 Preview & import")}
         </span>
       </div>
 
@@ -541,24 +555,26 @@ const ImportCsvContent: React.FC<ContentProps> = ({
             />
             <div className="bcs-dropzone-icon">📄</div>
             <div className="bcs-dropzone-title">
-              点击选择或拖拽 CSV 账单文件到此处
+              {bi("点击选择或拖拽 CSV 账单文件到此处", "Click to select or drop a CSV statement here")}
             </div>
             <div className="bcs-muted">
-              支持微信支付、支付宝导出的 CSV 以及通用银行对账单
+              {bi("支持微信支付、支付宝导出的 CSV 以及通用银行对账单", "Supports WeChat Pay, Alipay, and generic bank CSVs")}
             </div>
           </div>
 
           {detection && (
             <div className="bcs-tree-card">
               <div className="bcs-tree-header">
-                <strong>已加载：{fileName}</strong>
+                <strong>{bi("已加载：", "Loaded: ")}{fileName}</strong>
                 <span className="bcs-tree-badge">
-                  {PRESET_LABEL[detection.preset]}
+                  {getPresetLabel(detection.preset)}
                 </span>
               </div>
               <div className="bcs-muted">
-                共识别 {detection.dataRows.length} 行数据 · 表头位于第{" "}
-                {detection.headerRowIndex + 1} 行 · 列：
+                {bi(
+                  `共识别 ${detection.dataRows.length} 行数据 · 表头位于第 ${detection.headerRowIndex + 1} 行 · 列：`,
+                  `${detection.dataRows.length} rows · Header at row ${detection.headerRowIndex + 1} · Columns: `
+                )}
                 {detection.headers.slice(0, 6).join(" / ")}
                 {detection.headers.length > 6 ? " …" : ""}
               </div>
@@ -568,8 +584,8 @@ const ImportCsvContent: React.FC<ContentProps> = ({
           {vaultCsvFiles.length > 0 && (
             <div className="bcs-tree-card">
               <div className="bcs-tree-header">
-                <strong>当前账本目录下的 CSV 文件</strong>
-                <span className="bcs-muted">{vaultCsvFiles.length} 个</span>
+                <strong>{bi("当前账本目录下的 CSV 文件", "CSV files in current ledger")}</strong>
+                <span className="bcs-muted">{bi(`${vaultCsvFiles.length} 个`, `${vaultCsvFiles.length} files`)}</span>
               </div>
               <div className="bcs-vault-file-list">
                 {vaultCsvFiles.slice(0, 20).map((f) => (
@@ -594,14 +610,14 @@ const ImportCsvContent: React.FC<ContentProps> = ({
         <div className="bcs-onboard-body">
           <div className="bcs-card">
             <div className="bcs-card-header">
-              <h3>当前账本规则文件 (double-entry-generator YAML)</h3>
+              <h3>{bi("当前账本规则文件 (double-entry-generator YAML)", "Rule file (double-entry-generator YAML)")}</h3>
               {selectedRuleFile && (
                 <button
                   type="button"
                   className="bcs-btn-link"
                   onClick={() => onOpenRuleFile(selectedRuleFile)}
                 >
-                  打开规则文件
+                  {bi("打开规则文件", "Open YAML")}
                 </button>
               )}
             </div>
@@ -612,7 +628,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                   value={selectedRuleFile}
                   onChange={(e) => void loadRuleFile(e.target.value)}
                 >
-                  <option value="">（不使用 YAML 规则文件）</option>
+                  <option value="">{bi("（不使用 YAML 规则文件）", "(No YAML rule file)")}</option>
                   {ruleFiles.map((p) => (
                     <option key={p} value={p}>
                       {p}
@@ -621,19 +637,22 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                 </select>
                 <span className="bcs-muted">
                   {degConfig
-                    ? `已加载 ${degConfig.rules.length} 条规则（修改下方映射将自动追加到该文件）`
-                    : "未启用 YAML 规则，将使用插件内规则"}
+                    ? bi(
+                        `已加载 ${degConfig.rules.length} 条规则（修改下方映射将自动追加到该文件）`,
+                        `Loaded ${degConfig.rules.length} rules (changes below append automatically)`
+                      )
+                    : bi("未启用 YAML 规则，将使用插件内规则", "Using built-in plugin rules")}
                 </span>
               </div>
             ) : (
               <div className="bcs-rule-row">
-                <span className="bcs-muted">当前账本尚未找到 YAML 规则文件</span>
+                <span className="bcs-muted">{bi("当前账本尚未找到 YAML 规则文件", "No YAML rule files found in this ledger")}</span>
                 <button
                   type="button"
                   className="bcs-btn"
                   onClick={() => void handleInitRuleFiles()}
                 >
-                  一键初始化 imports/rules/
+                  {bi("一键初始化 imports/rules/", "Initialize imports/rules/")}
                 </button>
               </div>
             )}
@@ -641,19 +660,19 @@ const ImportCsvContent: React.FC<ContentProps> = ({
 
           <div className="bcs-card">
             <div className="bcs-card-header">
-              <h3>列映射（{PRESET_LABEL[detection.preset]}）</h3>
+              <h3>{bi(`列映射（${getPresetLabel(detection.preset)}）`, `Column Mapping (${getPresetLabel(detection.preset)})`)}</h3>
             </div>
             <div className="bcs-mapping-grid">
               {(
                 [
-                  ["dateCol", "日期 *"],
-                  ["amountCol", "金额 *"],
-                  ["payeeCol", "商户 / 对方"],
-                  ["narrationCol", "说明 / 商品"],
-                  ["directionCol", "收 / 支"],
-                  ["methodCol", "支付方式"],
-                  ["orderIdCol", "交易单号"],
-                  ["categoryCol", "原始分类"],
+                  ["dateCol", bi("日期 *", "Date *")],
+                  ["amountCol", bi("金额 *", "Amount *")],
+                  ["payeeCol", bi("商户 / 对方", "Payee")],
+                  ["narrationCol", bi("说明 / 商品", "Narration / Item")],
+                  ["directionCol", bi("收 / 支", "Direction")],
+                  ["methodCol", bi("支付方式", "Payment method")],
+                  ["orderIdCol", bi("交易单号", "Order ID")],
+                  ["categoryCol", bi("原始分类", "Category")],
                 ] as Array<[keyof CsvColumnMapping, string]>
               ).map(([key, label]) => (
                 <label key={key}>
@@ -665,7 +684,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                       setMapping({ ...mapping, [key]: Number(e.target.value) })
                     }
                   >
-                    <option value={-1}>（不使用）</option>
+                    <option value={-1}>{bi("（不使用）", "(Unused)")}</option>
                     {colOptions}
                   </select>
                 </label>
@@ -675,11 +694,11 @@ const ImportCsvContent: React.FC<ContentProps> = ({
 
           <div className="bcs-card">
             <div className="bcs-card-header">
-              <h3>默认回退账户</h3>
+              <h3>{bi("默认回退账户", "Default Fallback Accounts")}</h3>
             </div>
             <div className="bcs-mapping-grid">
               <label>
-                默认支付账户
+                {bi("默认支付账户", "Default payment account")}
                 <AccountSearchInput
                   value={defaultPayment}
                   onChange={setDefaultPayment}
@@ -688,7 +707,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                 />
               </label>
               <label>
-                默认支出分类
+                {bi("默认支出分类", "Default expense account")}
                 <AccountSearchInput
                   value={defaultExpense}
                   onChange={setDefaultExpense}
@@ -697,7 +716,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                 />
               </label>
               <label>
-                默认收入分类
+                {bi("默认收入分类", "Default income account")}
                 <AccountSearchInput
                   value={defaultIncome}
                   onChange={setDefaultIncome}
@@ -711,7 +730,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
           {detectedMethods.length > 0 && (
             <div className="bcs-card">
               <div className="bcs-card-header">
-                <h3>支付方式 → 账户映射（自动保存）</h3>
+                <h3>{bi("支付方式 → 账户映射（自动保存）", "Payment Method → Account (auto-saved)")}</h3>
               </div>
               <div className="bcs-rule-list">
                 {detectedMethods.map((method) => {
@@ -748,8 +767,8 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                           }
                         }}
                       >
-                        <option value="">（使用默认支付账户）</option>
-                        <option value="__IGNORE__">（忽略此支付方式）</option>
+                        <option value="">{bi("（使用默认支付账户）", "(Use default payment)")}</option>
+                        <option value="__IGNORE__">{bi("（忽略此支付方式）", "(Ignore this method)")}</option>
                         {paymentAccounts.map((a) => (
                           <option key={a.name} value={a.name}>
                             {getAccountLabel(a.name, ledger.accounts, accountAliases)} ({a.name})
@@ -766,7 +785,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
           {detectedCategories.length > 0 && (
             <div className="bcs-card">
               <div className="bcs-card-header">
-                <h3>消费分类 → 科目映射（自动保存）</h3>
+                <h3>{bi("消费分类 → 科目映射（自动保存）", "Category → Account (auto-saved)")}</h3>
               </div>
               <div className="bcs-rule-list">
                 {detectedCategories.map((category) => {
@@ -803,8 +822,8 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                           }
                         }}
                       >
-                        <option value="">（使用默认支出分类）</option>
-                        <option value="__IGNORE__">（忽略此分类）</option>
+                        <option value="">{bi("（使用默认支出分类）", "(Use default expense)")}</option>
+                        <option value="__IGNORE__">{bi("（忽略此分类）", "(Ignore this category)")}</option>
                         {allAccounts
                           .filter(
                             (a) => a.kind === "Expenses" || a.kind === "Income"
@@ -829,7 +848,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
 
           <div className="bcs-card">
             <div className="bcs-card-header">
-              <h3>补充商户 / 商品关键词规则（可选）</h3>
+              <h3>{bi("补充商户 / 商品关键词规则（可选）", "Extra Keyword Rules (optional)")}</h3>
             </div>
             <div className="bcs-rule-add">
               {selectedRuleFile && (
@@ -840,13 +859,13 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                     setNewKwField(e.target.value as "peer" | "item")
                   }
                 >
-                  <option value="peer">商户 (peer)</option>
-                  <option value="item">商品 (item)</option>
+                  <option value="peer">{bi("商户 (peer)", "Payee (peer)")}</option>
+                  <option value="item">{bi("商品 (item)", "Item (item)")}</option>
                 </select>
               )}
               <input
                 className="bcs-input"
-                placeholder="关键词，支持逗号分隔如 瑞幸,星巴克"
+                placeholder={bi("关键词，支持逗号分隔如 瑞幸,星巴克", "Comma-separated keywords, e.g. Starbucks,Coffee")}
                 value={newKw}
                 onChange={(e) => setNewKw(e.target.value)}
               />
@@ -868,7 +887,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                 className="bcs-btn"
                 onClick={() => void addCategoryRule()}
               >
-                + 添加
+                {bi("+ 添加", "+ Add")}
               </button>
             </div>
             {selectedRuleFile && degConfig ? (
@@ -882,11 +901,11 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                   )
                   .map(({ rule, idx }) => {
                     const labelParts: string[] = [];
-                    if (rule.peer) labelParts.push(`商户:${rule.peer}`);
-                    if (rule.item) labelParts.push(`商品:${rule.item}`);
-                    if (rule.type) labelParts.push(`收支:${rule.type}`);
+                    if (rule.peer) labelParts.push(`${bi("商户", "peer")}:${rule.peer}`);
+                    if (rule.item) labelParts.push(`${bi("商品", "item")}:${rule.item}`);
+                    if (rule.type) labelParts.push(`${bi("收支", "type")}:${rule.type}`);
                     const targetLabel = rule.ignore
-                      ? "忽略"
+                      ? bi("忽略", "ignore")
                       : getAccountLabel(
                           rule.targetAccount || "",
                           ledger.accounts,
@@ -895,7 +914,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                     return (
                       <span key={idx} className="bcs-tpl-chip">
                         <span className="bcs-tpl-apply">
-                          {labelParts.join(" · ") || "规则"} → {targetLabel}
+                          {labelParts.join(" · ") || bi("规则", "rule")} → {targetLabel}
                         </span>
                         <button
                           type="button"
@@ -942,28 +961,28 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                 className={`bcs-chip-btn ${filterMode === "all" ? "active" : ""}`}
                 onClick={() => setFilterMode("all")}
               >
-                全部 ({previewRows.length})
+                {bi("全部", "All")} ({previewRows.length})
               </button>
               <button
                 type="button"
                 className={`bcs-chip-btn ${filterMode === "selected" ? "active" : ""}`}
                 onClick={() => setFilterMode("selected")}
               >
-                已选 ({selectedCount})
+                {bi("已选", "Selected")} ({selectedCount})
               </button>
               <button
                 type="button"
                 className={`bcs-chip-btn ${filterMode === "dup" ? "active" : ""}`}
                 onClick={() => setFilterMode("dup")}
               >
-                重复 ({dupCount})
+                {bi("重复", "Duplicates")} ({dupCount})
               </button>
               <button
                 type="button"
                 className={`bcs-chip-btn ${filterMode === "uncat" ? "active" : ""}`}
                 onClick={() => setFilterMode("uncat")}
               >
-                未匹配规则
+                {bi("未匹配规则", "Unmatched")}
               </button>
             </div>
             <div className="bcs-btn-group">
@@ -979,7 +998,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                   )
                 }
               >
-                全选有效项
+                {bi("全选有效项", "Select valid")}
               </button>
               <button
                 type="button"
@@ -990,7 +1009,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                   )
                 }
               >
-                清空勾选
+                {bi("清空勾选", "Clear")}
               </button>
             </div>
           </div>
@@ -1000,12 +1019,12 @@ const ImportCsvContent: React.FC<ContentProps> = ({
               <thead>
                 <tr>
                   <th style={{ width: 32 }} />
-                  <th>日期</th>
-                  <th>商户 / 说明</th>
-                  <th>分类账户</th>
-                  <th>支付账户</th>
-                  <th className="num">金额</th>
-                  <th>状态</th>
+                  <th>{bi("日期", "Date")}</th>
+                  <th>{bi("商户 / 说明", "Payee / Narration")}</th>
+                  <th>{bi("分类账户", "Category")}</th>
+                  <th>{bi("支付账户", "Account")}</th>
+                  <th className="num">{bi("金额", "Amount")}</th>
+                  <th>{bi("状态", "Status")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -1025,7 +1044,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                     </td>
                     <td className="bcs-mono">{row.date}</td>
                     <td className="bcs-ellipsis" title={`${row.payee} ${row.narration}`}>
-                      <div>{row.payee || row.narration || "（无标题）"}</div>
+                      <div>{row.payee || row.narration || bi("（无标题）", "(Untitled)")}</div>
                       {row.payee && row.narration && (
                         <div className="bcs-tx-sub">{row.narration}</div>
                       )}
@@ -1043,20 +1062,20 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                       >
                         {(row.direction === "income"
                           ? [
-                              { label: "收入 (Income)", list: incomeAccounts },
-                              { label: "支出 (Expenses)", list: expenseAccounts },
-                              { label: "资产/负债 (转账)", list: paymentAccounts },
+                              { label: bi("收入 (Income)", "Income"), list: incomeAccounts },
+                              { label: bi("支出 (Expenses)", "Expenses"), list: expenseAccounts },
+                              { label: bi("资产/负债 (转账)", "Assets/Liabilities"), list: paymentAccounts },
                             ]
                           : row.direction === "transfer"
                             ? [
-                                { label: "资产/负债 (转账)", list: paymentAccounts },
-                                { label: "支出 (Expenses)", list: expenseAccounts },
-                                { label: "收入 (Income)", list: incomeAccounts },
+                                { label: bi("资产/负债 (转账)", "Assets/Liabilities"), list: paymentAccounts },
+                                { label: bi("支出 (Expenses)", "Expenses"), list: expenseAccounts },
+                                { label: bi("收入 (Income)", "Income"), list: incomeAccounts },
                               ]
                             : [
-                                { label: "支出 (Expenses)", list: expenseAccounts },
-                                { label: "收入 (Income)", list: incomeAccounts },
-                                { label: "资产/负债 (转账)", list: paymentAccounts },
+                                { label: bi("支出 (Expenses)", "Expenses"), list: expenseAccounts },
+                                { label: bi("收入 (Income)", "Income"), list: incomeAccounts },
+                                { label: bi("资产/负债 (转账)", "Assets/Liabilities"), list: paymentAccounts },
                               ]
                         ).map((grp) => (
                           <optgroup key={grp.label} label={grp.label}>
@@ -1126,28 +1145,31 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                           className="bcs-badge bcs-badge-warn"
                           title={row.duplicateReason}
                         >
-                          重复
+                          {bi("重复", "Duplicate")}
                         </span>
                       ) : row.skipReason ? (
                         <span
                           className="bcs-badge bcs-badge-muted"
                           title={row.skipReason}
                         >
-                          {row.skipReason.includes("原单已关闭")
-                            ? "原单已关闭"
-                            : row.skipReason.startsWith("状态:")
-                              ? "已关闭"
-                              : row.skipReason.includes("ignore")
-                                ? "规则忽略"
-                                : "不计收支"}
+                          {row.skipReason.includes("原单已关闭") ||
+                          row.skipReason.includes("Original order closed")
+                            ? bi("原单已关闭", "Order closed")
+                            : row.skipReason.startsWith("状态:") ||
+                                row.skipReason.startsWith("Status:")
+                              ? bi("已关闭", "Closed")
+                              : row.skipReason.includes("ignore") ||
+                                  row.skipReason.includes("Ignored")
+                                ? bi("规则忽略", "Ignored")
+                                : bi("不计收支", "Transfer")}
                         </span>
                       ) : row.direction === "refund" ? (
-                        <span className="bcs-badge bcs-badge-green">退款冲减</span>
+                        <span className="bcs-badge bcs-badge-green">{bi("退款冲减", "Refund")}</span>
                       ) : row.direction === "transfer" &&
                         !row.targetAccount.startsWith("Expenses:") ? (
-                        <span className="bcs-badge bcs-badge-green">内部转账</span>
+                        <span className="bcs-badge bcs-badge-green">{bi("内部转账", "Transfer")}</span>
                       ) : (
-                        <span className="bcs-badge bcs-badge-green">可导入</span>
+                        <span className="bcs-badge bcs-badge-green">{bi("可导入", "Ready")}</span>
                       )}
                     </td>
                   </tr>
@@ -1157,7 +1179,10 @@ const ImportCsvContent: React.FC<ContentProps> = ({
           </div>
           {skipCount > 0 && (
             <div className="bcs-muted" style={{ fontSize: 11.5 }}>
-              提示：已自动取消勾选 {dupCount} 条重复项和 {skipCount} 条关闭/转账项，如需导入可手动勾选。
+              {bi(
+                `提示：已自动取消勾选 ${dupCount} 条重复项和 ${skipCount} 条关闭/转账项，如需导入可手动勾选。`,
+                `Tip: Auto-unchecked ${dupCount} duplicate(s) and ${skipCount} closed/transfer row(s). Check any row manually to include it.`
+              )}
             </div>
           )}
         </div>
@@ -1172,7 +1197,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
               disabled={busy}
               onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
             >
-              ← 上一步
+              {bi("← 上一步", "← Back")}
             </button>
           )}
         </div>
@@ -1183,7 +1208,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
             disabled={busy}
             onClick={onClose}
           >
-            取消
+            {bi("取消", "Cancel")}
           </button>
           {step === 1 && (
             <button
@@ -1192,7 +1217,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
               disabled={!detection}
               onClick={() => setStep(2)}
             >
-              下一步 →
+              {bi("下一步 →", "Next →")}
             </button>
           )}
           {step === 2 && (
@@ -1201,7 +1226,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
               className="bcs-btn bcs-btn-primary"
               onClick={goToPreview}
             >
-              预览与去重 →
+              {bi("预览与去重 →", "Preview →")}
             </button>
           )}
           {step === 3 && (
@@ -1211,7 +1236,9 @@ const ImportCsvContent: React.FC<ContentProps> = ({
               disabled={busy || selectedCount === 0}
               onClick={() => void handleConfirmImport()}
             >
-              {busy ? "写入中…" : `导入选中的 ${selectedCount} 笔交易`}
+              {busy
+                ? bi("写入中…", "Importing…")
+                : bi(`导入选中的 ${selectedCount} 笔交易`, `Import ${selectedCount} transaction(s)`)}
             </button>
           )}
         </div>

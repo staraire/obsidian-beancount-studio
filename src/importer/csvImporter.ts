@@ -5,6 +5,7 @@ import type {
   TransactionDraft,
 } from "../types";
 import { applyDegRules, type DegConfig } from "./degRules";
+import { bi } from "../i18n";
 
 export type CsvPresetId = "wechat" | "alipay" | "custom";
 export type ImportDirection = "expense" | "income" | "transfer" | "refund";
@@ -418,7 +419,7 @@ export function buildImportPreview(
     // Deduplication
     let duplicateReason: string | undefined;
     if (orderId && existingOrderIds.has(orderId)) {
-      duplicateReason = "单号已存在";
+      duplicateReason = bi("单号已存在", "Order ID exists");
     } else if (payee) {
       const pLower = payee.toLowerCase();
       const fuzzyHit = existingFuzzy.find(
@@ -428,7 +429,7 @@ export function buildImportPreview(
           (ex.hay.includes(pLower) || pLower.includes(ex.hay.trim()))
       );
       if (fuzzyHit) {
-        duplicateReason = "日期/金额/商户相似";
+        duplicateReason = bi("日期/金额/商户相似", "Similar date/amount/payee");
       }
     }
 
@@ -438,11 +439,11 @@ export function buildImportPreview(
       degRes?.targetAccount !== degRes?.methodAccount;
 
     const skipReason = closedReason
-      ? `状态: ${closedReason}`
+      ? bi(`状态: ${closedReason}`, `Status: ${closedReason}`)
       : degRes?.ignore
-        ? "规则忽略 (ignore)"
+        ? bi("规则忽略 (ignore)", "Ignored by rule")
         : direction === "transfer" && !hasExplicitDegPair
-          ? "不计收支/转账"
+          ? bi("不计收支/转账", "Neutral / transfer")
           : undefined;
 
     if (!isRefund && orderId) {
@@ -490,7 +491,7 @@ export function buildImportPreview(
     if (origInCsv?.closed) {
       return {
         ...row,
-        skipReason: "原单已关闭",
+        skipReason: bi("原单已关闭", "Original order closed"),
         selected: false,
       };
     }
@@ -549,7 +550,7 @@ export function importRowToTransactionDraft(
     date: row.date,
     flag: row.needsCategory ? "!" : "*",
     payee: row.payee,
-    narration: row.narration || row.rawCategory || "CSV 导入",
+    narration: row.narration || row.rawCategory || bi("CSV 导入", "CSV import"),
     tags: [],
     links: [],
     meta,

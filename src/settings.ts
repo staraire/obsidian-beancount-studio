@@ -72,10 +72,6 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
 
-    containerEl.createEl("h2", {
-      text: bi("Beancount Studio 设置", "Beancount Studio Settings"),
-    });
-
     const tabBar = containerEl.createDiv({ cls: "bcs-settings-tabs" });
     for (const tab of getSettingsTabs()) {
       const btn = tabBar.createEl("button", {
@@ -105,7 +101,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
 
   private renderLedgersTab(containerEl: HTMLElement): void {
     new Setting(containerEl)
-      .setName(bi("初始化向导 (Onboarding)", "Setup Wizard (Onboarding)"))
+      .setName(bi("初始化向导 (Onboarding)", "Setup wizard"))
       .setDesc(
         bi(
           "通过 3 步可视化向导快速创建示例账本、空白账本或连接已有 .bean/.beancount 文件。",
@@ -144,7 +140,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
         );
       }
 
-      new Setting(box).setName(bi("显示名称", "Display Name")).addText((text) =>
+      new Setting(box).setName(bi("显示名称", "Display name")).addText((text) =>
         text
           .setPlaceholder("Main Ledger")
           .setValue(ledger.name)
@@ -156,7 +152,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
       );
 
       new Setting(box)
-        .setName(bi("账本路径 / main.bean", "Ledger Path / main.bean"))
+        .setName(bi("账本路径 / main.bean", "Ledger path / main.bean"))
         .setDesc(
           bi(
             "相对于 Vault 根目录。可填文件夹（如 Finances/Ledger）或 main.bean 路径；若目录为空，可点击右侧「初始化空白账本」生成标准工程。",
@@ -188,7 +184,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
         );
 
       new Setting(box)
-        .setName(bi("快速记账写入路径模板", "Quick Entry File Pattern"))
+        .setName(bi("快速记账写入路径模板", "Quick entry file pattern"))
         .setDesc(
           bi(
             "相对于 main.bean 所在目录，支持 {YYYY}、{MM}、{DD}。留空则直接写入 main.bean。",
@@ -208,7 +204,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
 
       new Setting(box)
         .setName(
-          bi("新交易插入标记（可选）", "Insert Before Marker (Optional)")
+          bi("新交易插入标记（可选）", "Insert before marker (optional)")
         )
         .setDesc(
           bi(
@@ -234,7 +230,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
 
       new Setting(box)
         .setName(
-          bi("默认支出/转出账户（可选）", "Default From / To Accounts (Optional)")
+          bi("默认支出/转出账户（可选）", "Default from / to accounts (optional)")
         )
         .setDesc(
           bi(
@@ -298,7 +294,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
 
     const demoBox = containerEl.createDiv({ cls: "bcs-setting-ledger-box" });
     new Setting(demoBox)
-      .setName(bi("生成完整一年示例账本（Demo）", "Generate 1-Year Demo Ledger"))
+      .setName(bi("生成完整一年示例账本（Demo）", "Generate 1-year demo ledger"))
       .setDesc(
         bi(
           "输入一个 Vault 内的新目录或空目录路径，一键生成包含全年 12 个月虚拟流水的示例账本并自动添加到上方列表（不会覆盖已有文件）。",
@@ -329,7 +325,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
 
   private renderRulesTab(containerEl: HTMLElement): void {
     new Setting(containerEl)
-      .setName(bi("支出分类聚合层级", "Expense Grouping Depth"))
+      .setName(bi("支出分类聚合层级", "Expense grouping depth"))
       .setDesc(
         bi(
           "控制总览看板中 Expenses 账户的统计粒度。例如 Expenses:Food:Coffee 在 2 级时归入 Expenses:Food。",
@@ -358,7 +354,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName(bi("资产负债分组层级", "Balance Sheet Grouping Depth"))
+      .setName(bi("资产负债分组层级", "Balance sheet grouping depth"))
       .setDesc(
         bi(
           "控制资产负债页中 Assets / Liabilities 账户的汇总层级。",
@@ -386,7 +382,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName(bi("待审核 / 未分类账户", "Uncategorized / Review Accounts"))
+      .setName(bi("待审核 / 未分类账户", "Uncategorized / review accounts"))
       .setDesc(
         bi(
           "逗号分隔。命中这些账户的交易会出现在「审核与平账」队列中。",
@@ -406,7 +402,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName(bi("待审核关键词", "Review Keywords"))
+      .setName(bi("待审核关键词", "Review keywords"))
       .setDesc(
         bi(
           "逗号分隔。商户、备注或元数据包含这些关键词时加入审核队列。",
@@ -475,7 +471,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
     }
 
     new Setting(containerEl)
-      .setName(bi("添加新别名", "Add Alias"))
+      .setName(bi("添加新别名", "Add alias"))
       .addText((text) => {
         text
           .setPlaceholder(
@@ -544,7 +540,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName(bi("自动监听 .bean 文件变更", "Watch .bean File Changes"))
+      .setName(bi("自动监听 .bean 文件变更", "Watch .bean file changes"))
       .setDesc(
         bi(
           "当 Vault 中的 .bean 文件被外部修改时，自动刷新看板数据。",
@@ -561,7 +557,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName(bi("默认主币种", "Default Currency"))
+      .setName(bi("默认主币种", "Default currency"))
       .setDesc(
         bi(
           "当账本未定义 option \"operating_currency\" 时使用的回退币种。",
@@ -583,7 +579,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName(bi("大额消费提醒阈值", "Large Expense Threshold"))
+      .setName(bi("大额消费提醒阈值", "Large expense threshold"))
       .setDesc(
         bi(
           "单笔支出达到该金额（主币种）时，在总览看板中标记为大额提醒。",
@@ -605,7 +601,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
       );
 
     new Setting(containerEl)
-      .setName(bi("分类异常倍数", "Category Anomaly Multiplier"))
+      .setName(bi("分类异常倍数", "Category anomaly multiplier"))
       .setDesc(
         bi(
           "当单笔支出高于该分类平均值的 N 倍（且 ≥ 200）时提示异常。",
@@ -626,12 +622,12 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
           })
       );
 
-    containerEl.createEl("h3", {
-      text: bi("Fava Dashboard（桌面端）", "Fava Dashboard (Desktop)"),
-    });
+    new Setting(containerEl)
+      .setName(bi("Fava Dashboard（桌面端）", "Fava dashboard (desktop)"))
+      .setHeading();
 
     new Setting(containerEl)
-      .setName(bi("Fava 启动命令", "Fava Command"))
+      .setName(bi("Fava 启动命令", "Fava command"))
       .setDesc(
         bi(
           "用于从看板一键启动本地 Fava。需本机已安装 Python 与 fava。",
@@ -652,7 +648,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
       });
 
     new Setting(containerEl)
-      .setName(bi("Fava 端口", "Fava Port"))
+      .setName(bi("Fava 端口", "Fava port"))
       .setDesc(
         bi(
           "本地 Fava 服务监听端口（默认 5000）。",

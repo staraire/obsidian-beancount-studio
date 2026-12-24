@@ -1,31 +1,16 @@
 # Changelog
 
-## v1.0.0 (2026-12-23)
+## [0.1.0] - 2026-12-24
 
-首个正式版本，提供完整的纯 TypeScript Obsidian Beancount 记账、分析、导入、编辑与报告导出能力（零 Python 依赖，桌面与移动端通用）。
+Initial public open-source release of **Beancount Studio** for Obsidian (**zero Python required**, Desktop & Mobile ready).
 
-### ✨ 主要功能
-- **2 步添加账本向导**：支持「一年示例账本」「空白标准账本」「连接已有 `main.bean`」，自动目录补全、实时路径校验与目录树预览。
-- **标准化账本目录**：精简为 `main.bean` + `accounts/` + `bills/` + `imports/{rules,csv}/` + `reports/`。
-- **六大视图**：
-  - 总览看板（KPI + 环比/同比 + 消费节奏与健康条 + 趋势图/分类下钻/商户排行/异常提醒）
-  - 收支损益（收入去向条 + 科目树含环比 / `#tag` 双视图 + 月度净结余图）
-  - 资产负债（4 KPI + 净资产面积图 + 隐藏零/已关闭 + 分组小计 + 对账状态徽章 + 账户详情弹窗）
-  - 账户管理（可视化开户/改名/关户/重开 + 期初余额 + **导入映射规则管理器** + 源码直编）
-  - 流水与搜索（多维检索、前缀筛选、行内改分类写回、拆单标识、跳回源码行）
-  - 审核与平账（未分类/关键词/`!`/未开户队列、按商户批量改分类、多步撤销）
-- **统一记账弹窗**：支持新建/编辑/删除交易、多行拆单、自动配平、余额断言（`pad` 自动提前 1 天）、账户备注与自定义模板。
-- **CSV 智能导入向导**：
-  - 自动识别 UTF-8 / GB18030 / GBK 与微信/支付宝/通用表头。
-  - 兼容 `double-entry-generator` YAML 规则（按账本隔离，支持 `imports/rules/` 一键初始化、多关键词 `sep: ','`、原地修改与删除保留注释）。
-  - 支付方式与消费分类统一两列下拉映射，均支持设为忽略；具体规则自动覆盖前序宽泛 `ignore`。
-  - 两层去重（`orderId` 精确 + 日期/金额/商户模糊）与 **智能退款配对**（已关闭原单自动跳过，部分/跨月退款自动反向冲减并继承原科目）。
-  - 写入新月度/年度 `.bean` 文件时自动注册缺失的 `include` 链。
-- **原生 CodeMirror 6 `.bean` / `.beancount` 编辑器**：高亮、智能补全、实时诊断与一键对齐格式化。
-- **HTML / PDF 财务报告导出**：纯本地内联 SVG 图表、A4 打印样式、自动要点摘要、隐私脱敏模式，桌面端支持 Electron / Edge 无头静默直出 PDF。
-- **防误触交互**：导入 CSV、记账、添加账本、导出报告等表单/向导弹窗禁用点击遮罩误关闭。
-- **可选 Fava 启动器**：桌面端支持一键启停本地 Fava。
-
-### ✅ 测试与质量
-- `npm test`：18/18 单元测试通过
-- `npm run typecheck`：0 错误
+### Highlights
+- **Pure TypeScript Beancount engine**: Recursive `include`, `option`, `open`/`close`, `pad`, `balance`, `note`, multi-posting splits, metadata, auto-balanced elided amounts, and `amortize` schedules.
+- **Built-in i18n (EN / ZH)**: Automatically follows Obsidian's language (`zh*` → Simplified Chinese, all other languages → English), with manual override in **Settings → General & Alerts → Language**.
+- **6 Integrated Dashboard Views**: Overview Dashboard, Income Statement (account tree & `#tag`), Balance Sheet, Accounts & Import Rules Manager, Transactions Search & Inline Edit, and Review & Reconciliation Workbench.
+- **Per-Account Reconciliation Workbench**: Enter real-world balances with live diffs; omits `pad` on exact matches to avoid Fava `Unused Pad entry` errors.
+- **CSV Smart Importer**: UTF-8 / GB18030 / GBK detection, WeChat/Alipay/custom presets, `double-entry-generator` YAML rules, visual rule manager, two-layer deduplication, and smart refund pairing.
+- **Native CodeMirror 6 `.bean` / `.beancount` Editor**: Syntax highlighting, account/directive autocomplete, column-aligned formatting, and live diagnostics.
+- **Offline HTML / PDF Financial Reports**: Inline SVG charts, A4 print layout, automated insights, privacy masking, and silent desktop PDF export.
+- **4-Style Annual Spending Poster Exporter**: Editorial Paper, Neon Vinyl, Thermal Receipt, and Sunny Bento with live preview, privacy mask, and 2x PNG export.
+- **Obsidian Community Plugin Compliance**: Sentence case commands without plugin-name prefix, Settings `.setHeading()` API, safe Windows Fava process-tree cleanup, and automated GitHub Actions CI & Release workflows.

@@ -1,7 +1,7 @@
 {
   "id": "beancount-studio",
   "name": "Beancount Studio",
-  "version": "1.0.0",
+  "version": "0.1.0",
   "minAppVersion": "1.5.0",
   "description": "Pure TypeScript Beancount dashboard, reconciliation workbench, CSV importer, native .bean editor, and HTML/PDF report & annual poster exporter. Zero Python required, desktop & mobile ready.",
   "author": "staraire",
