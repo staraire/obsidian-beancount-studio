@@ -514,7 +514,7 @@ export function buildImportPreview(
 
     return {
       ...row,
-      direction: "refund" as ImportDirection,
+      direction: "refund",
       targetAccount: resolvedTarget,
       skipReason: undefined,
       selected: !row.duplicateReason,
