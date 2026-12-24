@@ -1239,6 +1239,9 @@ export default class BeancountStudioPlugin extends Plugin {
       };
     };
 
+    // Clear any orphan fava/python process still holding this port from a prior reload/crash
+    this.cleanupOrphanFavaOnPort(cp, port);
+
     const cmd = (this.settings.favaCommand || "fava").trim();
     const lastSep = Math.max(absMain.lastIndexOf("/"), absMain.lastIndexOf("\\"));
     const cwd = lastSep > 0 ? absMain.slice(0, lastSep) : undefined;
@@ -1324,6 +1327,7 @@ export default class BeancountStudioPlugin extends Plugin {
       });
 
       proc.on("error", (err: unknown) => {
+        if (this.favaProc !== proc) return;
         this.favaProc = null;
         this.favaRunning = false;
         this.favaLedgerPath = null;
@@ -1332,6 +1336,7 @@ export default class BeancountStudioPlugin extends Plugin {
       });
 
       proc.on("exit", (code: unknown) => {
+        if (this.favaProc !== proc) return;
         const wasRunning = this.favaRunning;
         this.favaProc = null;
         this.favaRunning = false;
@@ -1373,34 +1378,76 @@ export default class BeancountStudioPlugin extends Plugin {
     }
   }
 
+  private cleanupOrphanFavaOnPort(
+    cp: {
+      execFileSync: (
+        cmd: string,
+        args: string[],
+        opts: Record<string, unknown>
+      ) => unknown;
+    },
+    port: number
+  ): void {
+    if (!Platform.isWin) return;
+    try {
+      const ps = [
+        `$p = ${Number(port) || 5000}`,
+        `Get-CimInstance Win32_Process | Where-Object { ($_.Name -match '^(fava|python|pythonw)\\.exe$') -and ($_.CommandLine -match 'fava') -and ($_.CommandLine -match ("-p\\s+" + $p + "\\b") -or ($_.CommandLine -notmatch '-p\\s+\\d+')) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }`,
+      ].join("; ");
+      cp.execFileSync(
+        "powershell",
+        ["-NoProfile", "-NonInteractive", "-Command", ps],
+        {
+          timeout: 4000,
+          windowsHide: true,
+        }
+      );
+    } catch {
+      // Ignore cleanup failures
+    }
+  }
+
   stopFava(silent = false): void {
     const proc = this.favaProc;
-    if (!proc) {
-      this.favaRunning = false;
-      this.favaLedgerPath = null;
-      return;
-    }
+    const port =
+      this.settings.favaPort > 0 && this.settings.favaPort < 65536
+        ? this.settings.favaPort
+        : 5000;
     this.favaProc = null;
     this.favaRunning = false;
     this.favaLedgerPath = null;
 
     try {
-      if (Platform.isWin && proc.pid) {
-        const req = (window as unknown as { require?: (id: string) => unknown }).require;
-        const cp = req?.("child_process") as
-          | {
-              spawn: (
-                cmd: string,
-                args: string[],
-                opts: Record<string, unknown>
-              ) => void;
+      const req = (window as unknown as { require?: (id: string) => unknown }).require;
+      const cp = req?.("child_process") as
+        | {
+            execFileSync: (
+              cmd: string,
+              args: string[],
+              opts: Record<string, unknown>
+            ) => unknown;
+          }
+        | undefined;
+      if (Platform.isWin && proc?.pid && cp) {
+        try {
+          cp.execFileSync(
+            "taskkill",
+            ["/pid", String(proc.pid), "/T", "/F"],
+            {
+              timeout: 4000,
+              windowsHide: true,
             }
-          | undefined;
-        cp?.spawn("taskkill", ["/pid", String(proc.pid), "/T", "/F"], {
-          windowsHide: true,
-        });
+          );
+        } catch {
+          // Process tree may have already exited
+        }
       }
-      proc.kill();
+      if (cp) {
+        this.cleanupOrphanFavaOnPort(cp, port);
+      }
+      if (proc) {
+        proc.kill();
+      }
     } catch {
       // Ignore cleanup errors
     }
