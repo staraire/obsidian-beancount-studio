@@ -15,6 +15,8 @@ Open with **Open dashboard**. The top bar has the ledger switcher, a date range,
 
 ## Tips
 
+- **Trend range switching**: When your ledger spans more than 12 months, **Monthly Cash Flow** and **Monthly Net Savings** show a `12M / 24M / Yearly / All` switcher anchored to the selected period. Dense ranges compress to fit the card width so the Y-axis stays visible.
+- **Breakdown doughnut chart**: The right-hand ring chart switches between **Expense**, **Income**, and **Tags** (shown when `#tag` entries exist). Legend labels include percentages, slices ≥ 6% display percentages on the ring, the center shows the period total, and clicking any slice drills down into transactions.
 - Click any account, category or chart bar to open its detail modal with the underlying transactions.
 - **Expense grouping depth** and **Balance sheet grouping depth** (Settings → Accounts & Rules) control how deep account trees collapse.
 - **Large expense threshold** and **Category anomaly multiplier** (Settings → General & Alerts) tune the alerts on the Overview.

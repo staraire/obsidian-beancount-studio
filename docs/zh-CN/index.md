@@ -15,7 +15,8 @@ Beancount Studio 是 [Obsidian](https://obsidian.md) 里的纯 TypeScript [Beanc
 | 5 | [导入 CSV 账单](./csv-import.md) | 13 个平台预设、YAML 规则自动识别、3 步切换规则、国际化日期/币种、1 对 1 去重、退款配对 |
 | 6 | [核账](./reconciliation.md) | 逐账户核对余额、`balance` / `pad`、自定义核账周期与失败告警 |
 | 7 | [报告与年度海报](./export.md) | HTML / PDF 报告、4 种风格 PNG 海报 |
-| 8 | [设置、手机端与常见问题](./settings-and-faq.md) | 所有设置项、语言、Fava、排错 |
+| 8 | [周期计划与模板片段](./schedules-and-snippets.md) | 到期提醒与一键入账、按账本隔离、单行混合模板栏、编辑器补全 |
+| 9 | [设置、手机端与常见问题](./settings-and-faq.md) | 所有设置项、语言、Fava、排错 |
 
 ## 快速链接
 

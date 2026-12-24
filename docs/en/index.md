@@ -15,7 +15,8 @@ Beancount Studio is a pure-TypeScript [Beancount](https://beancount.github.io/do
 | 5 | [Importing CSV statements](./csv-import.md) | 13 platform presets, YAML rules & auto-matching, 3-step switching, international formats, 1-to-1 deduplication, refunds |
 | 6 | [Reconciliation](./reconciliation.md) | Per-account balance checks with `balance` / `pad`, custom `reconcile` intervals, failing assertion alerts |
 | 7 | [Reports & annual posters](./export.md) | HTML / PDF reports and 4-style PNG posters |
-| 8 | [Settings, mobile & FAQ](./settings-and-faq.md) | Every setting, language, Fava launcher, troubleshooting |
+| 8 | [Schedules & snippets](./schedules-and-snippets.md) | Due reminders, per-ledger isolation, hybrid template bar, editor autocomplete |
+| 9 | [Settings, mobile & FAQ](./settings-and-faq.md) | Every setting, language, Fava launcher, troubleshooting |
 
 ## Quick links
 

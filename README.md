@@ -106,7 +106,7 @@ OBSIDIAN_PLUGIN_DIR="path/to/vault/.obsidian/plugins/beancount-studio" npm run b
 
 Full user guide: **[English](./docs/en/index.md)** · **[简体中文](./docs/zh-CN/index.md)**
 
-[Getting started](./docs/en/getting-started.md) · [Ledger structure](./docs/en/ledger-structure.md) · [Dashboard](./docs/en/dashboard.md) · [Recording & editing](./docs/en/recording-and-editing.md) · [CSV import](./docs/en/csv-import.md) · [Reconciliation](./docs/en/reconciliation.md) · [Reports & posters](./docs/en/export.md) · [Settings & FAQ](./docs/en/settings-and-faq.md)
+[Getting started](./docs/en/getting-started.md) · [Ledger structure](./docs/en/ledger-structure.md) · [Dashboard](./docs/en/dashboard.md) · [Recording & editing](./docs/en/recording-and-editing.md) · [Schedules & snippets](./docs/en/schedules-and-snippets.md) · [CSV import](./docs/en/csv-import.md) · [Reconciliation](./docs/en/reconciliation.md) · [Reports & posters](./docs/en/export.md) · [Settings & FAQ](./docs/en/settings-and-faq.md)
 
 ---
 

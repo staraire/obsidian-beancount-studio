@@ -106,7 +106,7 @@ OBSIDIAN_PLUGIN_DIR="path/to/vault/.obsidian/plugins/beancount-studio" npm run b
 
 完整使用指南：**[简体中文](./docs/zh-CN/index.md)** · **[English](./docs/en/index.md)**
 
-[快速开始](./docs/zh-CN/getting-started.md) · [账本结构](./docs/zh-CN/ledger-structure.md) · [看板视图](./docs/zh-CN/dashboard.md) · [记账与编辑](./docs/zh-CN/recording-and-editing.md) · [CSV 导入](./docs/zh-CN/csv-import.md) · [核账](./docs/zh-CN/reconciliation.md) · [报告与海报](./docs/zh-CN/export.md) · [设置与常见问题](./docs/zh-CN/settings-and-faq.md)
+[快速开始](./docs/zh-CN/getting-started.md) · [账本结构](./docs/zh-CN/ledger-structure.md) · [看板视图](./docs/zh-CN/dashboard.md) · [记账与编辑](./docs/zh-CN/recording-and-editing.md) · [计划与模板](./docs/zh-CN/schedules-and-snippets.md) · [CSV 导入](./docs/zh-CN/csv-import.md) · [核账](./docs/zh-CN/reconciliation.md) · [报告与海报](./docs/zh-CN/export.md) · [设置与常见问题](./docs/zh-CN/settings-and-faq.md)
 
 ---
 

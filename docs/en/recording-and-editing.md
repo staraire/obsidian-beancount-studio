@@ -40,6 +40,8 @@ Example after formatting:
 
 ## Scheduled / recurring transactions
 
+> Full illustrated guide: [Scheduled Transactions & Snippets](./schedules-and-snippets.md).
+
 Click **Schedules** in the dashboard toolbar (or run **Manage scheduled transactions**) to configure fixed income or expenses such as rent, subscriptions, or SIPs.
 
 - **Frequencies**: `daily`, `weekly`, `monthly`, `quarterly`, `yearly` (month-end dates clamp cleanly, e.g. `2026-01-31` → `2026-02-28`, leap years → `2024-02-29`).
@@ -48,6 +50,8 @@ Click **Schedules** in the dashboard toolbar (or run **Manage scheduled transact
 - **Overview banner**: whenever one or more schedules are due, a clickable blue banner appears at the top of the Overview tab.
 
 ## Transaction snippets (Templates)
+
+> Full illustrated guide covering all 3 entry points: [Scheduled Transactions & Snippets](./schedules-and-snippets.md).
 
 Click **Snippets** in the dashboard toolbar (or run **Quick add from snippet**) to manage reusable templates (stored in `settings.templates`).
 
