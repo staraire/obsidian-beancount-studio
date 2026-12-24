@@ -245,7 +245,7 @@ export function renderAnnualPosterHtml(styleId:PosterStyleId,metrics:PosterMetri
   const money:Money = value=>symbol+(options.privacyMode?"**,***.**":format.format(finite(value)));
   const poster={editorial,wrapped,receipt,bento}[styleId](metrics,money,!!options.exportMode);
   const html=`<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=${width}"><style>
-    *{box-sizing:border-box}body{margin:0;padding:0;font:13px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+    *{box-sizing:border-box}body{margin:0;padding:0;font:13px/1.6 "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}${options.exportMode?`html,body{overflow:hidden;width:${width}px;}`:""}
     main{width:${width}px;margin:${options.exportMode?"0":"16px auto"};box-shadow:${options.exportMode?"none":"0 8px 26px #14223120"}}
     .row{display:flex;justify-content:space-between;gap:8px}.row b{text-align:right}
     .grid,.three{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}

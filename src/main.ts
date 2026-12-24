@@ -803,8 +803,11 @@ export default class BeancountStudioPlugin extends Plugin {
 
     try {
       let exported = false;
+      let measuredHeight = estimatedHeight;
+      let electronFallbackPng: Uint8Array | null = null;
 
-      // Tier 1: Hidden Electron BrowserWindow with exact scrollHeight measurement
+      // Step 1: Use hidden Electron BrowserWindow at 1x zoom to measure EXACT poster height
+      // (and keep a 1x fallback capture in case no Edge/Chrome is installed)
       try {
         const electronMod = req("electron");
         let BrowserWindow = electronMod?.remote?.BrowserWindow;
@@ -823,7 +826,6 @@ export default class BeancountStudioPlugin extends Plugin {
             useContentSize: true,
             webPreferences: {
               offscreen: true,
-              zoomFactor: 2,
             },
           });
           try {
@@ -832,73 +834,84 @@ export default class BeancountStudioPlugin extends Plugin {
             const measured: number = await win.webContents.executeJavaScript(
               "Math.ceil(document.querySelector('main')?.getBoundingClientRect().height || document.documentElement.scrollHeight)"
             );
-            const finalH = Math.max(400, Math.min(measured || estimatedHeight, 8000));
-            win.setContentSize(width, finalH);
+            if (Number.isFinite(measured) && measured > 200) {
+              measuredHeight = Math.min(measured, 8000);
+            }
+            win.setContentSize(width, measuredHeight);
             await new Promise((r) => setTimeout(r, 120));
             const img = await win.webContents.capturePage({
               x: 0,
               y: 0,
               width,
-              height: finalH,
+              height: measuredHeight,
             });
             const pngBuffer = img.toPNG();
             if (pngBuffer && pngBuffer.length > 0) {
-              fs.writeFileSync(absPngPath, pngBuffer);
-              exported = true;
+              electronFallbackPng = pngBuffer;
             }
           } finally {
             if (!win.isDestroyed()) win.destroy();
           }
         }
       } catch {
-        // Fallback to headless browser below
+        // Proceed with estimatedHeight and headless browser
       }
 
-      // Tier 2: Silent headless Edge / Chrome 2x screenshot fallback
-      if (!exported) {
-        const candidates = [
-          "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
-          "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
-          "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
-          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-          "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
-          "/usr/bin/google-chrome",
-          "/usr/bin/chromium",
-          "/usr/bin/chromium-browser",
-        ];
-        const browserPath = candidates.find((p) => fs.existsSync(p));
-        if (!browserPath) {
-          throw new Error(
-            "未检测到 Edge / Chrome，无法直接生成 PNG，请改用「导出海报 HTML」"
-          );
+      // Step 2: Prefer silent headless Edge / Chrome for true 2x Retina full-width PNG
+      const candidates = [
+        "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+        "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+        "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+        "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+        "/usr/bin/google-chrome",
+        "/usr/bin/chromium",
+        "/usr/bin/chromium-browser",
+      ];
+      const browserPath = candidates.find((p) => fs.existsSync(p));
+      if (browserPath) {
+        try {
+          const fileUrl = urlMod.pathToFileURL(tmpHtmlPath).href;
+          const captureH = Math.max(400, Math.min(measuredHeight, 8000));
+          await new Promise<void>((resolve, reject) => {
+            cp.execFile(
+              browserPath,
+              [
+                "--headless=new",
+                "--disable-gpu",
+                "--hide-scrollbars",
+                "--force-device-scale-factor=2",
+                `--window-size=${width},${captureH}`,
+                "--virtual-time-budget=1500",
+                `--screenshot=${absPngPath}`,
+                fileUrl,
+              ],
+              { windowsHide: true, timeout: 30000 },
+              (err) => {
+                if (err) reject(err);
+                else resolve();
+              }
+            );
+          });
+          if (fs.existsSync(absPngPath) && fs.statSync(absPngPath).size > 0) {
+            exported = true;
+          }
+        } catch {
+          // Fall back to Electron 1x capture below
         }
-        const fileUrl = urlMod.pathToFileURL(tmpHtmlPath).href;
-        const captureH = Math.max(600, Math.min(estimatedHeight + 80, 6000));
-        await new Promise<void>((resolve, reject) => {
-          cp.execFile(
-            browserPath,
-            [
-              "--headless=new",
-              "--disable-gpu",
-              "--hide-scrollbars",
-              "--force-device-scale-factor=2",
-              `--window-size=${width},${captureH}`,
-              "--virtual-time-budget=1500",
-              `--screenshot=${absPngPath}`,
-              fileUrl,
-            ],
-            { windowsHide: true, timeout: 30000 },
-            (err) => {
-              if (err) reject(err);
-              else resolve();
-            }
-          );
-        });
+      }
+
+      if (!exported && electronFallbackPng) {
+        fs.writeFileSync(absPngPath, electronFallbackPng);
         exported = true;
       }
 
       if (!exported || !fs.existsSync(absPngPath) || fs.statSync(absPngPath).size === 0) {
-        throw new Error("PNG 海报生成失败或为空");
+        throw new Error(
+          browserPath
+            ? "PNG 海报生成失败或为空"
+            : "未检测到 Edge / Chrome，无法直接生成 PNG，请改用「导出海报 HTML」"
+        );
       }
 
       new Notice(`已导出高清海报 PNG 至 ${targetPath}`);

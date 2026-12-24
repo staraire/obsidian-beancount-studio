@@ -2062,6 +2062,28 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
+}
+
+.bcs-poster-controls .bcs-rule-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.bcs-poster-controls .bcs-select {
+  width: auto;
+  min-width: 110px;
+  max-width: 150px;
+}
+
+.bcs-export-modal.is-poster .bcs-onboard-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
 }
 
 .bcs-poster-style-grid {
@@ -2074,9 +2096,17 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
+  justify-content: flex-start;
   gap: 4px;
   text-align: left;
-  padding: 10px;
+  width: 100%;
+  height: auto !important;
+  min-height: 86px;
+  white-space: normal !important;
+  overflow: hidden;
+  line-height: 1.4;
+  padding: 10px 11px !important;
+  box-sizing: border-box;
   border-radius: 10px;
   border: 1px solid var(--background-modifier-border);
   background: var(--background-secondary);
