@@ -1,0 +1,7 @@
+; Beancount Studio Starter Ledger
+option "title" "MY_LEDGER"
+option "operating_currency" "USD"
+
+include "accounts/accounts.bean"
+
+include "bills/2026/2026.bean"

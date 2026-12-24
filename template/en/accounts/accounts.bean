@@ -1,0 +1,10 @@
+; Account entry file
+include "assets.bean"
+include "liabilities.bean"
+include "equity.bean"
+include "expenses.bean"
+include "income.bean"
+
+; Opening balances (uncomment, or add via the plugin: Accounts → Opening balance)
+; 2026-01-01 pad Assets:Bank:CN:DemoBank:C0001 Equity:Opening-Balances
+; 2026-01-02 balance Assets:Bank:CN:DemoBank:C0001 +0.00 USD ; sample opening balance

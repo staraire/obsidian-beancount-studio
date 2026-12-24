@@ -1,0 +1,15 @@
+; 2026-01 Monthly bills
+
+; === Income ===
+; 2026-01-10 * "Employer" "Salary"
+; 	Assets:Bank:CN:DemoBank:C0001 +0.00 USD
+; 	Income:Salary
+
+; === Transfers ===
+
+; === Daily expenses ===
+; 2026-01-14 * "Merchant" "Description"
+; 	Expenses:Food 0.00 USD
+; 	Assets:Wallet:Digital -0.00 USD
+
+; === Reconciliation ===

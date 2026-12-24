@@ -1,0 +1,4 @@
+; Liabilities accounts
+; Naming tip: Liabilities:<Type>:<Institution>:<Suffix>
+
+2026-01-01 open Liabilities:CreditCard:DemoBank:C8888 USD ; Sample credit card

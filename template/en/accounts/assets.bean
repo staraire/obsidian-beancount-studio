@@ -1,0 +1,13 @@
+; Assets accounts
+; Naming tip: Assets:<Type>:<Region/Institution>:<Suffix>
+; Display name priority: plugin alias > name metadata > trailing ; comment > last account segment
+
+2026-01-01 open Assets:Bank:CN:DemoBank:C0001 USD ; sample debit card
+  name: "Sample debit card"
+
+2026-01-01 open Assets:Bank:CN:DemoBank:D2601 USD ; sample time deposit
+  name: "Sample time deposit"
+
+2026-01-01 open Assets:Wallet:Digital USD ; Digital wallet
+
+2026-01-01 open Assets:Invest:Fund USD ; Fund investment

@@ -1,0 +1,4 @@
+; Equity accounts
+
+2026-01-01 open Equity:Opening-Balances ; opening balance offset
+2026-01-01 open Equity:Amortization:Insurance ; insurance amortization

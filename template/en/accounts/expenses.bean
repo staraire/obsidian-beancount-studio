@@ -1,0 +1,11 @@
+; Expenses accounts
+; Naming tip: Expenses:<Category> or Expenses:<Category>:<Subcategory>
+
+2026-01-01 open Expenses:Food ; Food & dining
+2026-01-01 open Expenses:Transport ; Transport
+2026-01-01 open Expenses:DailyGoods ; Daily goods
+2026-01-01 open Expenses:Housing ; Housing
+2026-01-01 open Expenses:Entertainment ; Entertainment
+2026-01-01 open Expenses:HealthCare ; Healthcare
+2026-01-01 open Expenses:Insurance ; Insurance
+2026-01-01 open Expenses:Uncategorized ; Uncategorized
