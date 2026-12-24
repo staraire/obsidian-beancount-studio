@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.2.3] - 2026-12-24
+
+- **Dashboard Charts**: Added `12M / 24M / Yearly / All` range switcher anchored to the selected period (compressed to keep Y-axis visible). Added doughnut slice percentage labels (≥ 6%), inline legend percentages, centered totals, and `Expense / Income / Tags` switcher on Overview.
+- **Per-Ledger Transaction Snippets**: Transaction templates (`Snippets`) now store `ledgerId` and filter per active ledger (legacy untagged snippets remain visible until edited).
+- **Scheduled Transaction Confirmation**: Clicking **Review & Post** opens a pre-filled confirmation form so renewal amounts, dates, or accounts can be adjusted before saving (advancing `nextDueDate` only after save). **Post All Due** now requires a second confirmation click. Fixed Snippets "Edit & Post" to use `prefillDraft`.
+- **Optional Fava Dashboards Template**: Added a per-ledger toggle (**Settings → Ledgers → Enable Fava Dashboards template**, off by default) that generates `dashboards.yaml` (`jinja2` KPI cards + ECharts Overview & Balance Sheet dashboards) and toggles the `fava_dashboards` directive in `main.bean`.
+- **Streamlined Settings UI**: Consolidated Ledgers actions into a single top bar (`+ Add Ledger` / `Add Entry Manually`), removed the redundant **Insert before marker**, **Generate 1-year demo ledger** box, and **Aliases** tab (display names are edited in **Accounts**; legacy `accountAliases` remain supported).
+- **Docs & Screenshots**: Added illustrated EN/ZH **Schedules & Snippets** guide, updated **Dashboard** screenshots with range & breakdown switchers, and added side-by-side EN/ZH **Native Fava** & **Fava Dashboards** screenshots in both READMEs.
+
+- **看板图表升级**：月度收支趋势与净结余走势新增 `近 12 月 / 近 24 月 / 按年 / 全部` 切换（锚定当前所选月份，密集区间自动压缩并保持纵坐标常驻可见）；环形图新增扇区百分比标注（≥ 6%）、图例百分比、中心汇总金额，以及总览页 `支出 / 收入 / 标签` 切换。
+- **交易模板按账本隔离**：模板（Snippets）绑定 `ledgerId`，仅展示当前账本模板（未标记的旧模板在编辑前仍兼容可见）。
+- **计划交易确认入账**：单笔到期项改为 **「确认入账」**，弹出预填确认表单，支持临时修改续费金额、日期或账户后再写入（仅在写入成功后推进下次到期日）；「全部入账」新增二次点击确认；修复模板「填充编辑」使用 `prefillDraft`。
+- **可选 Fava Dashboards 模板**：在 **设置 → 账本配置** 新增按账本独立的 **「启用 Fava Dashboard 模板」** 开关（默认关闭），自动生成 `dashboards.yaml`（`jinja2` KPI 卡片 + ECharts 总览与资产负债看板）并在 `main.bean` 中启停 `fava_dashboards` 扩展。
+- **精简设置页**：账本配置合并为顶部单行操作栏（`+ 添加账本` / `手动添加配置行`），移除冗余的「新交易插入标记」、底部示例账本区块及「账户别名」页签（保留底层兼容，账户显示名直接在看板「账户管理」中修改）。
+- **文档与截图**：新增中英文图文版《周期交易与模板片段指南》，更新看板截图，并在中英文 README 开头并排展示原生 Fava（0 错误）与 Fava Dashboards 效果截图。
+
 ## [0.2.2] - 2026-12-24
 
 - Replace plain text account inputs in **Schedules** and **Snippets** modals with a searchable account combobox (aliases, display names, account paths, keyboard navigation).
