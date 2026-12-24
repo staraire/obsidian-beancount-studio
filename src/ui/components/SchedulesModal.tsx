@@ -81,18 +81,20 @@ export class SchedulesModal extends Modal {
         text: bi("全部入账", "Post All Due"),
       });
       postAllBtn.type = "button";
-      postAllBtn.addEventListener("click", async () => {
+      postAllBtn.addEventListener("click", () => {
         postAllBtn.disabled = true;
-        try {
-          for (const occ of due) {
-            await this.opts.onPostOccurrence(occ);
+        void (async () => {
+          try {
+            for (const occ of due) {
+              await this.opts.onPostOccurrence(occ);
+            }
+            new Notice(bi(`已入账 ${due.length} 笔到期交易`, `Posted ${due.length} due transaction(s)`));
+            this.close();
+          } catch (err) {
+            new Notice(String(err));
+            postAllBtn.disabled = false;
           }
-          new Notice(bi(`已入账 ${due.length} 笔到期交易`, `Posted ${due.length} due transaction(s)`));
-          this.close();
-        } catch (err) {
-          new Notice(String(err));
-          postAllBtn.disabled = false;
-        }
+        })();
       });
     }
 
@@ -119,35 +121,39 @@ export class SchedulesModal extends Modal {
           text: bi("入账", "Post"),
         });
         postBtn.type = "button";
-        postBtn.addEventListener("click", async () => {
+        postBtn.addEventListener("click", () => {
           postBtn.disabled = true;
-          try {
-            await this.opts.onPostOccurrence(occ);
-            this.schedules = this.schedules.map((s) =>
-              s.id === occ.schedule.id ? { ...s, nextDueDate: s.nextDueDate } : s
-            );
-            new Notice(bi(`已入账：${occ.schedule.name} (${occ.dueDate})`, `Posted: ${occ.schedule.name} (${occ.dueDate})`));
-            this.close();
-          } catch (err) {
-            new Notice(String(err));
-            postBtn.disabled = false;
-          }
+          void (async () => {
+            try {
+              await this.opts.onPostOccurrence(occ);
+              this.schedules = this.schedules.map((s) =>
+                s.id === occ.schedule.id ? { ...s, nextDueDate: s.nextDueDate } : s
+              );
+              new Notice(bi(`已入账：${occ.schedule.name} (${occ.dueDate})`, `Posted: ${occ.schedule.name} (${occ.dueDate})`));
+              this.close();
+            } catch (err) {
+              new Notice(String(err));
+              postBtn.disabled = false;
+            }
+          })();
         });
         const skipBtn = actions.createEl("button", {
           cls: "bcs-btn",
           text: bi("跳过", "Skip"),
         });
         skipBtn.type = "button";
-        skipBtn.addEventListener("click", async () => {
+        skipBtn.addEventListener("click", () => {
           skipBtn.disabled = true;
-          try {
-            await this.opts.onSkipOccurrence(occ);
-            new Notice(bi(`已跳过：${occ.schedule.name} (${occ.dueDate})`, `Skipped: ${occ.schedule.name} (${occ.dueDate})`));
-            this.close();
-          } catch (err) {
-            new Notice(String(err));
-            skipBtn.disabled = false;
-          }
+          void (async () => {
+            try {
+              await this.opts.onSkipOccurrence(occ);
+              new Notice(bi(`已跳过：${occ.schedule.name} (${occ.dueDate})`, `Skipped: ${occ.schedule.name} (${occ.dueDate})`));
+              this.close();
+            } catch (err) {
+              new Notice(String(err));
+              skipBtn.disabled = false;
+            }
+          })();
         });
       }
     }
@@ -192,22 +198,26 @@ export class SchedulesModal extends Modal {
           text: sch.enabled ? bi("停用", "Pause") : bi("启用", "Enable"),
         });
         toggleBtn.type = "button";
-        toggleBtn.addEventListener("click", async () => {
-          this.schedules = this.schedules.map((s) =>
-            s.id === sch.id ? { ...s, enabled: !s.enabled } : s
-          );
-          await this.opts.onSaveSchedules(this.schedules);
-          this.render();
+        toggleBtn.addEventListener("click", () => {
+          void (async () => {
+            this.schedules = this.schedules.map((s) =>
+              s.id === sch.id ? { ...s, enabled: !s.enabled } : s
+            );
+            await this.opts.onSaveSchedules(this.schedules);
+            this.render();
+          })();
         });
         const delBtn = actions.createEl("button", {
           cls: "bcs-btn",
           text: bi("删除", "Delete"),
         });
         delBtn.type = "button";
-        delBtn.addEventListener("click", async () => {
-          this.schedules = this.schedules.filter((s) => s.id !== sch.id);
-          await this.opts.onSaveSchedules(this.schedules);
-          this.render();
+        delBtn.addEventListener("click", () => {
+          void (async () => {
+            this.schedules = this.schedules.filter((s) => s.id !== sch.id);
+            await this.opts.onSaveSchedules(this.schedules);
+            this.render();
+          })();
         });
       }
     }

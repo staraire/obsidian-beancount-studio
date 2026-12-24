@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.2.1] - 2026-12-24
+
+- Integrate `eslint-plugin-obsidianmd` (mirroring the Obsidian community plugin review scanner) into `npm run lint`, CI, and Release workflows.
+- Fix all ESLint `no-misused-promises` errors in `SchedulesModal` and `SnippetsModal`, and clean up `prefer-create-el` and unused-import warnings.
+
+- 全仓接入 `eslint-plugin-obsidianmd`（镜像 Obsidian 社区插件审核规则）并写入 `npm run lint`、CI 与 Release 工作流。
+- 修复 `SchedulesModal` 与 `SnippetsModal` 中全部 `no-misused-promises` 错误，并清理 `prefer-create-el` 与未使用导入警告。
+
 ## [0.2.0] - 2026-12-24
 
 ### Added / 新增

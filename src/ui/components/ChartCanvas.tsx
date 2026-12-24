@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import Chart, { type ChartConfiguration, type ChartType } from "chart.js/auto";
 
 interface ChartCanvasProps<T extends ChartType = ChartType> {

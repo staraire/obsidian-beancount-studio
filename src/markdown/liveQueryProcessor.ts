@@ -123,7 +123,7 @@ class LiveBlockChild extends MarkdownRenderChild {
         const tdAcc = tr.createEl("td");
         tdAcc.createSpan({ text: row.label });
         if (row.label !== row.account) {
-          tdAcc.createEl("div", { cls: "bcs-live-sub", text: row.account });
+          tdAcc.createDiv({ cls: "bcs-live-sub", text: row.account });
         }
         tr.createEl("td", {
           cls: "num bcs-mono",
@@ -260,8 +260,7 @@ export function registerLiveQueryProcessors(plugin: BeancountStudioPlugin): void
       const raw = code.textContent?.trim() || "";
       if (!raw.toLowerCase().startsWith("bcs:")) continue;
       const expr = raw.slice(4).trim();
-      const span = document.createElement("span");
-      span.className = "bcs-inline-metric bcs-mono";
+      const span = createSpan({ cls: "bcs-inline-metric bcs-mono" });
       code.replaceWith(span);
       ctx.addChild(new LiveInlineChild(span, plugin, expr));
     }

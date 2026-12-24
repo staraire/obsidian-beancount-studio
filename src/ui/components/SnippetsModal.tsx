@@ -102,24 +102,26 @@ export class SnippetsModal extends Modal {
         text: bi("一键入账", "Post Today"),
       });
       postBtn.type = "button";
-      postBtn.addEventListener("click", async () => {
+      postBtn.addEventListener("click", () => {
         postBtn.disabled = true;
-        try {
-          await this.opts.onPostNow({
-            date: getTodayISO(),
-            flag: tpl.flag,
-            payee: tpl.payee,
-            narration: tpl.narration,
-            tags: [...(tpl.tags || [])],
-            links: [...(tpl.links || [])],
-            postings: tpl.postings.map((p) => ({ ...p })),
-          });
-          new Notice(bi(`已按模板入账：${tpl.name}`, `Posted snippet: ${tpl.name}`));
-          this.close();
-        } catch (err) {
-          new Notice(String(err));
-          postBtn.disabled = false;
-        }
+        void (async () => {
+          try {
+            await this.opts.onPostNow({
+              date: getTodayISO(),
+              flag: tpl.flag,
+              payee: tpl.payee,
+              narration: tpl.narration,
+              tags: [...(tpl.tags || [])],
+              links: [...(tpl.links || [])],
+              postings: tpl.postings.map((p) => ({ ...p })),
+            });
+            new Notice(bi(`已按模板入账：${tpl.name}`, `Posted snippet: ${tpl.name}`));
+            this.close();
+          } catch (err) {
+            new Notice(String(err));
+            postBtn.disabled = false;
+          }
+        })();
       });
 
       const editBtn = actions.createEl("button", {
@@ -137,10 +139,12 @@ export class SnippetsModal extends Modal {
         text: bi("删除", "Delete"),
       });
       delBtn.type = "button";
-      delBtn.addEventListener("click", async () => {
-        await this.opts.onDeleteTemplate(tpl.id);
-        this.templates = this.templates.filter((t) => t.id !== tpl.id);
-        this.render();
+      delBtn.addEventListener("click", () => {
+        void (async () => {
+          await this.opts.onDeleteTemplate(tpl.id);
+          this.templates = this.templates.filter((t) => t.id !== tpl.id);
+          this.render();
+        })();
       });
     }
   }
