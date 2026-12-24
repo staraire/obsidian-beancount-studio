@@ -22,3 +22,4 @@
 - **大额消费提醒阈值**、**分类异常倍数**（设置 → 通用与提醒）用于调节总览上的提醒灵敏度。
 - `.bean` 文件变化时看板会自动刷新（**自动监听 .bean 文件变更**）。
 - 在条目上点 **查看源码** 可直接看到对应的 `.bean` 原文。
+- **可选 Fava Dashboards**：在 **设置 → 账本配置** 中可按账本单独开启 **启用 Fava Dashboard 模板**（默认关闭），自动生成 `dashboards.yaml` 并在 `main.bean` 启用 `fava_dashboards` 扩展（需安装 `pip install fava-dashboards`）。

@@ -22,3 +22,4 @@ Open with **Open dashboard**. The top bar has the ledger switcher, a date range,
 - **Large expense threshold** and **Category anomaly multiplier** (Settings → General & Alerts) tune the alerts on the Overview.
 - The dashboard refreshes automatically when `.bean` files change (**Watch .bean file changes**).
 - Use **View source** on an entry to open the exact `.bean` lines.
+- **Optional Fava Dashboards**: Under **Settings → Ledgers**, toggle **Enable Fava Dashboards template** per ledger (off by default) to generate `dashboards.yaml` and enable `fava_dashboards` in `main.bean` (requires `pip install fava-dashboards`).

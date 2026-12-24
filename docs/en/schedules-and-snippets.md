@@ -53,7 +53,7 @@ Every schedule records the `ledgerId` of the ledger where it was created:
 | `yearly` | +12 months | `2024-02-29` → `2025-02-28` |
 
 - **Optional `endDate`**: once `nextDueDate` moves past `endDate`, the schedule automatically disables itself.
-- **Missed-period catch-up**: if you haven't opened Obsidian in a while, every overdue occurrence up to today (up to 24 per schedule) is listed so you can **Post**, **Skip**, or **Post All Due** in one click.
+- **Missed-period catch-up**: if you haven't opened Obsidian in a while, every overdue occurrence up to today (up to 24 per schedule) is listed. Click **Review & Post** to open a pre-filled confirmation form where you can adjust renewal amounts, dates, or accounts before saving, **Skip** an occurrence, or use **Post All Due** (with a second confirmation click).
 
 ### Creating & editing in place
 

@@ -1,24 +1,20 @@
 # Settings, mobile & FAQ
 
-Settings → **Beancount Studio** has four tabs.
+Settings → **Beancount Studio** has three tabs.
 
 ## Ledgers
 
 | Setting | Meaning |
 | --- | --- |
-| Setup wizard | Re-run onboarding |
+| + Add Ledger | Open the setup wizard to create a demo/blank ledger or connect an existing `.bean` file |
 | Display name | Name shown in the ledger switcher |
 | Ledger path / main.bean | Entry file inside the vault |
 | Quick entry file pattern | Where quick-add and imports write |
-| Generate 1-year demo ledger | Creates sample data |
+| Enable Fava Dashboards template | Off by default; generates `dashboards.yaml` and enables `fava_dashboards` in `main.bean` |
 
 ## Accounts & Rules
 
-Expense / balance-sheet grouping depth, **Uncategorized / review accounts** and **Review keywords** (what appears in the Review tab), and per-account import rules.
-
-## Aliases
-
-Maps statement account names to Beancount accounts for the CSV importer.
+Expense / balance-sheet grouping depth, **Uncategorized / review accounts** and **Review keywords** (what appears in the Review tab). Account display names are edited directly in the dashboard's **Accounts** tab and saved to `.bean`.
 
 ## General & Alerts
 

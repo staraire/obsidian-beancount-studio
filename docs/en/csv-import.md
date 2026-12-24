@@ -91,9 +91,9 @@ Duplicates are flagged and skipped by default.
 
 Refunds are matched with their original expense (by order ID or amount/date proximity) and booked back to the same expense account, so category totals stay accurate.
 
-## Account aliases
+## Payment method mappings
 
-Settings → **Aliases** maps statement account names (e.g. "Example Bank Debit Card (1234)") to your Beancount accounts, so the importer picks the right one automatically.
+Under **Accounts → Import Rules** in the dashboard, map statement account names (e.g. "Example Bank Debit Card (1234)") to your Beancount accounts so the importer picks the right one automatically.
 
 ## Tips
 

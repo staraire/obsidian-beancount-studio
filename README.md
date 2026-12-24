@@ -28,6 +28,21 @@
 
 ![Beancount Studio Dashboard](./docs/assets/dashboard-en.png)
 
+### 100% Fava Compatible & Optional Fava Dashboards
+
+Every ledger uses **100% standard Beancount syntax** (0 errors in native Fava, zero vendor lock-in). You can also opt in per ledger under **Settings → Ledgers → Enable Fava Dashboards template** (off by default, requires `pip install fava-dashboards`) to auto-generate a matching `dashboards.yaml`:
+
+<table>
+  <tr>
+    <th width="50%">Native Fava (0 Errors)</th>
+    <th width="50%">Optional Fava Dashboards (<code>dashboards.yaml</code>)</th>
+  </tr>
+  <tr>
+    <td width="50%"><img src="./docs/assets/fava-native-en.png" alt="Native Fava income statement" width="100%" /></td>
+    <td width="50%"><img src="./docs/assets/fava-dashboard-en.png" alt="Optional Fava Dashboards view" width="100%" /></td>
+  </tr>
+</table>
+
 ---
 
 ## Features

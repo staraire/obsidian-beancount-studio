@@ -28,6 +28,21 @@
 
 ![Beancount Studio 看板预览](./docs/assets/dashboard-zh.png)
 
+### 100% 兼容原生 Fava & 可选 Fava Dashboards
+
+所有账本均遵循 **100% 标准 Beancount 语法**（原生 Fava 0 错误直接打开，零厂商锁定）。还可在 **设置 → 账本配置 → 启用 Fava Dashboard 模板** 中按账本单独开启（默认关闭，需安装 `pip install fava-dashboards`），一键生成同款 `dashboards.yaml`：
+
+<table>
+  <tr>
+    <th width="50%">原生 Fava（0 错误兼容）</th>
+    <th width="50%">可选 Fava Dashboards 模板（<code>dashboards.yaml</code>）</th>
+  </tr>
+  <tr>
+    <td width="50%"><img src="./docs/assets/fava-native-zh.png" alt="原生 Fava 损益表" width="100%" /></td>
+    <td width="50%"><img src="./docs/assets/fava-dashboard-zh.png" alt="Fava Dashboards 模板效果" width="100%" /></td>
+  </tr>
+</table>
+
 ---
 
 ## 核心特性
