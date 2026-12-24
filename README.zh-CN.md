@@ -26,6 +26,8 @@
 
 </div>
 
+![Beancount Studio 看板预览](./docs/assets/dashboard-zh.png)
+
 ---
 
 ## 核心特性
@@ -35,7 +37,7 @@
 - **行级安全写回与多步撤销**：所有行内编辑、批量重分类、余额断言与 CSV 导入均保留原有换行符（CRLF/LF）、缩进与注释，并支持一键撤销。
 - **六大视图一体**：总览看板、收支损益（科目树 & `#tag`）、资产负债、账户与导入规则管理、流水搜索与行内编辑、审核与逐账户核账工作台。
 - **逐账户余额核账工作台**：对照真实银行/钱包余额实时计算差额；差额为 0 仅写入 `balance`（避免 Fava 报 `Unused Pad entry`），有差额时一键生成 `pad + balance`。
-- **CSV 账单智能导入**：自动识别 UTF-8 / GB18030 / GBK 与微信支付 / 支付宝 / 自定义表头，兼容 `double-entry-generator` YAML 规则、两层去重与智能退款冲减配对。
+- **CSV 账单智能导入**：自动识别 UTF-8 / GB18030 / GBK，内置 **13 个国内外平台预设**（支付宝、微信、招行、工行、建行、中行、京东、Chase、Amex、PayPal、Apple Card、Wise、自定义），支持 YAML 规则自动匹配（`matchHeaders` / `matchFilename` / `columnMapping`）、导入 3 步随时切换规则、美式/欧式/紧凑日期与多币种符号解析、±3 天 1 对 1 模糊去重与智能退款冲减配对。
 - **可视化导入规则管理**：在「账户管理 → 导入映射规则」内直接增删改支付方式、分类/多关键词（`sep: ','`）与忽略规则，保留 YAML 注释。
 - **原生 CodeMirror 6 `.bean` 编辑器**：打开 `.bean` / `.beancount` 文件即享语法高亮、账户/指令补全、一键金额对齐格式化与实时语法/余额检查。
 - **离线 HTML / PDF 财务报告**：内置纯 SVG 图表、A4 打印样式、自动摘要与隐私脱敏模式，桌面端支持静默直出 PDF 文件。
@@ -45,7 +47,10 @@
   3. **热敏小票（Thermal Receipt）**：锯齿边缘复古小票，分类/商户明细、等价换算与动态条形码。
   4. **暖阳手账（Sunny Bento）**：暖杏色财富全景，储蓄率圆环、构成甜甜圈图与月度双面积曲线。
 - **内置中英文双语（i18n）**：默认跟随 Obsidian 语言设置；中文环境显示简体中文，**其他所有语言默认英文**。也可在「设置 → 通用与提醒 → 界面语言」手动切换。
-- **可选 Fava 启动器（桌面端）**：本机若已安装 Python 与 Fava，可从顶栏一键启停 Fava，Windows 下安全清理整个进程树避免端口占用。
+- **可选 Fava 启动器（桌面端）**：本机若已安装 Python 与 Fava，可从顶栏一键启停 Fava，Windows 下安全清理整个进程树并采用 `shell: false` 避免命令注入风险。
+- **周期 / 计划交易（Schedules）**：支持每日 / 每周 / 每月 / 每季 / 每年频率（含月末日期自动夹紧），自动计算多期漏记并支持一键入账或跳过。
+- **交易模板片段（Snippets）与补全**：高频交易保存为模板后可一键按今日入账，或在 `.bean` 编辑器行首输入模板名直接补全展开。
+- **笔记内嵌实时查询（`bcs:`）**：在任意 Obsidian 笔记中使用行内 `` `bcs:net-worth` `` 或 `` ```bcs `` 代码块（`summary` / `balances` / `expenses` / `recent`），账本变更后自动刷新。
 
 ---
 
@@ -162,6 +167,8 @@ imports/bean/
 - `快速记一笔（写入 .bean）` / `Quick Add Transaction`
 - `快速添加余额断言 (balance)` / `Quick Add Balance Assertion`
 - `快速添加账户备注 (note)` / `Quick Add Account Note`
+- `从模板快速记一笔（Snippets）` / `Quick add from snippet`
+- `管理周期 / 计划交易` / `Manage scheduled transactions`
 - `导入账单 CSV（微信 / 支付宝 / 银行）` / `Import CSV Statements`
 - `导出财务报告（HTML / PDF）` / `Export Report / Annual Poster`
 - `格式化当前 .bean 文件` / `Format Current .bean File`
@@ -179,6 +186,16 @@ npm test            # 运行全部单元测试（解析器、海报、i18n）
 npm run dev         # 开发监听构建
 npm run build       # 生产构建 -> dist/
 ```
+
+## 权限与隐私说明
+
+Beancount Studio 坚持本地优先，不会将任何账本数据、账户信息或流水发送到外部服务器。
+
+| 权限 | 用途 | 适用端 |
+| --- | --- | --- |
+| Vault 文件读写 | 通过 Obsidian Vault API 读写 `.bean` / `.beancount`、CSV、YAML 规则与导出报告。 | 桌面端与移动端 |
+| 桌面端 `fs` / `os` / `child_process` | 仅在用户主动触发 PDF/PNG 报告导出（Electron `printToPDF` / 无头 Edge/Chrome）或启动本地 Fava（`shell: false`）时按需调用。 | 仅桌面端 |
+| 网络请求 | 无。 | — |
 
 ## 参与贡献
 

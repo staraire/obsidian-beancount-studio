@@ -33,7 +33,7 @@ Chosen in the wizard (or via **Quick entry file pattern** in settings):
 | Yearly | one file per year |
 | Single file | everything in one `.bean` file |
 
-New months and years are created automatically and added to the include index.
+New months and years are created automatically (including missing parent directories) and registered in the include index (`bills/YYYY/YYYY.bean` and `main.bean`). Each bill file keeps a unified `; === Reconciliation ===` anchor at the bottom: transactions insert above it, and `pad` / `balance` assertions append below it with a blank line separating `pad` and `balance`.
 
 ## Supported syntax
 

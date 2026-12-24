@@ -26,6 +26,8 @@
 
 </div>
 
+![Beancount Studio Dashboard](./docs/assets/dashboard-en.png)
+
 ---
 
 ## Features
@@ -35,7 +37,7 @@
 - **Line-Safe Writeback & Multi-Step Undo** — Every inline edit, batch recategorization, balance assertion, and CSV import preserves your original line endings (CRLF/LF), indentation, and comments, with one-click undo.
 - **6 Integrated Views** — Overview Dashboard, Income Statement (account tree & `#tag`), Balance Sheet, Accounts & Rules Manager, Transactions Search & Inline Edit, and Review & Reconciliation Workbench.
 - **Per-Account Reconciliation Workbench** — Enter real-world balances side-by-side with live diffs. Automatically writes `balance` only when diff is 0 (avoiding Fava `Unused Pad entry` errors) or generates `pad` + `balance` when needed.
-- **Smart CSV Statement Importer** — Auto-detects UTF-8 / GB18030 / GBK and supports WeChat Pay, Alipay, and custom CSVs. Compatible with `double-entry-generator` YAML rules, two-layer deduplication, and automatic refund pairing.
+- **Smart CSV Statement Importer** — Auto-detects UTF-8 / GB18030 / GBK, supports **13 built-in platform presets** (Alipay, WeChat, CMB, ICBC, CCB, BOC, JD, Chase, Amex, PayPal, Apple Card, Wise, Custom), auto-matches YAML rules (`matchHeaders` / `matchFilename` / `columnMapping`), allows switching rules across all 3 import steps, parses US/EU/compact dates & multi-currency symbols, and performs 1-to-1 ±3-day fuzzy deduplication with automatic refund pairing.
 - **Visual Import Rule Manager** — Edit payment-method mappings, category/keyword rules (`sep: ','`), and `ignore: true` rules directly inside Obsidian while preserving YAML comments.
 - **Native CodeMirror 6 `.bean` Editor** — Open `.bean` / `.beancount` files directly in Obsidian with syntax highlighting, account/directive autocomplete, column-aligned formatting, and live diagnostics.
 - **Offline HTML / PDF Financial Reports** — Self-contained A4 reports with inline SVG charts, automated insights, privacy masking, and silent desktop PDF export (Electron `printToPDF` with headless Edge/Chrome fallback).
@@ -45,7 +47,10 @@
   3. **Thermal Receipt** — Monospace retro check with torn zigzag edges, itemized totals, and dynamic SVG barcode.
   4. **Sunny Bento** — Warm apricot wealth yearbook with savings-rate gauge, donut mix, and income-vs-expense area chart.
 - **Built-in i18n (EN / ZH)** — Automatically follows Obsidian's language setting. Chinese (`zh*`) displays Simplified Chinese; **all other languages default to English**. You can also override it anytime in **Settings → General & Alerts → Language**.
-- **Optional Fava Launcher (Desktop)** — If you already have Python and Fava installed, launch/stop Fava for the active ledger directly from the toolbar with safe Windows process-tree cleanup.
+- **Optional Fava Launcher (Desktop)** — If you already have Python and Fava installed, launch/stop Fava for the active ledger directly from the toolbar with safe Windows process-tree cleanup and `shell: false`.
+- **Scheduled / Recurring Transactions** — Define daily, weekly, monthly, quarterly, or yearly schedules (rent, subscriptions, SIPs) with missed-period catch-up, one-click posting, or skipping.
+- **Transaction Snippets & Autocomplete** — Save frequent transactions as reusable snippets for one-click posting or instant expansion at line start inside the `.bean` editor.
+- **Live Queries in Markdown Notes** — Embed dynamic numbers with inline `` `bcs:net-worth` `` syntax or `` ```bcs `` code blocks (`summary`, `balances`, `expenses`, `recent`) that refresh automatically when your ledger changes.
 
 ---
 
@@ -164,6 +169,8 @@ Open the Command Palette (`Ctrl/Cmd + P`):
 - `Quick Add Transaction`
 - `Quick Add Balance Assertion`
 - `Quick Add Account Note`
+- `Quick add from snippet`
+- `Manage scheduled transactions`
 - `Import CSV Statements`
 - `Export Report / Annual Poster`
 - `Format Current .bean File`
@@ -181,6 +188,16 @@ npm test            # Unit tests (parser, poster, i18n)
 npm run dev         # Watch mode build
 npm run build       # Production bundle -> dist/
 ```
+
+## Permissions & Privacy
+
+Beancount Studio is local-first and never transmits your ledger data, accounts, or transactions to any server.
+
+| Access | Purpose | Scope |
+| --- | --- | --- |
+| Vault file access | Read/write `.bean`, `.beancount`, CSV, YAML rules, and exported reports via Obsidian's Vault API. | Desktop & Mobile |
+| Desktop `fs` / `os` / `child_process` | Only used on demand for optional PDF/PNG report export (Electron `printToPDF` / headless Edge/Chrome) and the optional Fava launcher (`shell: false`). | Desktop only |
+| Network | None. | — |
 
 ## Contributing
 

@@ -2,6 +2,8 @@
 
 打开 **复盘 → 核账工作台**。
 
+![核账工作台](../assets/reconciliation-zh.png)
+
 ## 思路
 
 对每个资产 / 负债账户，填入银行或支付 App 里的**真实余额**，工作台会并排显示账本余额与实时差额。
@@ -32,3 +34,20 @@
 - 月底核账，以银行 App 次日 0 点的余额为准。
 - 信用卡 / 贷款在 Beancount 中为负数。
 - 余额宝等货基请与钱包余额拆成不同账户。
+- 在账户 `open` 指令下添加 `reconcile: 7`（天数）元数据可自定义核账周期（默认 30 天）。
+- 最新一条 `balance` 断言**失败**的账户会强制置顶并显示红色告警徽标，同时在总览顶部展示可点击横幅。
+- 自动写入的 `pad` 与 `balance` 位于统一的 `; === Reconciliation ===` 锚点下方，且两者之间保留一个空行。
+
+### `.bean` 配置与写入格式示例
+
+```beancount
+2025-01-01 open Assets:Bank:Checking CNY
+  reconcile: 7
+```
+
+```beancount
+; === Reconciliation ===
+2026-04-30 pad Assets:Bank:Checking Equity:Opening-Balances
+
+2026-05-01 balance Assets:Bank:Checking 12500.00 CNY
+```

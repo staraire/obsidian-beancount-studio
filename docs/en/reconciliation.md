@@ -2,6 +2,8 @@
 
 Open **Review → Reconciliation workbench**.
 
+![Reconciliation workbench](../assets/reconciliation-en.png)
+
 ## Idea
 
 For every asset / liability account, type the **real balance** from your bank or payment app. The workbench shows the ledger balance next to it with a live difference.
@@ -32,3 +34,20 @@ If the account earned money (interest, gains) and the ledger is lower than reali
 - Reconcile at month end, using the balance shown by the bank app at 00:00 of the next day.
 - Credit cards / loans use negative balances in Beancount.
 - Money-market funds (e.g. Yu’e Bao) should be separate accounts from the wallet balance.
+- Add `reconcile: 7` (days) metadata under an account's `open` directive to customize its overdue interval (defaults to 30 days).
+- Any account whose latest `balance` assertion is **failing** is always pinned to the top with a red alert badge and triggers a clickable warning banner on the Overview tab.
+- Generated `pad` and `balance` directives are separated by a blank line below the unified `; === Reconciliation ===` anchor.
+
+### Example `.bean` configuration & output
+
+```beancount
+2025-01-01 open Assets:Bank:Checking CNY
+  reconcile: 7
+```
+
+```beancount
+; === Reconciliation ===
+2026-04-30 pad Assets:Bank:Checking Equity:Opening-Balances
+
+2026-05-01 balance Assets:Bank:Checking 12500.00 CNY
+```

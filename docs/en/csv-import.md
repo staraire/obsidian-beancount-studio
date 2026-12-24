@@ -5,7 +5,8 @@ Run **Import CSV statements** (or use the import button in the dashboard).
 ## Supported sources
 
 - **WeChat Pay** and **Alipay** exports
-- **Bank statements** (e.g. ICBC, CMB, ABC, NJCB) and any custom CSV
+- **International & bank statements** (Chase, Amex, PayPal, Apple Card, Wise, ICBC, CMB, CCB, BOC, JD, and any custom CSV)
+- Auto-parses US/EU/compact dates (`MM/DD/YYYY`, `DD/MM/YYYY`, `YYYYMMDD`), currency symbols (`¥`, `$`, `€`, `£`, `HK$`, `NT$`, `S$`), parentheses negatives `($45.20)`, and English directions (`Sale`, `Purchase`, `Return`, `Refund`, `Deposit`)
 - Encodings are auto-detected: UTF-8 / GB18030 / GBK
 
 > The importer understands Chinese statement column headers and values. Everything else in the UI is bilingual.
@@ -13,35 +14,76 @@ Run **Import CSV statements** (or use the import button in the dashboard).
 ## Workflow
 
 1. Choose a CSV file (drop it into `imports/csv/` or pick any file in the vault).
-2. Pick the source type and the **payment-method account** it belongs to (e.g. `Assets:Alipay:Wallet`).
-3. Review the preview: every row shows the guessed category, counter-account and status (new, duplicate, ignored, refund).
-4. Fix categories if needed, then confirm. Rows are appended to the correct monthly bill file.
-5. Not happy? **Undo** reverts the whole import.
+2. The importer **auto-matches** the best rule file in `imports/rules/*.yaml` (priority: `matchHeaders` → preset → `matchFilename`). You can **switch rules at any of the 3 steps** (Step 3 live-recomputes the preview) or click **+ New Rule** to save the current CSV headers and column mapping.
+3. Pick the **payment-method account** it belongs to (e.g. `Assets:Bank:Checking`).
+4. Review the preview: every row shows the guessed category, counter-account and status (new, duplicate, ignored, refund).
+5. Fix categories if needed, then confirm. Missing year/month files and `include` indexes are created automatically.
+6. Not happy? **Undo** reverts the whole import.
 
 ## Rules (YAML)
 
 Rules are compatible with [`double-entry-generator`](https://github.com/deb-sig/double-entry-generator) format and live in `imports/rules/*.yaml`.
 
+### Auto-matching priority
+
+When you select a CSV file, the importer automatically selects the best rule file in `imports/rules/`:
+
+1. **`matchHeaders`** (highest priority): matches the CSV header column names.
+2. **Preset**: matches the detected preset (`alipay` / `wechat`).
+3. **`matchFilename`**: matches filename keywords or patterns (e.g. `chase`, `alipay_record`).
+
+You can override or switch the rule file in **all 3 steps** of the import modal (Step 3 recomputes the preview immediately).
+
+### Complete YAML rule example
+
 ```yaml
-wechat:
+title: My Ledger
+provider: chase
+matchHeaders:
+  - Transaction Date
+  - Description
+  - Category
+  - Type
+  - Amount
+matchFilename:
+  - chase
+columnMapping:
+  date: Transaction Date
+  payee: Description
+  narration: Description
+  amount: Amount
+  direction: Type
+  category: Category
+defaultMinusAccount: Liabilities:CreditCard:Chase
+defaultPlusAccount: Expenses:Uncategorized
+
+chase:
   rules:
-    - peer: KFC,McDonalds
+    - peer: Starbucks,Blue Bottle
       sep: ","
-      targetAccount: Expenses:Food:FastFood
+      targetAccount: Expenses:Food:Coffee
     - peer: Uber
       targetAccount: Expenses:Transport:Taxi
-    - item: Red packet
+    - item: Payment Thank You
       ignore: true
 ```
 
-Use the **Import rules manager** (dashboard → Accounts) to edit payment-method mappings, category / keyword rules and `ignore: true` rules visually. YAML comments are preserved.
+### 13 built-in platform presets
+
+| Region | Built-in presets |
+| --- | --- |
+| China | Alipay (`alipay`), WeChat Pay (`wechat`), CMB (`cmb`), ICBC (`icbc`), CCB (`ccb`), BOC (`boc`), JD Finance (`jd`) |
+| International | Chase (`chase`), Amex (`amex`), PayPal (`paypal`), Apple Card (`apple_card`), Wise (`wise`) |
+| Generic | Custom (`custom`) |
+
+Use the **Import rules manager** (dashboard → Accounts) to create new rule files from these presets and edit payment-method mappings, category / keyword rules and `ignore: true` rules visually. YAML comments are preserved.
 
 ## Deduplication
 
 Two layers:
 
-1. **Order ID / transaction ID** stored as metadata on existing entries.
-2. **Date + amount + counterparty** fuzzy match for entries without an ID.
+1. **Order ID / transaction ID** stored as metadata on existing entries (exact match consumes the candidate so it cannot affect other rows).
+2. **Date (±3 days) + amount + counterparty** fuzzy match with **1-to-1 consumption** (so two identical payments against one existing entry only flag one as duplicate).
 
 Duplicates are flagged and skipped by default.
 

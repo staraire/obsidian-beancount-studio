@@ -1,6 +1,8 @@
 # Dashboard views
 
-Open with **Open dashboard**. The top bar has the ledger switcher, a date range, and shortcuts for quick add, import, and export.
+Open with **Open dashboard**. The top bar has the ledger switcher, a date range, and shortcuts for schedules, snippets, quick add, import, and export.
+
+![Dashboard overview](../assets/dashboard-en.png)
 
 | View | What you see |
 | --- | --- |

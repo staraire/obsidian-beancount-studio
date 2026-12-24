@@ -1,5 +1,33 @@
 # Changelog
 
+## [0.2.0] - 2026-12-24
+
+### Added / 新增
+- **Multi-platform CSV Rules & Auto-Recognition**: Added `matchHeaders`, `matchFilename`, and `columnMapping` support in YAML rules, 13 built-in platform presets (Alipay, WeChat, CMB, ICBC, CCB, BOC, JD, Chase, Amex, PayPal, Apple Card, Wise, Custom), rule switching across all 3 import steps, and inline `+ New Rule` creation.
+- **International CSV Parsing**: Support for US/EU/compact dates (`MM/DD/YYYY`, `DD/MM/YYYY`, `YYYYMMDD`), multi-currency symbols (`€`, `£`, `HK$`, `NT$`, `S$`), parentheses negatives `($45.20)`, English directions (`Sale`, `Purchase`, `Return`, `Refund`, `Deposit`), and English bank headers (`Transaction Date`, `Type`).
+- **Scheduled / Recurring Transactions**: New `SchedulesModal` supporting `daily`, `weekly`, `monthly`, `quarterly`, and `yearly` frequencies with month-end clamping, missed-period catch-up, one-click posting, or skipping.
+- **Transaction Snippets & Autocomplete**: New `SnippetsModal` reusing saved templates for one-click posting or form loading, plus line-start snippet expansion in the `.bean` editor.
+- **Live Queries in Markdown Notes**: Inline `` `bcs:...` `` metrics and `` ```bcs `` / `` ```beancount-studio `` code blocks (`summary`, `balances`, `expenses`, `recent`) that auto-refresh on ledger changes.
+- **Reconciliation Intervals & Failing Alerts**: Per-account `reconcile: <days>` metadata support; failing latest `balance` assertions are pinned to the top and trigger a clickable warning banner on Overview.
+- **Optional Format on Save & `version-bump.mjs`**: Added `formatOnSave` setting and automated version syncing script.
+- **Docs & Screenshots**: Added Demo-rendered dark-theme UI screenshots under `docs/assets/` and updated EN/ZH documentation and Permissions & Privacy tables.
+
+### Fixed & Improved / 修复与改进
+- **Security**: Removed `shell: true` from Fava launcher (`cp.spawn` now uses argument arrays and Windows `.exe` resolution).
+- **Concurrency Safety**: Added per-file async mutex `FileLock` across `beanWriter` and `accountWriter`.
+- **CSV Deduplication**: Upgraded fuzzy matching to 1-to-1 candidate consumption with a ±3-day window; exact `orderId` matches now consume their fuzzy entry.
+- **`.bean` Conventions & Formatter**: Unified `; === Reconciliation ===` anchor, blank line between `pad` and `balance`, automatic cross-year directory creation (`mkdir`) and `include` chain updates, and formatter support for `{cost}`, `@ price`, and `@@ total` annotations while preserving nested metadata indentation.
+- **UI**: Fixed `FolderPathInput` dropdown CSS cascade alignment.
+- **i18n**: Ledger creation no longer overwrites global `defaultCurrency`; unified currency symbols and locale-aware starter rules/accounts.
+
+- **多平台 CSV 规则与自动识别**：支持 YAML 规则 `matchHeaders` / `matchFilename` / `columnMapping`、13 个内置平台预设、导入 3 步随时切换规则与内联新建规则。
+- **国际化 CSV 解析**：支持美式/欧式/紧凑日期、多币种符号、括号负数、英文方向词与英文银行表头（`Transaction Date` / `Type`）。
+- **周期 / 计划交易**：支持 5 种频率（含月末日期夹紧）、多期漏记补算、一键入账或跳过。
+- **交易模板片段（Snippets）与补全**：支持一键入账、填充编辑与 `.bean` 编辑器行首补全展开。
+- **笔记内嵌实时查询**：支持 `` `bcs:...` `` 行内指标与 `` ```bcs `` 代码块（`summary` / `balances` / `expenses` / `recent`），账本变化自动刷新。
+- **核账周期与失败告警**：支持 `reconcile: <天数>` 元数据；断言失败账户强制置顶并在总览展示告警横幅。
+- **安全与稳定性**：Fava 启动移除 `shell: true`、新增按文件路径串行化的 `FileLock`、CSV 模糊去重改为 ±3 天 1 对 1 消耗、统一 `; === Reconciliation ===` 锚点与 `pad`/`balance` 空行、跨年自动建目录与补 `include`、格式化器支持 `{}`/`@`/`@@` 注解、修复目录选择器下拉样式。
+
 ## [0.1.1] - 2026-12-24
 
 - Require Obsidian 1.7.2 for dashboard navigation and rename the dashboard command ID.

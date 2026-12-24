@@ -13,6 +13,8 @@ Run **Export report or annual poster**. The modal has two tabs.
 
 Pick a **year**, then choose one of four styles. A **live preview** updates as you switch, then export:
 
+![Editorial Paper annual poster preview](../assets/poster-en.png)
+
 | Style | Look |
 | --- | --- |
 | **Editorial Paper** | Warm paper, data-journalism story with a 365-day sunburst |
