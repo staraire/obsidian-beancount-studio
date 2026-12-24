@@ -25,12 +25,12 @@ Rules are compatible with [`double-entry-generator`](https://github.com/deb-sig/
 ```yaml
 wechat:
   rules:
-    - peer: 肯德基,麦当劳
+    - peer: KFC,McDonalds
       sep: ","
       targetAccount: Expenses:Food:FastFood
-    - peer: 滴滴
+    - peer: Uber
       targetAccount: Expenses:Transport:Taxi
-    - item: 红包
+    - item: Red packet
       ignore: true
 ```
 
@@ -51,7 +51,7 @@ Refunds are matched with their original expense (by order ID or amount/date prox
 
 ## Account aliases
 
-Settings → **Aliases** maps statement account names (e.g. “招商银行(3967)”) to your Beancount accounts, so the importer picks the right one automatically.
+Settings → **Aliases** maps statement account names (e.g. "Example Bank Debit Card (1234)") to your Beancount accounts, so the importer picks the right one automatically.
 
 ## Tips
 

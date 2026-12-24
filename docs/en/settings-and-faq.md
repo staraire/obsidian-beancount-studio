@@ -24,7 +24,7 @@ Maps statement account names to Beancount accounts for the CSV importer.
 
 | Setting | Meaning |
 | --- | --- |
-| Language | `Auto` / `English` / `简体中文` |
+| Language | `Auto` / `English` / `Simplified Chinese` |
 | Watch .bean file changes | Auto-refresh the dashboard |
 | Default currency | Main display currency (default `CNY`) |
 | Large expense threshold | Flags big single purchases |

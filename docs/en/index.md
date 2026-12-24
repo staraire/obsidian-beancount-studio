@@ -2,7 +2,7 @@
 
 Beancount Studio is a pure-TypeScript [Beancount](https://beancount.github.io/docs/) dashboard for [Obsidian](https://obsidian.md). It needs **no Python, `bean-query`, or Fava**, and runs on Desktop and Mobile.
 
-> 简体中文：[文档目录](../zh-CN/index.md)
+> Simplified Chinese: [Chinese documentation](../zh-CN/index.md)
 
 ## Guides
 
