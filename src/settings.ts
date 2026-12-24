@@ -14,6 +14,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
       insertBeforeMarker: "; === Reconciliation ===",
       defaultFromAccount: "",
       defaultToAccount: "",
+      enableFavaDashboards: false,
     },
   ],
   activeLedgerId: "default",
@@ -40,13 +41,12 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   importAccountMaps: [],
 };
 
-type SettingsTabId = "ledgers" | "rules" | "aliases" | "general";
+type SettingsTabId = "ledgers" | "rules" | "general";
 
 function getSettingsTabs(): Array<{ id: SettingsTabId; label: string }> {
   return [
     { id: "ledgers", label: bi("账本配置", "Ledgers") },
     { id: "rules", label: bi("账户与分类", "Accounts & Rules") },
-    { id: "aliases", label: bi("账户别名", "Aliases") },
     { id: "general", label: bi("通用与提醒", "General & Alerts") },
   ];
 }
@@ -61,9 +61,6 @@ function splitCommaList(value: string): string[] {
 export class BeancountStudioSettingTab extends PluginSettingTab {
   plugin: BeancountStudioPlugin;
   private activeTab: SettingsTabId = "ledgers";
-  private newAliasAccount = "";
-  private newAliasLabel = "";
-  private demoFolderPath = "DemoLedger";
 
   constructor(app: App, plugin: BeancountStudioPlugin) {
     super(app, plugin);
@@ -94,8 +91,6 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
       this.renderLedgersTab(panel);
     } else if (this.activeTab === "rules") {
       this.renderRulesTab(panel);
-    } else if (this.activeTab === "aliases") {
-      this.renderAliasesTab(panel);
     } else {
       this.renderGeneralTab(panel);
     }
@@ -103,19 +98,38 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
 
   private renderLedgersTab(containerEl: HTMLElement): void {
     new Setting(containerEl)
-      .setName(bi("初始化向导 (Onboarding)", "Setup wizard"))
+      .setName(bi("账本管理", "Ledgers"))
       .setDesc(
         bi(
-          "通过 3 步可视化向导快速创建示例账本、空白账本或连接已有 .bean/.beancount 文件。",
-          "Quickly create a demo ledger, blank ledger, or connect an existing .bean/.beancount file."
+          "通过可视化向导创建示例账本、新建空白账本或连接已有 .bean/.beancount 文件。",
+          "Create a demo ledger, blank ledger, or connect an existing .bean/.beancount file via the setup wizard."
         )
       )
       .addButton((btn) =>
         btn
-          .setButtonText(bi("运行初始化向导", "Run Setup Wizard"))
+          .setButtonText(bi("+ 添加账本", "+ Add Ledger"))
           .setCta()
           .onClick(() => {
-            this.plugin.openOnboardingWizard("welcome", () => this.display());
+            this.plugin.openOnboardingWizard("add", () => this.display());
+          })
+      )
+      .addButton((btn) =>
+        btn
+          .setButtonText(bi("手动添加配置行", "Add Entry Manually"))
+          .onClick(async () => {
+            const id = `ledger-${Date.now()}`;
+            this.plugin.settings.ledgers.push({
+              id,
+              name: "New Ledger",
+              mainFile: "",
+              entryFilePattern: "bills/{YYYY}/{YYYY}{MM}.bean",
+              insertBeforeMarker: "; === Reconciliation ===",
+              defaultFromAccount: "",
+              defaultToAccount: "",
+              enableFavaDashboards: false,
+            });
+            await this.plugin.saveSettings();
+            this.display();
           })
       );
 
@@ -206,32 +220,6 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
 
       new Setting(box)
         .setName(
-          bi("新交易插入标记（可选）", "Insert before marker (optional)")
-        )
-        .setDesc(
-          bi(
-            "若目标文件包含该注释行，新交易会插入到它之前；留空则追加到文件末尾。",
-            "If the target file contains this comment line, new transactions are inserted before it; otherwise appended to the end."
-          )
-        )
-        .addText((text) => {
-          text
-            .setPlaceholder(
-              bi(
-                "例如 ; === Reconciliation ===",
-                "e.g. ; === Reconciliation ==="
-              )
-            )
-            .setValue(ledger.insertBeforeMarker ?? "")
-            .onChange(async (val) => {
-              ledger.insertBeforeMarker = val;
-              await this.plugin.saveSettings();
-            });
-          text.inputEl.addClass("bcs-setting-w-260");
-        });
-
-      new Setting(box)
-        .setName(
           bi("默认支出/转出账户（可选）", "Default from / to accounts (optional)")
         )
         .setDesc(
@@ -264,65 +252,35 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
             });
           text.inputEl.addClass("bcs-setting-w-180");
         });
-    });
 
-    new Setting(containerEl)
-      .addButton((btn) =>
-        btn
-          .setButtonText(bi("+ 添加账本", "+ Add Ledger"))
-          .setCta()
-          .onClick(() => {
-            this.plugin.openOnboardingWizard("add", () => this.display());
-          })
-      )
-      .addButton((btn) =>
-        btn
-          .setButtonText(bi("手动添加配置行", "Add Entry Manually"))
-          .onClick(async () => {
-            const id = `ledger-${Date.now()}`;
-            this.plugin.settings.ledgers.push({
-              id,
-              name: "New Ledger",
-              mainFile: "",
-              entryFilePattern: "bills/{YYYY}/{YYYY}{MM}.bean",
-              insertBeforeMarker: "; === Reconciliation ===",
-              defaultFromAccount: "",
-              defaultToAccount: "",
-            });
-            await this.plugin.saveSettings();
-            this.display();
-          })
-      );
-
-    const demoBox = containerEl.createDiv({ cls: "bcs-setting-ledger-box" });
-    new Setting(demoBox)
-      .setName(bi("生成完整一年示例账本（Demo）", "Generate 1-year demo ledger"))
-      .setDesc(
-        bi(
-          "输入一个 Vault 内的新目录或空目录路径，一键生成包含全年 12 个月虚拟流水的示例账本并自动添加到上方列表（不会覆盖已有文件）。",
-          "Enter a new or empty folder path inside your vault to generate a 12-month sample ledger without overwriting existing files."
+      const favaDashSetting = new Setting(box)
+        .setName(
+          bi("启用 Fava Dashboard 模板", "Enable Fava Dashboards template")
         )
-      )
-      .addText((text) => {
-        text
-          .setPlaceholder(bi("例如 Finances/Demo", "e.g. Finances/Demo"))
-          .setValue(this.demoFolderPath)
-          .onChange((val) => {
-            this.demoFolderPath = val.trim();
-          });
-        text.inputEl.addClass("bcs-setting-w-220");
-      })
-      .addButton((btn) =>
-        btn
-          .setButtonText(bi("生成示例账本", "Create Demo Ledger"))
-          .setCta()
-          .onClick(async () => {
-            const ok = await this.plugin.createDemoLedgerAtPath(
-              this.demoFolderPath
-            );
-            if (ok) this.display();
-          })
-      );
+        .setDesc(
+          bi(
+            "默认关闭。开启后会在账本目录生成 dashboards.yaml 并在 main.bean 中启用 fava_dashboards 扩展（需本机安装 pip install fava-dashboards）；关闭时仅注释扩展行并保留 dashboards.yaml。",
+            "Off by default. Generates dashboards.yaml in the ledger folder and enables fava_dashboards in main.bean (requires pip install fava-dashboards). Disabling comments out the directive and keeps dashboards.yaml."
+          )
+        )
+        .addToggle((toggle) =>
+          toggle
+            .setValue(Boolean(ledger.enableFavaDashboards))
+            .onChange(async (val) => {
+              await this.plugin.setLedgerFavaDashboards(ledger.id, val);
+              this.display();
+            })
+        );
+      if (ledger.enableFavaDashboards) {
+        favaDashSetting.addButton((btn) =>
+          btn
+            .setButtonText(bi("重置模板", "Reset Template"))
+            .onClick(async () => {
+              await this.plugin.regenerateFavaDashboards(ledger.id);
+            })
+        );
+      }
+    });
   }
 
   private renderRulesTab(containerEl: HTMLElement): void {
@@ -422,93 +380,6 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
           });
         text.inputEl.addClass("bcs-setting-w-260");
       });
-  }
-
-  private renderAliasesTab(containerEl: HTMLElement): void {
-    containerEl.createEl("p", {
-      text: bi(
-        "用于覆盖 .bean 文件中的默认注释或英文账户名。显示名优先级：设置别名 > name 元数据 > ; 行尾注释 > 末级英文名。",
-        "Override account display names from .bean files. Priority: Settings alias > name metadata > inline comment > leaf account name."
-      ),
-      cls: "setting-item-description",
-    });
-
-    const aliasEntries = Object.entries(this.plugin.settings.accountAliases);
-    if (aliasEntries.length === 0) {
-      containerEl.createDiv({
-        text: bi(
-          "暂无自定义别名。可在下方添加，例如 Expenses:Food → 餐饮。",
-          "No custom aliases yet. Add one below (e.g. Expenses:Food → Dining)."
-        ),
-        cls: "bcs-muted",
-      });
-    } else {
-      for (const [account, label] of aliasEntries) {
-        new Setting(containerEl)
-          .setName(account)
-          .addText((text) =>
-            text.setValue(label).onChange(async (val) => {
-              const trimmed = val.trim();
-              if (trimmed) {
-                this.plugin.settings.accountAliases[account] = trimmed;
-              } else {
-                delete this.plugin.settings.accountAliases[account];
-              }
-              await this.plugin.saveSettings();
-              this.plugin.notifyDataChanged();
-            })
-          )
-          .addExtraButton((btn) =>
-            btn
-              .setIcon("trash")
-              .setTooltip(bi("删除别名", "Delete alias"))
-              .onClick(async () => {
-                delete this.plugin.settings.accountAliases[account];
-                await this.plugin.saveSettings();
-                this.plugin.notifyDataChanged();
-                this.display();
-              })
-          );
-      }
-    }
-
-    new Setting(containerEl)
-      .setName(bi("添加新别名", "Add alias"))
-      .addText((text) => {
-        text
-          .setPlaceholder(
-            bi("账户路径，如 Expenses:Food", "Account, e.g. Expenses:Food")
-          )
-          .setValue(this.newAliasAccount)
-          .onChange((val) => {
-            this.newAliasAccount = val.trim();
-          });
-        text.inputEl.addClass("bcs-setting-w-210");
-      })
-      .addText((text) => {
-        text
-          .setPlaceholder(bi("显示名称，如 餐饮", "Label, e.g. Dining"))
-          .setValue(this.newAliasLabel)
-          .onChange((val) => {
-            this.newAliasLabel = val.trim();
-          });
-        text.inputEl.addClass("bcs-setting-w-140");
-      })
-      .addButton((btn) =>
-        btn
-          .setButtonText(bi("+ 添加", "+ Add"))
-          .setCta()
-          .onClick(async () => {
-            if (!this.newAliasAccount || !this.newAliasLabel) return;
-            this.plugin.settings.accountAliases[this.newAliasAccount] =
-              this.newAliasLabel;
-            this.newAliasAccount = "";
-            this.newAliasLabel = "";
-            await this.plugin.saveSettings();
-            this.plugin.notifyDataChanged();
-            this.display();
-          })
-      );
   }
 
   private renderGeneralTab(containerEl: HTMLElement): void {
