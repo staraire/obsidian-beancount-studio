@@ -11,7 +11,7 @@ export const DEFAULT_SETTINGS: PluginSettings = {
       name: "Main Ledger",
       mainFile: "main.bean",
       entryFilePattern: "bills/{YYYY}/{YYYY}{MM}.bean",
-      insertBeforeMarker: "",
+      insertBeforeMarker: "; === Reconciliation ===",
       defaultFromAccount: "",
       defaultToAccount: "",
     },
@@ -30,9 +30,11 @@ export const DEFAULT_SETTINGS: PluginSettings = {
   anomalyThreshold: 500,
   anomalyMultiplier: 3,
   autoRefresh: true,
+  formatOnSave: false,
   favaCommand: "fava",
   favaPort: 5000,
   templates: [],
+  scheduledTransactions: [],
   onboardingCompleted: false,
   importCategoryRules: [],
   importAccountMaps: [],
@@ -283,7 +285,7 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
               name: "New Ledger",
               mainFile: "",
               entryFilePattern: "bills/{YYYY}/{YYYY}{MM}.bean",
-              insertBeforeMarker: "",
+              insertBeforeMarker: "; === Reconciliation ===",
               defaultFromAccount: "",
               defaultToAccount: "",
             });
@@ -514,8 +516,8 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
       .setName(bi("界面语言 / Language", "Language"))
       .setDesc(
         bi(
-          "默认自动跟随 Obsidian 语言；非中文环境将默认使用英文。",
-          "Follows Obsidian language automatically. All non-Chinese languages default to English."
+          "默认自动跟随 Obsidian 语言；非中文环境将默认使用英文。看板和设置会立即更新，命令面板名称需重载 Obsidian 后生效。",
+          "Follows Obsidian language automatically. All non-Chinese languages default to English. Dashboard and settings update immediately; Command Palette labels refresh after reloading Obsidian."
         )
       )
       .addDropdown((dd) => {
@@ -552,6 +554,23 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
           .setValue(this.plugin.settings.autoRefresh)
           .onChange(async (value) => {
             this.plugin.settings.autoRefresh = value;
+            await this.plugin.saveSettings();
+          })
+      );
+
+    new Setting(containerEl)
+      .setName(bi("保存时自动格式化 .bean", "Format .bean on save"))
+      .setDesc(
+        bi(
+          "在内置编辑器保存 .bean / .beancount 文件前自动对齐金额列与缩进。",
+          "Automatically align posting amounts and indentation when saving .bean / .beancount files."
+        )
+      )
+      .addToggle((toggle) =>
+        toggle
+          .setValue(Boolean(this.plugin.settings.formatOnSave))
+          .onChange(async (value) => {
+            this.plugin.settings.formatOnSave = value;
             await this.plugin.saveSettings();
           })
       );

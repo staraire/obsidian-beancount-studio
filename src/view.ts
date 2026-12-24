@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { ItemView, Platform, WorkspaceLeaf } from "obsidian";
 import type BeancountStudioPlugin from "./main";
 import { App } from "./ui/App";
+import { getDueOccurrences, getTodayISO } from "./scheduler/recurring";
 
 export const VIEW_TYPE_BEANCOUNT_STUDIO = "beancount-studio-view";
 
@@ -111,10 +112,27 @@ export class BeancountStudioView extends ItemView {
                 this.plugin.currentLedger.config.mainFile
               )
             : Promise.resolve([]),
+        onCreateRuleFile: (fileName, content) =>
+          this.plugin.currentLedger
+            ? this.plugin.createLedgerRuleFile(
+                this.plugin.currentLedger.config.mainFile,
+                fileName,
+                content
+              )
+            : Promise.reject(new Error("No ledger loaded")),
         isDesktop: Platform.isDesktopApp,
         favaRunning: this.plugin.favaRunning,
         onLaunchFava: () => this.plugin.launchFava(),
         onStopFava: () => this.plugin.stopFava(),
+        dueSchedulesCount: this.plugin.currentLedger
+          ? getDueOccurrences(
+              this.plugin.settings.scheduledTransactions ?? [],
+              getTodayISO(),
+              this.plugin.currentLedger.config.id
+            ).length
+          : 0,
+        onOpenSchedules: () => this.plugin.openSchedulesModal(),
+        onOpenSnippets: () => this.plugin.openSnippetsModal(),
       })
     );
   }

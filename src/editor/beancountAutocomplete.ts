@@ -4,7 +4,7 @@ import type {
   CompletionResult,
   CompletionSource,
 } from "@codemirror/autocomplete";
-import type { LedgerData } from "../types";
+import type { LedgerData, TransactionTemplate } from "../types";
 import { bi, fallbackCurrency } from "../i18n";
 
 function todayStr(): string {
@@ -15,15 +15,65 @@ function todayStr(): string {
   return `${y}-${m}-${d}`;
 }
 
+export function formatTemplateAsBeancount(
+  tpl: TransactionTemplate,
+  dateStr?: string
+): string {
+  const date = dateStr?.trim() || todayStr();
+  const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  const tags = (tpl.tags || [])
+    .map((t) => (t.startsWith("#") ? t : `#${t}`))
+    .join(" ");
+  const links = (tpl.links || [])
+    .map((l) => (l.startsWith("^") ? l : `^${l}`))
+    .join(" ");
+  const suffix = [tags, links].filter(Boolean).join(" ");
+  const headerBase = tpl.payee.trim()
+    ? `${date} ${tpl.flag} "${esc(tpl.payee.trim())}" "${esc(tpl.narration.trim())}"`
+    : `${date} ${tpl.flag} "${esc(tpl.narration.trim())}"`;
+  const header = suffix ? `${headerBase} ${suffix}` : headerBase;
+  const lines = [header];
+  for (const p of tpl.postings) {
+    if (p.amount !== null && p.amount !== undefined && p.currency) {
+      lines.push(`\t${p.account}  ${Number(p.amount).toFixed(2)} ${p.currency}`);
+    } else {
+      lines.push(`\t${p.account}`);
+    }
+  }
+  return lines.join("\n");
+}
+
 export function createBeancountCompletionSource(
   getLedger: () => LedgerData | null,
-  getAliases: () => Record<string, string>
+  getAliases: () => Record<string, string>,
+  getTemplates?: () => TransactionTemplate[]
 ): CompletionSource {
   return (context: CompletionContext): CompletionResult | null => {
     const ledger = getLedger();
     const aliases = getAliases();
     const line = context.state.doc.lineAt(context.pos);
     const before = line.text.slice(0, context.pos - line.from);
+
+    // 0. User-defined transaction snippets at start of line
+    if (getTemplates && !/^[ \t]/.test(before) && /^[A-Za-z0-9_\u4e00-\u9fa5-]+$/.test(before)) {
+      const templates = getTemplates();
+      const q = before.toLowerCase();
+      const snippetOptions: Completion[] = templates
+        .filter((t) => t.name.toLowerCase().includes(q))
+        .map((t) => ({
+          label: t.name,
+          type: "snippet",
+          detail: bi("模板片段", "Snippet"),
+          apply: formatTemplateAsBeancount(t),
+        }));
+      if (snippetOptions.length > 0) {
+        return {
+          from: line.from,
+          options: snippetOptions,
+          filter: true,
+        };
+      }
+    }
 
     // 1. Tag completion (#tag)
     const tagMatch = /#([A-Za-z0-9_./-]*)$/.exec(before);

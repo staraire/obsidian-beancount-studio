@@ -1011,6 +1011,9 @@ export interface AccountReconcileRow {
   lastCheckDate?: string;
   lastCheckOk?: boolean;
   daysSinceCheck: number | null;
+  reconcileDays: number;
+  isFailing: boolean;
+  failingDiff?: number;
   isOverdue: boolean;
 }
 
@@ -1058,6 +1061,11 @@ export function computeReconciliationSnapshot(
     if (info.closeDate && info.closeDate <= balanceDate) continue;
     const chk = latestCheck.get(info.name);
     const days = chk ? diffDaysISO(chk.date, balanceDate) : null;
+    const rawInterval = Number.parseInt(info.meta?.reconcile ?? "", 10);
+    const reconcileDays =
+      Number.isFinite(rawInterval) && rawInterval > 0 ? rawInterval : 30;
+    const isFailing = chk?.ok === false;
+    const failingDiff = isFailing ? chk?.diff : undefined;
     rows.push({
       account: info.name,
       displayName: getAccountLabel(info.name, ledger.accounts, accountAliases),
@@ -1067,11 +1075,16 @@ export function computeReconciliationSnapshot(
       lastCheckDate: chk?.date,
       lastCheckOk: chk?.ok,
       daysSinceCheck: days,
-      isOverdue: days === null || days > 30,
+      reconcileDays,
+      isFailing,
+      failingDiff,
+      isOverdue: isFailing || days === null || days > reconcileDays,
     });
   }
 
   rows.sort((a, b) => {
+    if (a.isFailing !== b.isFailing) return a.isFailing ? -1 : 1;
+    if (a.isOverdue !== b.isOverdue) return a.isOverdue ? -1 : 1;
     if (a.kind !== b.kind) return a.kind === "Assets" ? -1 : 1;
     return a.account.localeCompare(b.account);
   });

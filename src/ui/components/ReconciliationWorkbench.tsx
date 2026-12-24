@@ -5,7 +5,7 @@ import {
   getAccountLabel,
 } from "../../analytics/metrics";
 import { formatMoney } from "../format";
-import { bi } from "../../i18n";
+import { bi, fallbackCurrency } from "../../i18n";
 
 interface ReconciliationWorkbenchProps {
   ledger: LedgerData;
@@ -49,7 +49,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
   onUndo,
   onInspectAccount,
 }) => {
-  const ccy = ledger.operatingCurrency || "CNY";
+  const ccy = ledger.operatingCurrency || fallbackCurrency();
   const [balanceDate, setBalanceDate] = useState<string>(getTomorrowISO);
   const [actualInputs, setActualInputs] = useState<Record<string, string>>({});
   const [onlyOverdue, setOnlyOverdue] = useState(false);
@@ -100,6 +100,11 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
 
   const checkedRecentCount = useMemo(
     () => allRows.filter((r) => !r.isOverdue).length,
+    [allRows]
+  );
+
+  const failingCount = useMemo(
+    () => allRows.filter((r) => r.isFailing).length,
     [allRows]
   );
 
@@ -272,10 +277,18 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
         </label>
         <span className="bcs-badge bcs-badge-muted">
           {bi(
-            `近30天已核 ${checkedRecentCount} / ${allRows.length}`,
-            `30d checked ${checkedRecentCount} / ${allRows.length}`
+            `已核 ${checkedRecentCount} / ${allRows.length}`,
+            `Checked ${checkedRecentCount} / ${allRows.length}`
           )}
         </span>
+        {failingCount > 0 && (
+          <span className="bcs-badge bcs-badge-err">
+            {bi(
+              `✗ ${failingCount} 个断言失败`,
+              `✗ ${failingCount} failing`
+            )}
+          </span>
+        )}
       </div>
 
       <div className="bcs-table-wrap">
@@ -313,7 +326,14 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
                     <div className="bcs-tx-sub bcs-mono">{row.account}</div>
                   </td>
                   <td>
-                    {row.lastCheckDate ? (
+                    {row.isFailing ? (
+                      <span className="bcs-badge bcs-badge-err">
+                        {bi(
+                          `✗ 断言失败${row.failingDiff !== undefined ? ` (${row.failingDiff > 0 ? "+" : ""}${row.failingDiff.toFixed(2)})` : ""}`,
+                          `✗ Failing${row.failingDiff !== undefined ? ` (${row.failingDiff > 0 ? "+" : ""}${row.failingDiff.toFixed(2)})` : ""}`
+                        )}
+                      </span>
+                    ) : row.lastCheckDate ? (
                       <span
                         className={`bcs-badge ${
                           row.isOverdue ? "bcs-badge-warn" : "bcs-badge-green"
@@ -326,6 +346,11 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
                       </span>
                     ) : (
                       <span className="bcs-badge bcs-badge-muted">{bi("未核账", "Never")}</span>
+                    )}
+                    {row.reconcileDays !== 30 && (
+                      <div className="bcs-tx-sub">
+                        {bi(`周期 ${row.reconcileDays} 天`, `every ${row.reconcileDays}d`)}
+                      </div>
                     )}
                   </td>
                   <td className="num bcs-mono">

@@ -11,7 +11,11 @@ import type {
   NewAccountDraft,
   OpeningBalanceDraft,
 } from "../writer/accountWriter";
-import { computeAnalytics, type PeriodMode } from "../analytics/metrics";
+import {
+  computeAnalytics,
+  computeReconciliationSnapshot,
+  type PeriodMode,
+} from "../analytics/metrics";
 import { bi } from "../i18n";
 import { OverviewTab } from "./tabs/OverviewTab";
 import { IncomeStatementTab } from "./tabs/IncomeStatementTab";
@@ -80,10 +84,17 @@ interface AppProps {
   onSaveRuleFile: (yamlPath: string, content: string) => Promise<void>;
   onOpenRuleFile: (yamlPath: string) => void;
   onInitRuleFiles: () => Promise<string[]>;
+  onCreateRuleFile: (
+    fileName: string,
+    content: string
+  ) => Promise<{ path: string; files: string[] }>;
   isDesktop: boolean;
   favaRunning: boolean;
   onLaunchFava: () => Promise<void>;
   onStopFava: () => void;
+  dueSchedulesCount: number;
+  onOpenSchedules: () => void;
+  onOpenSnippets: () => void;
 }
 
 export const App: React.FC<AppProps> = ({
@@ -127,10 +138,14 @@ export const App: React.FC<AppProps> = ({
   onSaveRuleFile,
   onOpenRuleFile,
   onInitRuleFiles,
+  onCreateRuleFile,
   isDesktop,
   favaRunning,
   onLaunchFava,
   onStopFava,
+  dueSchedulesCount,
+  onOpenSchedules,
+  onOpenSnippets,
 }) => {
   const [tab, setTab] = useState<TabId>("overview");
   const [period, setPeriod] = useState<PeriodMode>("month");
@@ -209,6 +224,16 @@ export const App: React.FC<AppProps> = ({
     if (!ledger) return null;
     return computeAnalytics(ledger, filter);
   }, [ledger, filter]);
+
+  const failingAccountCount = useMemo(() => {
+    if (!ledger) return 0;
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const iso = `${tomorrow.getFullYear()}-${String(tomorrow.getMonth() + 1).padStart(2, "0")}-${String(tomorrow.getDate()).padStart(2, "0")}`;
+    return computeReconciliationSnapshot(ledger, iso, accountAliases).filter(
+      (r) => r.isFailing
+    ).length;
+  }, [ledger, accountAliases]);
 
   const handleDrillCategory = (cat: string) => {
     setTxSearch("");
@@ -347,6 +372,23 @@ export const App: React.FC<AppProps> = ({
             {bi("导出报告", "Export")}
           </button>
           <button
+            className="bcs-btn"
+            onClick={onOpenSchedules}
+            disabled={!ledger}
+            title={bi("周期 / 计划交易", "Scheduled Transactions")}
+          >
+            {bi("计划", "Schedules")}
+            {dueSchedulesCount > 0 ? ` (${dueSchedulesCount})` : ""}
+          </button>
+          <button
+            className="bcs-btn"
+            onClick={onOpenSnippets}
+            disabled={!ledger}
+            title={bi("交易模板片段", "Transaction Snippets")}
+          >
+            {bi("模板", "Snippets")}
+          </button>
+          <button
             className="bcs-btn bcs-btn-primary"
             onClick={onOpenQuickEntry}
             disabled={!ledger}
@@ -447,6 +489,9 @@ export const App: React.FC<AppProps> = ({
               <OverviewTab
                 analytics={analytics}
                 currency={ledger.operatingCurrency}
+                failingAccountCount={failingAccountCount}
+                dueSchedulesCount={dueSchedulesCount}
+                onOpenSchedules={onOpenSchedules}
                 onSelectCategory={handleDrillCategory}
                 onSelectMerchant={handleDrillMerchant}
                 onOpenSource={onOpenSource}
@@ -487,6 +532,7 @@ export const App: React.FC<AppProps> = ({
                 onSaveRuleFile={onSaveRuleFile}
                 onOpenRuleFile={onOpenRuleFile}
                 onInitRuleFiles={onInitRuleFiles}
+                onCreateRuleFile={onCreateRuleFile}
               />
             )}
             {tab === "transactions" && (

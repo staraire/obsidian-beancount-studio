@@ -54,6 +54,14 @@ import {
   TransactionModal,
   type TransactionModalTab,
 } from "./ui/components/TransactionModal";
+import { SchedulesModal } from "./ui/components/SchedulesModal";
+import { SnippetsModal } from "./ui/components/SnippetsModal";
+import { registerLiveQueryProcessors } from "./markdown/liveQueryProcessor";
+import {
+  applyPostOccurrence,
+  applySkipOccurrence,
+  type DueOccurrence,
+} from "./scheduler/recurring";
 import {
   OnboardingModal,
   type OnboardingContext,
@@ -257,6 +265,24 @@ export default class BeancountStudioPlugin extends Plugin {
       },
     });
 
+    this.addCommand({
+      id: "manage-scheduled-transactions",
+      name: bi("管理周期 / 计划交易", "Manage scheduled transactions"),
+      callback: () => {
+        this.openSchedulesModal();
+      },
+    });
+
+    this.addCommand({
+      id: "quick-add-from-snippet",
+      name: bi("从模板快速记一笔（Snippets）", "Quick add from snippet"),
+      callback: () => {
+        this.openSnippetsModal();
+      },
+    });
+
+    registerLiveQueryProcessors(this);
+
     this.addSettingTab(new BeancountStudioSettingTab(this.app, this));
 
     // Watch .bean file changes
@@ -376,6 +402,7 @@ export default class BeancountStudioPlugin extends Plugin {
       read: (p: string) => adapter.read(p),
       write: (p: string, content: string) => adapter.write(p, content),
       exists: (p: string) => adapter.exists(p),
+      mkdir: (dirPath: string) => adapter.mkdir(dirPath),
     };
   }
 
@@ -575,6 +602,44 @@ export default class BeancountStudioPlugin extends Plugin {
       new Notice(bi(`导入规则文件已存在（${rulesDir}/）`, `Import rule files already exist in ${rulesDir}/`));
     }
     return this.listLedgerRuleFiles(mainFile);
+  }
+
+  async createLedgerRuleFile(
+    mainFile: string,
+    fileName: string,
+    content: string
+  ): Promise<{ path: string; files: string[] }> {
+    const adapter = this.app.vault.adapter;
+    const rootDir = dirname(normalizeMainFilePath(mainFile));
+    const ensureDir = async (dirPath: string) => {
+      if (!dirPath) return;
+      if (!(await adapter.exists(dirPath))) {
+        await adapter.mkdir(dirPath);
+      }
+    };
+    const base = fileName
+      .replace(/\\/g, "/")
+      .split("/")
+      .pop()
+      ?.trim()
+      .replace(/[:*?"<>|]/g, "") || "";
+    if (!base) {
+      throw new Error(bi("请输入有效的规则文件名", "Please enter a valid rule file name"));
+    }
+    const cleanName = /\.(yaml|yml)$/i.test(base) ? base : `${base}.yaml`;
+    const importsDir = rootDir ? `${rootDir}/imports` : "imports";
+    const rulesDir = `${importsDir}/rules`;
+    await ensureDir(importsDir);
+    await ensureDir(rulesDir);
+    const target = `${rulesDir}/${cleanName}`;
+    if (await adapter.exists(target)) {
+      throw new Error(
+        bi(`规则文件已存在：${target}`, `Rule file already exists: ${target}`)
+      );
+    }
+    await adapter.write(target, content);
+    new Notice(bi(`已创建规则文件 ${target}`, `Created rule file ${target}`));
+    return { path: target, files: this.listLedgerRuleFiles(mainFile) };
   }
 
   async readRuleFile(yamlPath: string): Promise<string> {
@@ -1039,6 +1104,8 @@ export default class BeancountStudioPlugin extends Plugin {
         this.removeRuleFromYamlFile(yamlPath, ruleIndex),
       onOpenRuleFile: (yamlPath) => this.openRuleFile(yamlPath),
       onInitRuleFiles: () => this.initLedgerRuleFiles(mainFile),
+      onCreateRuleFile: (fileName, content) =>
+        this.createLedgerRuleFile(mainFile, fileName, content),
       onImport: (drafts) => this.importCsvTransactions(drafts),
     }).open();
   }
@@ -1191,7 +1258,6 @@ export default class BeancountStudioPlugin extends Plugin {
       profile.insertBeforeMarker = "; === Reconciliation ===";
     }
 
-    this.settings.defaultCurrency = params.currency;
     this.settings.activeLedgerId = profile.id;
     this.settings.onboardingCompleted = true;
     await this.saveSettings();
@@ -1359,10 +1425,63 @@ export default class BeancountStudioPlugin extends Plugin {
     };
 
     try {
-      const proc = cp.spawn(cmd, ["-p", String(port), absMain], {
+      const splitCommandLine = (input: string): string[] => {
+        const parts: string[] = [];
+        let cur = "";
+        let quote: string | null = null;
+        for (let i = 0; i < input.length; i++) {
+          const ch = input[i];
+          if (quote) {
+            if (ch === quote) {
+              quote = null;
+            } else {
+              cur += ch;
+            }
+          } else if (ch === '"' || ch === "'") {
+            quote = ch;
+          } else if (/\s/.test(ch)) {
+            if (cur) {
+              parts.push(cur);
+              cur = "";
+            }
+          } else {
+            cur += ch;
+          }
+        }
+        if (cur) parts.push(cur);
+        return parts;
+      };
+
+      const cmdParts = splitCommandLine(cmd);
+      const rawExe = cmdParts[0] || "fava";
+      const prefixArgs = cmdParts.slice(1);
+      let resolvedExe = rawExe;
+
+      if (Platform.isWin && !/[\\/]/.test(rawExe) && !/\.[^.\\/]+$/.test(rawExe)) {
+        try {
+          const fsMod = req("fs") as { existsSync?: (p: string) => boolean } | undefined;
+          if (typeof fsMod?.existsSync === "function") {
+            const searchDirs = [
+              ...extraPaths,
+              ...(baseEnv.PATH || "").split(sep),
+            ].filter(Boolean);
+            for (const dir of searchDirs) {
+              const candidate = `${dir.replace(/[\\/]+$/, "")}\\${rawExe}.exe`;
+              if (fsMod.existsSync(candidate)) {
+                resolvedExe = candidate;
+                break;
+              }
+            }
+          }
+        } catch {
+          // Fall back to rawExe on PATH
+        }
+      }
+
+      const proc = cp.spawn(resolvedExe, [...prefixArgs, "-p", String(port), absMain], {
         cwd,
         env,
-        shell: true,
+        shell: false,
         windowsHide: true,
       });
       this.favaProc = proc;
@@ -1601,6 +1720,105 @@ export default class BeancountStudioPlugin extends Plugin {
 
   openQuickEntry(): void {
     this.openTransactionModal(undefined, "tx");
+  }
+
+  openSchedulesModal(): void {
+    if (!this.currentLedger) {
+      new Notice(
+        bi("请先打开 Beancount Studio 并加载账本", "Please open Beancount Studio and load a ledger first")
+      );
+      return;
+    }
+    new SchedulesModal(this.app, {
+      ledger: this.currentLedger,
+      schedules: this.settings.scheduledTransactions ?? [],
+      onSaveSchedules: (schedules) => this.saveScheduledTransactions(schedules),
+      onPostOccurrence: (occ) => this.postScheduledOccurrence(occ),
+      onSkipOccurrence: (occ) => this.skipScheduledOccurrence(occ),
+    }).open();
+  }
+
+  async saveScheduledTransactions(
+    schedules: NonNullable<typeof this.settings.scheduledTransactions>
+  ): Promise<void> {
+    this.settings.scheduledTransactions = schedules;
+    await this.saveSettings();
+    this.notifyDataChanged();
+  }
+
+  async postScheduledOccurrence(occ: DueOccurrence): Promise<void> {
+    if (!this.currentLedger) return;
+    const s = occ.schedule;
+    await this.saveMultiTransaction({
+      date: occ.dueDate,
+      flag: s.flag,
+      payee: s.payee,
+      narration: s.narration,
+      tags: [...(s.tags || [])],
+      links: [],
+      postings: [
+        { account: s.toAccount, amount: s.amount.toFixed(2), currency: s.currency },
+        { account: s.fromAccount, amount: (-s.amount).toFixed(2), currency: s.currency },
+      ],
+    });
+    const list = this.settings.scheduledTransactions ?? [];
+    this.settings.scheduledTransactions = list.map((item) =>
+      item.id === s.id ? applyPostOccurrence(item, occ.dueDate) : item
+    );
+    await this.saveSettings();
+    this.notifyDataChanged();
+  }
+
+  async skipScheduledOccurrence(occ: DueOccurrence): Promise<void> {
+    const list = this.settings.scheduledTransactions ?? [];
+    this.settings.scheduledTransactions = list.map((item) =>
+      item.id === occ.schedule.id ? applySkipOccurrence(item, occ.dueDate) : item
+    );
+    await this.saveSettings();
+    this.notifyDataChanged();
+  }
+
+  openSnippetsModal(): void {
+    if (!this.currentLedger) {
+      new Notice(
+        bi("请先打开 Beancount Studio 并加载账本", "Please open Beancount Studio and load a ledger first")
+      );
+      return;
+    }
+    const ledger = this.currentLedger;
+    new SnippetsModal(this.app, {
+      ledger,
+      templates: this.settings.templates ?? [],
+      onSaveTemplate: (tpl) => this.saveTemplate(tpl),
+      onDeleteTemplate: (id) => this.deleteTemplate(id),
+      onPostNow: (draft) => this.saveMultiTransaction(draft),
+      onOpenInEditor: (tpl) => {
+        const draftTx: Transaction = {
+          id: `tpl-preview-${tpl.id}`,
+          date: new Date().toISOString().slice(0, 10),
+          flag: tpl.flag,
+          payee: tpl.payee,
+          narration: tpl.narration,
+          tags: [...(tpl.tags || [])],
+          links: [...(tpl.links || [])],
+          meta: {},
+          postings: tpl.postings.map((p, i) => ({
+            account: p.account,
+            amount:
+              p.amount !== undefined && p.amount !== "" && Number.isFinite(Number(p.amount))
+                ? Number(p.amount)
+                : null,
+            currency: p.currency ?? null,
+            lineNumber: i + 1,
+            meta: {},
+          })),
+          filePath: "",
+          startLine: 0,
+          endLine: 0,
+        };
+        this.openTransactionModal(draftTx, "tx");
+      },
+    }).open();
   }
 
   openAccountDetail(

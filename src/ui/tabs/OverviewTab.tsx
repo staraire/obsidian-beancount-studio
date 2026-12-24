@@ -14,6 +14,9 @@ import { bi } from "../../i18n";
 interface OverviewTabProps {
   analytics: AnalyticsSnapshot;
   currency: string;
+  failingAccountCount?: number;
+  dueSchedulesCount?: number;
+  onOpenSchedules?: () => void;
   onSelectCategory: (categoryAccount: string) => void;
   onSelectMerchant: (merchant: string) => void;
   onOpenSource: (tx: Transaction) => void;
@@ -52,6 +55,9 @@ function renderDeltaPill(
 export const OverviewTab: React.FC<OverviewTabProps> = ({
   analytics,
   currency,
+  failingAccountCount = 0,
+  dueSchedulesCount = 0,
+  onOpenSchedules,
   onSelectCategory,
   onSelectMerchant,
   onOpenSource,
@@ -154,6 +160,38 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 
   return (
     <div className="bcs-tab-stack">
+      {failingAccountCount > 0 && (
+        <div
+          className="bcs-overview-alert err"
+          role="button"
+          tabIndex={0}
+          onClick={onGoReview}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") onGoReview();
+          }}
+        >
+          {bi(
+            `⚠ 有 ${failingAccountCount} 个账户的最新余额断言失败，点击前往核账处理 →`,
+            `⚠ ${failingAccountCount} account(s) have a failing latest balance assertion — click to review →`
+          )}
+        </div>
+      )}
+      {dueSchedulesCount > 0 && onOpenSchedules && (
+        <div
+          className="bcs-overview-alert info"
+          role="button"
+          tabIndex={0}
+          onClick={onOpenSchedules}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" || e.key === " ") onOpenSchedules();
+          }}
+        >
+          {bi(
+            `📅 有 ${dueSchedulesCount} 笔计划交易已到期，点击一键入账或跳过 →`,
+            `📅 ${dueSchedulesCount} scheduled transaction(s) are due — click to post or skip →`
+          )}
+        </div>
+      )}
       <div className="bcs-kpi-grid">
         <div className="bcs-kpi-card bcs-kpi-blue">
           <div className="bcs-kpi-label">{bi("净资产", "Net Worth")} ({analytics.periodEndDate})</div>

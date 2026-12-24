@@ -29,9 +29,11 @@ export interface PluginSettings {
   anomalyThreshold: number;
   anomalyMultiplier: number;
   autoRefresh: boolean;
+  formatOnSave?: boolean;
   favaCommand: string;
   favaPort: number;
   templates: TransactionTemplate[];
+  scheduledTransactions?: ScheduledTransaction[];
   onboardingCompleted?: boolean;
   importCategoryRules: ImportCategoryRule[];
   importAccountMaps: ImportAccountMapRule[];
@@ -206,6 +208,32 @@ export interface TransactionTemplate {
   tags: string[];
   links: string[];
   postings: PostingDraft[];
+}
+
+export type RecurringFrequency =
+  | "daily"
+  | "weekly"
+  | "monthly"
+  | "quarterly"
+  | "yearly";
+
+export interface ScheduledTransaction {
+  id: string;
+  ledgerId?: string;
+  name: string;
+  frequency: RecurringFrequency;
+  nextDueDate: string; // YYYY-MM-DD
+  endDate?: string; // optional YYYY-MM-DD
+  enabled: boolean;
+  flag: "*" | "!";
+  payee: string;
+  narration: string;
+  amount: number;
+  currency: string;
+  fromAccount: string;
+  toAccount: string;
+  tags?: string[];
+  lastPostedDate?: string;
 }
 
 export interface ImportCategoryRule {
