@@ -34,6 +34,10 @@ interface AccountsTabProps {
   onSaveRuleFile: (yamlPath: string, content: string) => Promise<void>;
   onOpenRuleFile: (yamlPath: string) => void;
   onInitRuleFiles: () => Promise<string[]>;
+  onCreateRuleFile: (
+    fileName: string,
+    content: string
+  ) => Promise<{ path: string; files: string[] }>;
 }
 
 function getKindTabs(): Array<{ id: SubView; label: string }> {
@@ -72,6 +76,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
   onSaveRuleFile,
   onOpenRuleFile,
   onInitRuleFiles,
+  onCreateRuleFile,
 }) => {
   const [mode, setMode] = useState<"visual" | "raw">("visual");
   const [subView, setSubView] = useState<SubView>("Assets");
@@ -371,6 +376,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 onSaveRuleFile={onSaveRuleFile}
                 onOpenRuleFile={onOpenRuleFile}
                 onInitRuleFiles={onInitRuleFiles}
+                onCreateRuleFile={onCreateRuleFile}
               />
             ) : subView === "Opening" ? (
               <>

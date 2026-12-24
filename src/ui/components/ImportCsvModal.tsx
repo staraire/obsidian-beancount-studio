@@ -8,6 +8,7 @@ import type {
   TransactionDraft,
 } from "../../types";
 import {
+  applyColumnMappingHints,
   buildImportPreview,
   decodeCsvBytes,
   detectCsvPresetAndHeader,
@@ -19,14 +20,17 @@ import {
 } from "../../importer/csvImporter";
 import {
   applyDegRules,
+  buildRuleFileYaml,
+  matchBestRuleFile,
   parseDegYaml,
+  type DegColumnMappingHints,
   type DegConfig,
   type DegRule,
 } from "../../importer/degRules";
 import { getAccountLabel } from "../../analytics/metrics";
 import { formatMoney } from "../format";
 import { AccountSearchInput } from "./AccountSearchInput";
-import { bi } from "../../i18n";
+import { bi, fallbackCurrency } from "../../i18n";
 
 interface ImportCsvModalOptions {
   ledger: LedgerData;
@@ -48,6 +52,10 @@ interface ImportCsvModalOptions {
   onRemoveRuleFromYaml: (yamlPath: string, ruleIndex: number) => Promise<void>;
   onOpenRuleFile: (yamlPath: string) => void;
   onInitRuleFiles: () => Promise<string[]>;
+  onCreateRuleFile: (
+    fileName: string,
+    content: string
+  ) => Promise<{ path: string; files: string[] }>;
   onImport: (drafts: TransactionDraft[]) => Promise<void>;
 }
 
@@ -126,10 +134,11 @@ const ImportCsvContent: React.FC<ContentProps> = ({
   onRemoveRuleFromYaml,
   onOpenRuleFile,
   onInitRuleFiles,
+  onCreateRuleFile,
   onImport,
   onClose,
 }) => {
-  const ccy = ledger.operatingCurrency || "CNY";
+  const ccy = ledger.operatingCurrency || fallbackCurrency();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const allAccounts = useMemo(
@@ -182,6 +191,12 @@ const ImportCsvContent: React.FC<ContentProps> = ({
   const [ruleFiles, setRuleFiles] = useState<string[]>(ledgerRuleFiles);
   const [selectedRuleFile, setSelectedRuleFile] = useState<string>("");
   const [degConfig, setDegConfig] = useState<DegConfig | undefined>(undefined);
+  const [ruleMatchStatus, setRuleMatchStatus] = useState<
+    "auto-headers" | "auto-preset" | "auto-filename" | "manual" | "none"
+  >("none");
+  const [showNewRuleForm, setShowNewRuleForm] = useState(false);
+  const [newRuleFileName, setNewRuleFileName] = useState("");
+  const [rememberHeaders, setRememberHeaders] = useState(true);
   const [newKwField, setNewKwField] = useState<"peer" | "item">("peer");
   const [newKw, setNewKw] = useState("");
   const [newKwAcct, setNewKwAcct] = useState(
@@ -194,26 +209,155 @@ const ImportCsvContent: React.FC<ContentProps> = ({
   >("all");
   const [busy, setBusy] = useState(false);
 
-  const loadRuleFile = async (yamlPath: string) => {
+  const computePreviewRows = (
+    activeDeg: DegConfig | undefined,
+    activePayment: string,
+    activeExpense: string,
+    activeMapping?: CsvColumnMapping | null,
+    activeDetection?: CsvDetectionResult | null
+  ): ImportPreviewRow[] => {
+    const det = activeDetection ?? detection;
+    const map = activeMapping ?? mapping;
+    if (!det || !map) return [];
+    return buildImportPreview(det.dataRows, map, {
+      currency: ccy,
+      defaultPaymentAccount: activePayment,
+      defaultExpenseAccount: activeExpense,
+      defaultIncomeAccount: defaultIncome,
+      categoryRules: catRules,
+      accountMaps: accMaps,
+      existingTransactions: ledger.rawTransactions,
+      degConfig: activeDeg,
+    });
+  };
+
+  const suggestRuleFileName = (csvName: string, preset: string): string => {
+    if (preset && preset !== "custom") return `${preset}.yaml`;
+    const base = (csvName.replace(/\\/g, "/").split("/").pop() ?? "custom")
+      .replace(/\.[^.]+$/, "")
+      .replace(/[_\-\s]*\d{4,}[_\-\d]*$/g, "")
+      .replace(/[^a-zA-Z0-9_-]+/g, "_")
+      .replace(/^_+|_+$/g, "")
+      .toLowerCase();
+    return `${base || "custom"}.yaml`;
+  };
+
+  const getRuleMatchLabel = (): string => {
+    const shortName = selectedRuleFile.split("/").pop() || "";
+    if (ruleMatchStatus === "auto-headers") {
+      return bi(`表头自动匹配：${shortName}`, `Matched by headers: ${shortName}`);
+    }
+    if (ruleMatchStatus === "auto-preset") {
+      return bi(`预设自动匹配：${shortName}`, `Matched by preset: ${shortName}`);
+    }
+    if (ruleMatchStatus === "auto-filename") {
+      return bi(`文件名自动匹配：${shortName}`, `Matched by filename: ${shortName}`);
+    }
+    if (ruleMatchStatus === "manual" && shortName) {
+      return bi(`已选规则：${shortName}`, `Selected: ${shortName}`);
+    }
+    return bi("未匹配到规则，可手动选择或新建", "No rule matched — select or create one");
+  };
+
+  const loadRuleFile = async (
+    yamlPath: string,
+    opts?: {
+      status?: "auto-headers" | "auto-preset" | "auto-filename" | "manual" | "none";
+      detOverride?: CsvDetectionResult;
+      silent?: boolean;
+      recomputePreview?: boolean;
+    }
+  ) => {
     setSelectedRuleFile(yamlPath);
     if (!yamlPath) {
       setDegConfig(undefined);
+      setRuleMatchStatus(opts?.status ?? "none");
+      if (opts?.recomputePreview) {
+        setPreviewRows(computePreviewRows(undefined, defaultPayment, defaultExpense));
+      }
       return;
     }
     try {
       const content = await app.vault.adapter.read(yamlPath);
       const parsed = parseDegYaml(content);
       setDegConfig(parsed);
+      setRuleMatchStatus(opts?.status ?? "manual");
+      const nextPayment = parsed.defaultMinusAccount || defaultPayment;
+      const nextExpense = parsed.defaultPlusAccount || defaultExpense;
       if (parsed.defaultMinusAccount) {
         setDefaultPayment(parsed.defaultMinusAccount);
       }
       if (parsed.defaultPlusAccount) {
         setDefaultExpense(parsed.defaultPlusAccount);
       }
-      new Notice(bi(`已加载规则文件（${parsed.rules.length} 条规则）`, `Loaded rule file (${parsed.rules.length} rules)`));
+      const detForHint = opts?.detOverride ?? detection;
+      const nextMapping =
+        detForHint && parsed.columnMapping
+          ? applyColumnMappingHints(
+              detForHint.headers,
+              opts?.detOverride ? opts.detOverride.mapping : (mapping ?? detForHint.mapping),
+              parsed.columnMapping
+            )
+          : undefined;
+      if (nextMapping) {
+        setMapping(nextMapping);
+      }
+      if (opts?.recomputePreview) {
+        setPreviewRows(
+          computePreviewRows(parsed, nextPayment, nextExpense, nextMapping, detForHint)
+        );
+      }
+      if (!opts?.silent) {
+        new Notice(bi(`已加载规则文件（${parsed.rules.length} 条规则）`, `Loaded rule file (${parsed.rules.length} rules)`));
+      }
     } catch (err) {
       setDegConfig(undefined);
+      setRuleMatchStatus("none");
       new Notice(bi(`读取规则文件失败: ${(err as Error).message}`, `Failed to read rule file: ${(err as Error).message}`));
+    }
+  };
+
+  const autoMatchRuleFiles = async (
+    availableFiles: string[],
+    csvName: string,
+    det: CsvDetectionResult
+  ) => {
+    if (availableFiles.length === 0) {
+      setSelectedRuleFile("");
+      setDegConfig(undefined);
+      setRuleMatchStatus("none");
+      return;
+    }
+    const candidates: Array<{ path: string; config: DegConfig }> = [];
+    for (const p of availableFiles) {
+      try {
+        const text = await app.vault.adapter.read(p);
+        candidates.push({ path: p, config: parseDegYaml(text) });
+      } catch {
+        // Ignore unreadable rule file
+      }
+    }
+    const match = matchBestRuleFile(candidates, {
+      fileName: csvName,
+      headers: det.headers,
+      detectedPreset: det.preset,
+    });
+    if (match) {
+      const status: "auto-headers" | "auto-preset" | "auto-filename" =
+        match.reason === "headers"
+          ? "auto-headers"
+          : match.reason === "preset"
+            ? "auto-preset"
+            : "auto-filename";
+      await loadRuleFile(match.path, {
+        status,
+        detOverride: det,
+        silent: true,
+      });
+    } else {
+      setSelectedRuleFile("");
+      setDegConfig(undefined);
+      setRuleMatchStatus("none");
     }
   };
 
@@ -227,6 +371,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
     setFileName(name);
     setDetection(det);
     setMapping(det.mapping);
+    setNewRuleFileName(suggestRuleFileName(name, det.preset));
     new Notice(
       bi(
         `已识别为「${getPresetLabel(det.preset)}」，共 ${det.dataRows.length} 行数据`,
@@ -234,18 +379,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
       )
     );
 
-    // Auto-select matching per-ledger YAML rule file
-    if (ruleFiles.length > 0) {
-      let autoMatch = "";
-      if (det.preset === "alipay") {
-        autoMatch = ruleFiles.find((p) => /alipay/i.test(p)) || "";
-      } else if (det.preset === "wechat") {
-        autoMatch = ruleFiles.find((p) => /wechat/i.test(p)) || "";
-      }
-      if (autoMatch) {
-        void loadRuleFile(autoMatch);
-      }
-    }
+    void autoMatchRuleFiles(ruleFiles, name, det);
   };
 
   const handleInitRuleFiles = async () => {
@@ -253,18 +387,55 @@ const ImportCsvContent: React.FC<ContentProps> = ({
       const updated = await onInitRuleFiles();
       setRuleFiles(updated);
       if (updated.length > 0 && detection) {
-        let autoMatch = "";
-        if (detection.preset === "alipay") {
-          autoMatch = updated.find((p) => /alipay/i.test(p)) || "";
-        } else if (detection.preset === "wechat") {
-          autoMatch = updated.find((p) => /wechat/i.test(p)) || "";
-        }
-        if (autoMatch) {
-          await loadRuleFile(autoMatch);
-        }
+        await autoMatchRuleFiles(updated, fileName, detection);
       }
     } catch (err) {
       new Notice(bi(`初始化规则文件失败: ${(err as Error).message}`, `Failed to initialize rule files: ${(err as Error).message}`));
+    }
+  };
+
+  const handleCreateRuleFromCsv = async () => {
+    if (!detection || !mapping) return;
+    const rawName = newRuleFileName.trim() || suggestRuleFileName(fileName, detection.preset);
+    const providerKey = rawName
+      .replace(/\.(yaml|yml)$/i, "")
+      .replace(/[^a-zA-Z0-9_-]+/g, "_")
+      .toLowerCase() || "custom";
+    const colHints: DegColumnMappingHints = {};
+    const headerAt = (idx: number) =>
+      idx >= 0 && idx < detection.headers.length ? detection.headers[idx].trim() : "";
+    if (rememberHeaders) {
+      if (headerAt(mapping.dateCol)) colHints.date = headerAt(mapping.dateCol);
+      if (headerAt(mapping.payeeCol)) colHints.payee = headerAt(mapping.payeeCol);
+      if (headerAt(mapping.narrationCol)) colHints.narration = headerAt(mapping.narrationCol);
+      if (headerAt(mapping.amountCol)) colHints.amount = headerAt(mapping.amountCol);
+      if (headerAt(mapping.directionCol)) colHints.direction = headerAt(mapping.directionCol);
+      if (headerAt(mapping.methodCol)) colHints.method = headerAt(mapping.methodCol);
+      if (headerAt(mapping.orderIdCol)) colHints.orderId = headerAt(mapping.orderIdCol);
+      if (headerAt(mapping.categoryCol)) colHints.category = headerAt(mapping.categoryCol);
+      if (headerAt(mapping.statusCol)) colHints.status = headerAt(mapping.statusCol);
+    }
+    const distinctiveHeaders = rememberHeaders
+      ? detection.headers.map((h) => h.trim()).filter(Boolean).slice(0, 4)
+      : [];
+    const content = buildRuleFileYaml({
+      provider: providerKey,
+      defaultMinusAccount: defaultPayment,
+      defaultPlusAccount: defaultExpense,
+      defaultCurrency: ccy,
+      title: ledger.config.name || "MY_LEDGER",
+      matchHeaders: distinctiveHeaders,
+      matchFilename: providerKey !== "custom" ? providerKey : undefined,
+      columnMapping: rememberHeaders ? colHints : undefined,
+      rules: [],
+    });
+    try {
+      const created = await onCreateRuleFile(rawName, content);
+      setRuleFiles(created.files);
+      setShowNewRuleForm(false);
+      await loadRuleFile(created.path, { status: "manual", silent: true });
+    } catch (err) {
+      new Notice(bi(`创建规则文件失败: ${(err as Error).message}`, `Failed to create rule file: ${(err as Error).message}`));
     }
   };
 
@@ -445,17 +616,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
       new Notice(bi("请至少指定「日期」和「金额」列", "Please map at least Date and Amount columns"));
       return;
     }
-    const rows = buildImportPreview(detection.dataRows, mapping, {
-      currency: ccy,
-      defaultPaymentAccount: defaultPayment,
-      defaultExpenseAccount: defaultExpense,
-      defaultIncomeAccount: defaultIncome,
-      categoryRules: catRules,
-      accountMaps: accMaps,
-      existingTransactions: ledger.rawTransactions,
-      degConfig,
-    });
-    setPreviewRows(rows);
+    setPreviewRows(computePreviewRows(degConfig, defaultPayment, defaultExpense));
     setStep(3);
   };
 
@@ -578,6 +739,29 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                 {detection.headers.slice(0, 6).join(" / ")}
                 {detection.headers.length > 6 ? " …" : ""}
               </div>
+              <div className="bcs-rule-row" style={{ marginTop: 8 }}>
+                <span className="bcs-badge bcs-badge-muted">
+                  {getRuleMatchLabel()}
+                </span>
+                {ruleFiles.length > 0 && (
+                  <select
+                    className="bcs-select"
+                    value={selectedRuleFile}
+                    onChange={(e) =>
+                      void loadRuleFile(e.target.value, {
+                        status: e.target.value ? "manual" : "none",
+                      })
+                    }
+                  >
+                    <option value="">{bi("（不使用 YAML 规则）", "(No YAML rule file)")}</option>
+                    {ruleFiles.map((p) => (
+                      <option key={p} value={p}>
+                        {p}
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
             </div>
           )}
 
@@ -611,22 +795,80 @@ const ImportCsvContent: React.FC<ContentProps> = ({
           <div className="bcs-card">
             <div className="bcs-card-header">
               <h3>{bi("当前账本规则文件 (double-entry-generator YAML)", "Rule file (double-entry-generator YAML)")}</h3>
-              {selectedRuleFile && (
+              <div className="bcs-btn-group">
                 <button
                   type="button"
-                  className="bcs-btn-link"
-                  onClick={() => onOpenRuleFile(selectedRuleFile)}
+                  className="bcs-btn"
+                  onClick={() => {
+                    setNewRuleFileName(
+                      newRuleFileName || suggestRuleFileName(fileName, detection.preset)
+                    );
+                    setShowNewRuleForm((v) => !v);
+                  }}
                 >
-                  {bi("打开规则文件", "Open YAML")}
+                  {bi("+ 新建规则", "+ New Rule")}
                 </button>
-              )}
+                {selectedRuleFile && (
+                  <button
+                    type="button"
+                    className="bcs-btn-link"
+                    onClick={() => onOpenRuleFile(selectedRuleFile)}
+                  >
+                    {bi("打开规则文件", "Open YAML")}
+                  </button>
+                )}
+              </div>
             </div>
+            {showNewRuleForm && (
+              <div className="bcs-inline-form" style={{ marginBottom: 10 }}>
+                <div className="bcs-form-row">
+                  <label>
+                    {bi("规则文件名", "Rule file name")}
+                    <input
+                      className="bcs-input"
+                      type="text"
+                      value={newRuleFileName}
+                      placeholder="e.g. cmb.yaml"
+                      onChange={(e) => setNewRuleFileName(e.target.value)}
+                    />
+                  </label>
+                  <label style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                    <input
+                      type="checkbox"
+                      checked={rememberHeaders}
+                      onChange={(e) => setRememberHeaders(e.target.checked)}
+                    />
+                    {bi("记住当前 CSV 表头与列映射（下次自动识别）", "Save CSV headers & column mapping for auto-match")}
+                  </label>
+                </div>
+                <div className="bcs-btn-group">
+                  <button
+                    type="button"
+                    className="bcs-btn bcs-btn-primary"
+                    onClick={() => void handleCreateRuleFromCsv()}
+                  >
+                    {bi("创建并使用", "Create & Use")}
+                  </button>
+                  <button
+                    type="button"
+                    className="bcs-btn"
+                    onClick={() => setShowNewRuleForm(false)}
+                  >
+                    {bi("取消", "Cancel")}
+                  </button>
+                </div>
+              </div>
+            )}
             {ruleFiles.length > 0 ? (
               <div className="bcs-rule-row">
                 <select
                   className="bcs-select"
                   value={selectedRuleFile}
-                  onChange={(e) => void loadRuleFile(e.target.value)}
+                  onChange={(e) =>
+                    void loadRuleFile(e.target.value, {
+                      status: e.target.value ? "manual" : "none",
+                    })
+                  }
                 >
                   <option value="">{bi("（不使用 YAML 规则文件）", "(No YAML rule file)")}</option>
                   {ruleFiles.map((p) => (
@@ -637,11 +879,11 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                 </select>
                 <span className="bcs-muted">
                   {degConfig
-                    ? bi(
-                        `已加载 ${degConfig.rules.length} 条规则（修改下方映射将自动追加到该文件）`,
-                        `Loaded ${degConfig.rules.length} rules (changes below append automatically)`
-                      )
-                    : bi("未启用 YAML 规则，将使用插件内规则", "Using built-in plugin rules")}
+                    ? `${getRuleMatchLabel()} · ${bi(
+                        `已加载 ${degConfig.rules.length} 条规则`,
+                        `${degConfig.rules.length} rules`
+                      )}`
+                    : getRuleMatchLabel()}
                 </span>
               </div>
             ) : (
@@ -954,6 +1196,29 @@ const ImportCsvContent: React.FC<ContentProps> = ({
 
       {step === 3 && (
         <div className="bcs-onboard-body">
+          {ruleFiles.length > 0 && (
+            <div className="bcs-rule-row" style={{ marginBottom: 8 }}>
+              <span className="bcs-muted">{bi("切换规则实时重算：", "Switch rule (re-evaluates):")}</span>
+              <select
+                className="bcs-select"
+                value={selectedRuleFile}
+                onChange={(e) =>
+                  void loadRuleFile(e.target.value, {
+                    status: e.target.value ? "manual" : "none",
+                    silent: true,
+                    recomputePreview: true,
+                  })
+                }
+              >
+                <option value="">{bi("（不使用 YAML 规则）", "(No YAML rule file)")}</option>
+                {ruleFiles.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div className="bcs-import-summary">
             <div className="bcs-btn-group">
               <button

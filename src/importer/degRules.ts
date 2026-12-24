@@ -19,12 +19,27 @@ export interface DegRule {
   lineEnd?: number;
 }
 
+export interface DegColumnMappingHints {
+  date?: string;
+  payee?: string;
+  narration?: string;
+  amount?: string;
+  direction?: string;
+  method?: string;
+  orderId?: string;
+  category?: string;
+  status?: string;
+}
+
 export interface DegConfig {
   defaultMinusAccount?: string;
   defaultPlusAccount?: string;
   defaultCurrency?: string;
   title?: string;
-  provider?: "alipay" | "wechat" | "generic";
+  provider?: string;
+  matchHeaders?: string[];
+  matchFilename?: string;
+  columnMapping?: DegColumnMappingHints;
   rules: DegRule[];
 }
 
@@ -146,12 +161,31 @@ export function parseDegYaml(yamlText: string): DegConfig {
   };
 
   let inRules = false;
+  let inMatchHeaders = false;
+  let inColumnMapping = false;
   let currentRule: DegRule | null = null;
 
   const flushRule = () => {
     if (currentRule) {
       config.rules.push(currentRule);
       currentRule = null;
+    }
+  };
+
+  const assignColumnHint = (key: string, val: string) => {
+    if (!config.columnMapping) config.columnMapping = {};
+    switch (key) {
+      case "date":
+      case "payee":
+      case "narration":
+      case "amount":
+      case "direction":
+      case "method":
+      case "orderId":
+      case "category":
+      case "status":
+        if (val) config.columnMapping[key] = val;
+        break;
     }
   };
 
@@ -168,18 +202,34 @@ export function parseDegYaml(yamlText: string): DegConfig {
     if (indent === 0) {
       flushRule();
       inRules = false;
+      inMatchHeaders = false;
+      inColumnMapping = false;
 
       const colonIdx = trimmed.indexOf(":");
       if (colonIdx === -1) continue;
       const key = trimmed.slice(0, colonIdx).trim();
-      const val = unquoteYaml(trimmed.slice(colonIdx + 1));
+      const rawAfter = trimmed.slice(colonIdx + 1).trim();
+      const val = unquoteYaml(rawAfter);
 
-      if (key === "alipay") {
-        config.provider = "alipay";
-      } else if (key === "wechat") {
-        config.provider = "wechat";
-      } else if (key === "rules") {
+      if (key === "rules") {
         inRules = true;
+      } else if (key === "matchHeaders") {
+        if (rawAfter) {
+          config.matchHeaders = val
+            .split(/[,，]+/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+        } else {
+          config.matchHeaders = [];
+          inMatchHeaders = true;
+        }
+      } else if (key === "matchFilename") {
+        config.matchFilename = val;
+      } else if (key === "provider") {
+        config.provider = val || "generic";
+      } else if (key === "columnMapping") {
+        inColumnMapping = true;
+        config.columnMapping = config.columnMapping ?? {};
       } else if (key === "defaultMinusAccount") {
         config.defaultMinusAccount = val;
       } else if (key === "defaultPlusAccount") {
@@ -188,6 +238,32 @@ export function parseDegYaml(yamlText: string): DegConfig {
         config.defaultCurrency = val;
       } else if (key === "title") {
         config.title = val;
+      } else if (!rawAfter) {
+        // Any top-level provider section (e.g. alipay:, wechat:, cmb:, chase:)
+        if (!config.provider || config.provider === "generic") {
+          config.provider = key;
+        }
+      }
+      continue;
+    }
+
+    if (inMatchHeaders) {
+      if (trimmed.startsWith("-")) {
+        const item = unquoteYaml(trimmed.slice(1).trim());
+        if (item) {
+          if (!config.matchHeaders) config.matchHeaders = [];
+          config.matchHeaders.push(item);
+        }
+      }
+      continue;
+    }
+
+    if (inColumnMapping) {
+      const colonIdx = trimmed.indexOf(":");
+      if (colonIdx !== -1) {
+        const key = trimmed.slice(0, colonIdx).trim();
+        const val = unquoteYaml(trimmed.slice(colonIdx + 1).trim());
+        assignColumnHint(key, val);
       }
       continue;
     }
@@ -457,4 +533,302 @@ export function removeDegRuleFromYaml(
     lines.splice(idx, 1);
   }
   return lines.join(eol);
+}
+
+export interface RuleTemplatePreset {
+  id: string;
+  fileName: string;
+  labelZh: string;
+  labelEn: string;
+  matchHeaders: string[];
+  matchFilename: string;
+  sampleRules: DegRule[];
+}
+
+export function getRuleTemplatePresets(): RuleTemplatePreset[] {
+  return [
+    {
+      id: "alipay",
+      fileName: "alipay.yaml",
+      labelZh: "支付宝账单 (Alipay)",
+      labelEn: "Alipay CSV",
+      matchHeaders: ["交易时间", "商品说明", "收/付款方式"],
+      matchFilename: "alipay|支付宝",
+      sampleRules: [
+        { type: "收入", targetAccount: "Income:Other", methodAccount: "Assets:Wallet:Digital" },
+        { category: "餐饮美食", targetAccount: "Expenses:Food" },
+        { category: "交通出行", targetAccount: "Expenses:Transport" },
+        { category: "日用百货", targetAccount: "Expenses:DailyGoods" },
+        { category: "投资理财", ignore: true },
+      ],
+    },
+    {
+      id: "wechat",
+      fileName: "wechat.yaml",
+      labelZh: "微信支付账单 (WeChat Pay)",
+      labelEn: "WeChat Pay CSV",
+      matchHeaders: ["交易时间", "交易对方", "金额(元)"],
+      matchFilename: "wechat|微信",
+      sampleRules: [
+        { type: "收入", targetAccount: "Income:Other", methodAccount: "Assets:Wallet:Digital" },
+        { method: "零钱", methodAccount: "Assets:Wallet:Digital" },
+      ],
+    },
+    {
+      id: "cmb",
+      fileName: "cmb.yaml",
+      labelZh: "招商银行 (CMB)",
+      labelEn: "China Merchants Bank (CMB)",
+      matchHeaders: ["交易日期", "交易金额", "联机余额"],
+      matchFilename: "cmb|招商|招行",
+      sampleRules: [{ type: "收入", targetAccount: "Income:Salary" }],
+    },
+    {
+      id: "icbc",
+      fileName: "icbc.yaml",
+      labelZh: "工商银行 (ICBC)",
+      labelEn: "ICBC",
+      matchHeaders: ["交易日期", "摘要", "交易场所"],
+      matchFilename: "icbc|工商|工行",
+      sampleRules: [{ type: "收入", targetAccount: "Income:Salary" }],
+    },
+    {
+      id: "ccb",
+      fileName: "ccb.yaml",
+      labelZh: "建设银行 (CCB)",
+      labelEn: "CCB",
+      matchHeaders: ["记账日", "交易日期", "发生额"],
+      matchFilename: "ccb|建设|建行",
+      sampleRules: [{ type: "收入", targetAccount: "Income:Salary" }],
+    },
+    {
+      id: "boc",
+      fileName: "boc.yaml",
+      labelZh: "中国银行 (BOC)",
+      labelEn: "Bank of China (BOC)",
+      matchHeaders: ["交易日期", "业务摘要", "对方账户名"],
+      matchFilename: "boc|中国银行|中行",
+      sampleRules: [{ type: "收入", targetAccount: "Income:Salary" }],
+    },
+    {
+      id: "jd",
+      fileName: "jd.yaml",
+      labelZh: "京东金融 (JD)",
+      labelEn: "JD Finance",
+      matchHeaders: ["交易时间", "商户名称", "交易说明"],
+      matchFilename: "jd|京东",
+      sampleRules: [{ category: "数码电器", targetAccount: "Expenses:Digital" }],
+    },
+    {
+      id: "chase",
+      fileName: "chase.yaml",
+      labelZh: "Chase 银行 / 信用卡",
+      labelEn: "Chase Bank / Credit Card",
+      matchHeaders: ["Transaction Date", "Post Date", "Description", "Amount"],
+      matchFilename: "chase",
+      sampleRules: [
+        { category: "Food & Drink", targetAccount: "Expenses:Food" },
+        { category: "Groceries", targetAccount: "Expenses:DailyGoods" },
+        { category: "Travel", targetAccount: "Expenses:Travel" },
+      ],
+    },
+    {
+      id: "amex",
+      fileName: "amex.yaml",
+      labelZh: "American Express (Amex)",
+      labelEn: "American Express (Amex)",
+      matchHeaders: ["Date", "Description", "Amount"],
+      matchFilename: "amex|american.?express",
+      sampleRules: [
+        { peer: "Uber", targetAccount: "Expenses:Transport" },
+        { peer: "Starbucks", targetAccount: "Expenses:Food" },
+      ],
+    },
+    {
+      id: "paypal",
+      fileName: "paypal.yaml",
+      labelZh: "PayPal",
+      labelEn: "PayPal",
+      matchHeaders: ["Date", "Name", "Gross", "Currency"],
+      matchFilename: "paypal",
+      sampleRules: [{ type: "Payment", targetAccount: "Expenses:Uncategorized" }],
+    },
+    {
+      id: "apple_card",
+      fileName: "apple_card.yaml",
+      labelZh: "Apple Card",
+      labelEn: "Apple Card",
+      matchHeaders: ["Transaction Date", "Clearing Date", "Merchant", "Amount (USD)"],
+      matchFilename: "apple.?card",
+      sampleRules: [
+        { category: "Grocery", targetAccount: "Expenses:DailyGoods" },
+        { category: "Restaurants", targetAccount: "Expenses:Food" },
+      ],
+    },
+    {
+      id: "wise",
+      fileName: "wise.yaml",
+      labelZh: "Wise",
+      labelEn: "Wise",
+      matchHeaders: ["TransferWise ID", "Date", "Amount", "Currency"],
+      matchFilename: "wise|transferwise",
+      sampleRules: [],
+    },
+    {
+      id: "custom",
+      fileName: "custom.yaml",
+      labelZh: "自定义平台（空白模板）",
+      labelEn: "Custom Platform (Blank)",
+      matchHeaders: [],
+      matchFilename: "",
+      sampleRules: [],
+    },
+  ];
+}
+
+export interface BuildRuleFileOptions {
+  provider: string;
+  defaultMinusAccount: string;
+  defaultPlusAccount: string;
+  defaultCurrency: string;
+  title?: string;
+  matchHeaders?: string[];
+  matchFilename?: string;
+  columnMapping?: DegColumnMappingHints;
+  rules?: DegRule[];
+}
+
+export function buildRuleFileYaml(opts: BuildRuleFileOptions): string {
+  const providerKey =
+    (opts.provider || "custom").trim().replace(/[^a-zA-Z0-9_-]/g, "_") ||
+    "custom";
+  const lines: string[] = [
+    `defaultMinusAccount: ${opts.defaultMinusAccount || "Assets:Wallet:Digital"}`,
+    `defaultPlusAccount: ${opts.defaultPlusAccount || "Expenses:Uncategorized"}`,
+    `defaultCurrency: ${opts.defaultCurrency || "USD"}`,
+    `title: ${opts.title || "MY_LEDGER"}`,
+  ];
+
+  const headers = (opts.matchHeaders ?? [])
+    .map((h) => h.trim())
+    .filter(Boolean);
+  if (headers.length > 0) {
+    lines.push(`matchHeaders: "${headers.join(", ")}"`);
+  }
+  if (opts.matchFilename && opts.matchFilename.trim()) {
+    lines.push(`matchFilename: "${opts.matchFilename.trim()}"`);
+  }
+
+  if (opts.columnMapping) {
+    const entries = Object.entries(opts.columnMapping).filter(
+      ([, v]) => typeof v === "string" && v.trim() !== ""
+    );
+    if (entries.length > 0) {
+      lines.push("columnMapping:");
+      for (const [k, v] of entries) {
+        lines.push(`  ${k}: "${(v as string).trim()}"`);
+      }
+    }
+  }
+
+  lines.push(`${providerKey}:`);
+  lines.push("  rules:");
+  const rules = opts.rules ?? [];
+  for (const r of rules) {
+    const block = formatDegRuleBlock(r, "    ", "\n");
+    if (block) {
+      lines.push(block);
+    }
+  }
+  lines.push("");
+  return lines.join("\n");
+}
+
+export interface RuleFileMatch {
+  path: string;
+  reason: "headers" | "preset" | "filename";
+  score: number;
+}
+
+export function matchBestRuleFile(
+  candidates: Array<{ path: string; config: DegConfig }>,
+  ctx: { fileName: string; headers: string[]; detectedPreset: string }
+): RuleFileMatch | null {
+  const lowerHeaders = ctx.headers
+    .map((h) => h.trim().toLowerCase())
+    .filter(Boolean);
+  const baseCsvName = ctx.fileName.replace(/\\/g, "/").split("/").pop() ?? "";
+  const lowerCsvName = baseCsvName.toLowerCase();
+
+  let best: RuleFileMatch | null = null;
+  const consider = (match: RuleFileMatch) => {
+    if (!best || match.score > best.score) {
+      best = match;
+    }
+  };
+
+  for (const { path, config } of candidates) {
+    const fileBase = (path.replace(/\\/g, "/").split("/").pop() ?? "")
+      .replace(/^config_/i, "")
+      .replace(/\.(yaml|yml)$/i, "")
+      .toLowerCase();
+
+    // 1. matchHeaders (highest priority)
+    const mh = (config.matchHeaders ?? [])
+      .map((h) => h.trim().toLowerCase())
+      .filter(Boolean);
+    if (mh.length > 0 && lowerHeaders.length > 0) {
+      const matched = mh.filter((token) =>
+        lowerHeaders.some((hdr) => hdr.includes(token))
+      ).length;
+      if (matched >= Math.min(2, mh.length)) {
+        consider({ path, reason: "headers", score: 100 + matched * 10 });
+        continue;
+      }
+    }
+
+    // 2. Built-in detectedPreset (wechat / alipay)
+    if (ctx.detectedPreset && ctx.detectedPreset !== "custom") {
+      const presetLower = ctx.detectedPreset.toLowerCase();
+      if (
+        (config.provider && config.provider.toLowerCase() === presetLower) ||
+        fileBase.includes(presetLower)
+      ) {
+        consider({ path, reason: "preset", score: 80 });
+        continue;
+      }
+    }
+
+    // 3. Explicit matchFilename pattern
+    if (config.matchFilename && config.matchFilename.trim() && lowerCsvName) {
+      const parts = config.matchFilename
+        .split("|")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const hit = parts.some((pat) => {
+        try {
+          return new RegExp(pat, "i").test(lowerCsvName);
+        } catch {
+          return lowerCsvName.includes(pat.toLowerCase());
+        }
+      });
+      if (hit) {
+        consider({ path, reason: "filename", score: 65 });
+        continue;
+      }
+    }
+
+    // 4. Rule file basename matches CSV filename (skip generic "custom")
+    if (
+      fileBase.length >= 2 &&
+      fileBase !== "custom" &&
+      fileBase !== "generic" &&
+      lowerCsvName &&
+      lowerCsvName.includes(fileBase)
+    ) {
+      consider({ path, reason: "filename", score: 50 });
+    }
+  }
+
+  return best;
 }

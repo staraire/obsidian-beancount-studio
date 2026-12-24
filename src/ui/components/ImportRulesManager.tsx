@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import type { LedgerData } from "../../types";
 import {
   appendDegRuleToYaml,
+  buildRuleFileYaml,
+  getRuleTemplatePresets,
   parseDegYaml,
   removeDegRuleFromYaml,
   updateDegRuleInYaml,
@@ -10,7 +12,7 @@ import {
 } from "../../importer/degRules";
 import { getAccountLabel } from "../../analytics/metrics";
 import { AccountSearchInput } from "./AccountSearchInput";
-import { bi } from "../../i18n";
+import { bi, fallbackCurrency, isZh } from "../../i18n";
 
 interface ImportRulesManagerProps {
   ledger: LedgerData;
@@ -20,6 +22,10 @@ interface ImportRulesManagerProps {
   onSaveRuleFile: (yamlPath: string, content: string) => Promise<void>;
   onOpenRuleFile: (yamlPath: string) => void;
   onInitRuleFiles: () => Promise<string[]>;
+  onCreateRuleFile: (
+    fileName: string,
+    content: string
+  ) => Promise<{ path: string; files: string[] }>;
 }
 
 function ruleBadges(rule: DegRule): Array<{ label: string; ignore?: boolean }> {
@@ -67,6 +73,7 @@ export const ImportRulesManager: React.FC<ImportRulesManagerProps> = ({
   onSaveRuleFile,
   onOpenRuleFile,
   onInitRuleFiles,
+  onCreateRuleFile,
 }) => {
   const [files, setFiles] = useState<string[]>(initialRuleFiles);
   const [selectedFile, setSelectedFile] = useState<string>(
@@ -89,6 +96,15 @@ export const ImportRulesManager: React.FC<ImportRulesManagerProps> = ({
   const [newKw, setNewKw] = useState("");
   const [newKwAcct, setNewKwAcct] = useState("");
   const [newKwIgnore, setNewKwIgnore] = useState(false);
+
+  // Create new rule file form
+  const presets = useMemo(() => getRuleTemplatePresets(), []);
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [createPresetId, setCreatePresetId] = useState("custom");
+  const [createFileName, setCreateFileName] = useState("custom.yaml");
+  const [createPaymentAcct, setCreatePaymentAcct] = useState("");
+  const [createExpenseAcct, setCreateExpenseAcct] = useState("");
+  const [createError, setCreateError] = useState("");
 
   const allAccounts = useMemo(
     () =>
@@ -175,6 +191,130 @@ export const ImportRulesManager: React.FC<ImportRulesManagerProps> = ({
       setBusy(false);
     }
   };
+
+  const handleSelectPreset = (id: string) => {
+    setCreatePresetId(id);
+    setCreateError("");
+    const preset = presets.find((p) => p.id === id);
+    if (preset) {
+      setCreateFileName(preset.fileName);
+    }
+  };
+
+  const handleCreateRuleFile = async () => {
+    const preset = presets.find((p) => p.id === createPresetId) ?? presets[presets.length - 1];
+    const targetName = createFileName.trim() || preset.fileName;
+    const providerKey = targetName
+      .replace(/\.(yaml|yml)$/i, "")
+      .replace(/[^a-zA-Z0-9_-]+/g, "_")
+      .toLowerCase() || preset.id;
+    const yaml = buildRuleFileYaml({
+      provider: providerKey,
+      defaultMinusAccount:
+        createPaymentAcct.trim() || paymentAccounts[0]?.name || "Assets:Wallet:Digital",
+      defaultPlusAccount:
+        createExpenseAcct.trim() || targetAccounts[0]?.name || "Expenses:Uncategorized",
+      defaultCurrency: ledger.operatingCurrency || fallbackCurrency(),
+      title: ledger.config.name || "MY_LEDGER",
+      matchHeaders: preset.matchHeaders,
+      matchFilename: preset.matchFilename || undefined,
+      rules: preset.sampleRules,
+    });
+    setBusy(true);
+    setCreateError("");
+    try {
+      const res = await onCreateRuleFile(targetName, yaml);
+      setFiles(res.files);
+      setSelectedFile(res.path);
+      setShowCreateForm(false);
+    } catch (err) {
+      setCreateError((err as Error).message || String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const renderCreateCard = () =>
+    showCreateForm ? (
+      <div className="bcs-card" style={{ marginBottom: 12 }}>
+        <div className="bcs-card-header">
+          <h3>{bi("新建导入规则文件", "Create New Import Rule File")}</h3>
+        </div>
+        <div className="bcs-inline-form">
+          <div className="bcs-form-row">
+            <label>
+              {bi("平台预设", "Platform preset")}
+              <select
+                className="bcs-select"
+                value={createPresetId}
+                onChange={(e) => handleSelectPreset(e.target.value)}
+              >
+                {presets.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {isZh() ? p.labelZh : p.labelEn}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {bi("文件名", "File name")}
+              <input
+                className="bcs-input"
+                type="text"
+                value={createFileName}
+                placeholder="e.g. cmb.yaml"
+                onChange={(e) => setCreateFileName(e.target.value)}
+              />
+            </label>
+          </div>
+          <div className="bcs-form-row">
+            <label>
+              {bi("默认支付账户", "Default payment account")}
+              <AccountSearchInput
+                value={createPaymentAcct || paymentAccounts[0]?.name || ""}
+                onChange={setCreatePaymentAcct}
+                accounts={paymentAccounts}
+                accountAliases={accountAliases}
+                placeholder="Assets:Bank:..."
+              />
+            </label>
+            <label>
+              {bi("默认分类账户", "Default expense account")}
+              <AccountSearchInput
+                value={createExpenseAcct || targetAccounts[0]?.name || ""}
+                onChange={setCreateExpenseAcct}
+                accounts={targetAccounts}
+                accountAliases={accountAliases}
+                placeholder="Expenses:Uncategorized"
+              />
+            </label>
+          </div>
+          {createError && (
+            <div className="bcs-validation-error">{createError}</div>
+          )}
+          <div className="bcs-btn-group">
+            <button
+              type="button"
+              className="bcs-btn bcs-btn-primary"
+              disabled={busy || !createFileName.trim()}
+              onClick={() => void handleCreateRuleFile()}
+            >
+              {bi("创建规则文件", "Create Rule File")}
+            </button>
+            <button
+              type="button"
+              className="bcs-btn"
+              onClick={() => {
+                setShowCreateForm(false);
+                setCreateError("");
+              }}
+            >
+              {bi("取消", "Cancel")}
+            </button>
+          </div>
+        </div>
+      </div>
+    ) : null;
 
   const handleAddMethodRule = async () => {
     const kw = newMethodKw.trim();
@@ -266,21 +406,34 @@ export const ImportRulesManager: React.FC<ImportRulesManagerProps> = ({
 
   if (files.length === 0) {
     return (
-      <div className="bcs-card">
-        <div className="bcs-empty">
-          <div style={{ marginBottom: 10 }}>
-            {bi("当前账本尚未找到导入映射规则文件（", "No import rule files found (")}
-            <code>imports/rules/*.yaml</code>
-            {bi("）", ")")}
+      <div className="bcs-rules-manager">
+        {renderCreateCard()}
+        <div className="bcs-card">
+          <div className="bcs-empty">
+            <div style={{ marginBottom: 10 }}>
+              {bi("当前账本尚未找到导入映射规则文件（", "No import rule files found (")}
+              <code>imports/rules/*.yaml</code>
+              {bi("）", ")")}
+            </div>
+            <div className="bcs-btn-group" style={{ justifyContent: "center" }}>
+              <button
+                type="button"
+                className="bcs-btn bcs-btn-primary"
+                disabled={busy}
+                onClick={() => void handleInit()}
+              >
+                {bi("一键初始化 imports/rules/", "Initialize imports/rules/")}
+              </button>
+              <button
+                type="button"
+                className="bcs-btn"
+                disabled={busy}
+                onClick={() => setShowCreateForm((v) => !v)}
+              >
+                {bi("+ 新建规则文件", "+ New Rule File")}
+              </button>
+            </div>
           </div>
-          <button
-            type="button"
-            className="bcs-btn bcs-btn-primary"
-            disabled={busy}
-            onClick={() => void handleInit()}
-          >
-            {bi("一键初始化 imports/rules/", "Initialize imports/rules/")}
-          </button>
         </div>
       </div>
     );
@@ -309,6 +462,14 @@ export const ImportRulesManager: React.FC<ImportRulesManagerProps> = ({
         />
         <button
           type="button"
+          className="bcs-btn bcs-btn-primary"
+          disabled={busy}
+          onClick={() => setShowCreateForm((v) => !v)}
+        >
+          {bi("+ 新建规则文件", "+ New Rule File")}
+        </button>
+        <button
+          type="button"
           className="bcs-btn"
           disabled={loading || busy}
           onClick={() => void loadSelected(selectedFile)}
@@ -323,6 +484,7 @@ export const ImportRulesManager: React.FC<ImportRulesManagerProps> = ({
           {bi("打开 YAML 原文", "Open YAML")}
         </button>
       </div>
+      {renderCreateCard()}
 
       {loading ? (
         <div className="bcs-empty">{bi("正在读取规则文件…", "Loading rule file…")}</div>

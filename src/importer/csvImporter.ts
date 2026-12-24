@@ -4,7 +4,11 @@ import type {
   Transaction,
   TransactionDraft,
 } from "../types";
-import { applyDegRules, type DegConfig } from "./degRules";
+import {
+  applyDegRules,
+  type DegColumnMappingHints,
+  type DegConfig,
+} from "./degRules";
 import { bi, fallbackCurrency } from "../i18n";
 
 export type CsvPresetId = "wechat" | "alipay" | "custom";
@@ -227,11 +231,25 @@ export function detectCsvPresetAndHeader(rows: string[][]): CsvDetectionResult {
     };
   } else {
     mapping = {
-      dateCol: findCol(headers, [/交易时间/, /日期/, /时间/, /^date$/i]),
+      dateCol: findCol(headers, [
+        /交易时间/,
+        /日期/,
+        /时间/,
+        /^transaction\s*date$/i,
+        /^date$/i,
+        /\bdate\b/i,
+      ]),
       payeeCol: findCol(headers, [/交易对方/, /商户/, /对方/, /payee/i, /merchant/i]),
       narrationCol: findCol(headers, [/商品/, /说明/, /摘要/, /备注/, /desc/i, /narration/i, /memo/i]),
       amountCol: findCol(headers, [/金额/, /amount/i]),
-      directionCol: findCol(headers, [/收\/支/, /方向/, /类型/, /direction/i]),
+      directionCol: findCol(headers, [
+        /收\/支/,
+        /方向/,
+        /类型/,
+        /direction/i,
+        /^type$/i,
+        /\btype\b/i,
+      ]),
       methodCol: findCol(headers, [/支付方式/, /付款方式/, /账户/, /method/i, /account/i]),
       orderIdCol: findCol(headers, [/单号/, /流水号/, /order/i, /id$/i]),
       categoryCol: findCol(headers, [/分类/, /category/i]),
@@ -242,11 +260,64 @@ export function detectCsvPresetAndHeader(rows: string[][]): CsvDetectionResult {
   return { preset, headerRowIndex, headers, dataRows, mapping };
 }
 
+export function applyColumnMappingHints(
+  headers: string[],
+  base: CsvColumnMapping,
+  hints?: DegColumnMappingHints
+): CsvColumnMapping {
+  if (!hints) return base;
+  const next: CsvColumnMapping = { ...base };
+  const findHint = (name?: string): number => {
+    if (!name || !name.trim()) return -1;
+    const target = name.trim().toLowerCase();
+    const exact = headers.findIndex((h) => h.trim().toLowerCase() === target);
+    if (exact !== -1) return exact;
+    return headers.findIndex((h) => h.trim().toLowerCase().includes(target));
+  };
+  const keys: Array<[keyof DegColumnMappingHints, keyof CsvColumnMapping]> = [
+    ["date", "dateCol"],
+    ["payee", "payeeCol"],
+    ["narration", "narrationCol"],
+    ["amount", "amountCol"],
+    ["direction", "directionCol"],
+    ["method", "methodCol"],
+    ["orderId", "orderIdCol"],
+    ["category", "categoryCol"],
+    ["status", "statusCol"],
+  ];
+  for (const [hintKey, mapKey] of keys) {
+    const idx = findHint(hints[hintKey]);
+    if (idx !== -1) next[mapKey] = idx;
+  }
+  return next;
+}
+
 function normalizeDate(raw: string): string {
   const s = raw.trim();
-  const m = /(\d{4})[/年.-](\d{1,2})[/月.-](\d{1,2})/.exec(s);
-  if (!m) return "";
-  return `${m[1]}-${m[2].padStart(2, "0")}-${m[3].padStart(2, "0")}`;
+  const iso = /(\d{4})[/年.-](\d{1,2})[/月.-](\d{1,2})/.exec(s);
+  if (iso) {
+    return `${iso[1]}-${iso[2].padStart(2, "0")}-${iso[3].padStart(2, "0")}`;
+  }
+  const mdy = /\b(\d{1,2})[/-](\d{1,2})[/-](\d{4})\b/.exec(s);
+  if (mdy) {
+    const a = Number(mdy[1]);
+    const b = Number(mdy[2]);
+    if (a >= 1 && a <= 12 && b >= 1 && b <= 31) {
+      return `${mdy[3]}-${String(a).padStart(2, "0")}-${String(b).padStart(2, "0")}`;
+    }
+    if (a > 12 && a <= 31 && b >= 1 && b <= 12) {
+      return `${mdy[3]}-${String(b).padStart(2, "0")}-${String(a).padStart(2, "0")}`;
+    }
+  }
+  const compact = /\b(\d{4})(\d{2})(\d{2})\b/.exec(s);
+  if (compact) {
+    const mo = Number(compact[2]);
+    const day = Number(compact[3]);
+    if (mo >= 1 && mo <= 12 && day >= 1 && day <= 31) {
+      return `${compact[1]}-${compact[2]}-${compact[3]}`;
+    }
+  }
+  return "";
 }
 
 function extractTimeHHMM(raw: string): string {
@@ -256,9 +327,16 @@ function extractTimeHHMM(raw: string): string {
 }
 
 function parseAmount(raw: string): number {
-  const cleaned = raw.replace(/[¥￥$,\s]/g, "");
+  const trimmed = raw.trim();
+  if (!trimmed) return NaN;
+  const isParenNeg = /^\(.*\)$/.test(trimmed);
+  const unwrapped = isParenNeg ? trimmed.slice(1, -1) : trimmed;
+  const cleaned = unwrapped
+    .replace(/(?:HK\$|NT\$|S\$|CNY|USD|EUR|GBP|JPY|HKD|SGD|TWD|RMB)/gi, "")
+    .replace(/[¥￥$€£,\s]/g, "");
   const num = Number(cleaned);
-  return Number.isFinite(num) ? num : NaN;
+  if (!Number.isFinite(num)) return NaN;
+  return isParenNeg ? -Math.abs(num) : num;
 }
 
 function inferDirection(
@@ -266,8 +344,9 @@ function inferDirection(
   signedAmount: number
 ): ImportDirection {
   const d = rawDirection.trim();
-  if (/支出|debit|expense|out/i.test(d)) return "expense";
-  if (/收入|credit|income|in/i.test(d)) return "income";
+  if (/退款|refund|return/i.test(d)) return "refund";
+  if (/支出|debit|expense|out|sale|purchase|charge/i.test(d)) return "expense";
+  if (/收入|credit|income|in|deposit/i.test(d)) return "income";
   if (/不计收支|转账|互转|中性|transfer/i.test(d)) return "transfer";
   if (signedAmount < 0) return "expense";
   if (signedAmount > 0) return "income";
@@ -286,6 +365,15 @@ function cleanText(raw: string): string {
   return s === "/" || s === "-" ? "" : s;
 }
 
+function daysBetweenIso(a: string, b: string): number {
+  const ma = /^(\d{4})-(\d{2})-(\d{2})$/.exec(a.trim());
+  const mb = /^(\d{4})-(\d{2})-(\d{2})$/.exec(b.trim());
+  if (!ma || !mb) return Infinity;
+  const ta = Date.UTC(Number(ma[1]), Number(ma[2]) - 1, Number(ma[3]));
+  const tb = Date.UTC(Number(mb[1]), Number(mb[2]) - 1, Number(mb[3]));
+  return Math.abs(Math.round((ta - tb) / (1000 * 60 * 60 * 24)));
+}
+
 export function buildImportPreview(
   dataRows: string[][],
   mapping: CsvColumnMapping,
@@ -293,17 +381,17 @@ export function buildImportPreview(
 ): ImportPreviewRow[] {
   const existingOrderIds = new Set<string>();
   const existingOrderExpense = new Map<string, string>();
-  const existingFuzzy: Array<{ date: string; amount: number; hay: string }> = [];
+  const existingFuzzy: Array<{ date: string; amount: number; hay: string; orderId?: string }> = [];
 
   for (const tx of options.existingTransactions) {
     if (tx.isSynthetic) continue;
     const exp = tx.postings.find((p) => p.account.startsWith("Expenses:"));
     const inc = tx.postings.find((p) => p.account.startsWith("Income:"));
-    if (tx.meta.orderId) {
-      const oid = tx.meta.orderId.trim();
-      existingOrderIds.add(oid);
+    const orderIdMeta = tx.meta.orderId ? tx.meta.orderId.trim() : undefined;
+    if (orderIdMeta) {
+      existingOrderIds.add(orderIdMeta);
       if (exp) {
-        existingOrderExpense.set(oid, exp.account);
+        existingOrderExpense.set(orderIdMeta, exp.account);
       }
     }
     const primary = exp || inc || tx.postings[0];
@@ -312,6 +400,7 @@ export function buildImportPreview(
         date: tx.date,
         amount: Math.abs(primary.amount),
         hay: `${tx.payee} ${tx.narration}`.toLowerCase(),
+        orderId: orderIdMeta,
       });
     }
   }
@@ -416,19 +505,35 @@ export function buildImportPreview(
       }
     }
 
-    // Deduplication
+    // Deduplication (1-to-1 consumption with ±3-day window for fuzzy matches)
     let duplicateReason: string | undefined;
     if (orderId && existingOrderIds.has(orderId)) {
       duplicateReason = bi("单号已存在", "Order ID exists");
+      const exactFuzzyIdx = existingFuzzy.findIndex((ex) => ex.orderId === orderId);
+      if (exactFuzzyIdx !== -1) {
+        existingFuzzy.splice(exactFuzzyIdx, 1);
+      }
     } else if (payee) {
       const pLower = payee.toLowerCase();
-      const fuzzyHit = existingFuzzy.find(
-        (ex) =>
-          ex.date === date &&
+      let bestIdx = -1;
+      let bestDist = Infinity;
+      for (let i = 0; i < existingFuzzy.length; i++) {
+        const ex = existingFuzzy[i];
+        const hayTrim = ex.hay.trim();
+        if (!hayTrim) continue;
+        const dist = daysBetweenIso(ex.date, date);
+        if (
+          dist <= 3 &&
+          dist < bestDist &&
           Math.abs(ex.amount - absAmt) < 0.01 &&
-          (ex.hay.includes(pLower) || pLower.includes(ex.hay.trim()))
-      );
-      if (fuzzyHit) {
+          (ex.hay.includes(pLower) || pLower.includes(hayTrim))
+        ) {
+          bestIdx = i;
+          bestDist = dist;
+        }
+      }
+      if (bestIdx !== -1) {
+        existingFuzzy.splice(bestIdx, 1);
         duplicateReason = bi("日期/金额/商户相似", "Similar date/amount/payee");
       }
     }
