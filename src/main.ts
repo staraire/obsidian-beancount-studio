@@ -755,6 +755,171 @@ export default class BeancountStudioPlugin extends Plugin {
     }
   }
 
+  async exportPngPosterToLedger(
+    html: string,
+    pngFileName: string,
+    width: number,
+    estimatedHeight: number
+  ): Promise<string> {
+    if (!this.currentLedger) {
+      throw new Error("未加载账本");
+    }
+    const adapter = this.app.vault.adapter;
+    if (!Platform.isDesktopApp || !(adapter instanceof FileSystemAdapter)) {
+      new Notice("移动端暂不支持直接生成 PNG，请使用「导出海报 HTML」");
+      throw new Error("当前平台不支持直接生成 PNG");
+    }
+
+    const rootDir = dirname(
+      normalizeMainFilePath(this.currentLedger.config.mainFile)
+    );
+    const reportsDir = rootDir ? `${rootDir}/reports` : "reports";
+    if (!(await adapter.exists(reportsDir))) {
+      await adapter.mkdir(reportsDir);
+    }
+    const targetPath = `${reportsDir}/${pngFileName}`;
+    const absPngPath = adapter.getFullPath(targetPath);
+
+    const req = (
+      window as unknown as {
+        require?: (name: string) => any;
+      }
+    ).require;
+    if (!req) {
+      throw new Error("无法访问桌面端导出接口");
+    }
+
+    const fs = req("fs") as typeof import("fs");
+    const os = req("os") as typeof import("os");
+    const pathMod = req("path") as typeof import("path");
+    const urlMod = req("url") as typeof import("url");
+    const cp = req("child_process") as typeof import("child_process");
+
+    const tmpHtmlPath = pathMod.join(
+      os.tmpdir(),
+      `bcs-poster-${Date.now()}.html`
+    );
+    fs.writeFileSync(tmpHtmlPath, html, "utf8");
+
+    try {
+      let exported = false;
+
+      // Tier 1: Hidden Electron BrowserWindow with exact scrollHeight measurement
+      try {
+        const electronMod = req("electron");
+        let BrowserWindow = electronMod?.remote?.BrowserWindow;
+        if (!BrowserWindow) {
+          try {
+            BrowserWindow = req("@electron/remote")?.BrowserWindow;
+          } catch {
+            // @electron/remote not present
+          }
+        }
+        if (BrowserWindow) {
+          const win = new BrowserWindow({
+            show: false,
+            width,
+            height: Math.min(Math.max(estimatedHeight, 600), 4000),
+            useContentSize: true,
+            webPreferences: {
+              offscreen: true,
+              zoomFactor: 2,
+            },
+          });
+          try {
+            await win.loadFile(tmpHtmlPath);
+            await new Promise((r) => setTimeout(r, 120));
+            const measured: number = await win.webContents.executeJavaScript(
+              "Math.ceil(document.querySelector('main')?.getBoundingClientRect().height || document.documentElement.scrollHeight)"
+            );
+            const finalH = Math.max(400, Math.min(measured || estimatedHeight, 8000));
+            win.setContentSize(width, finalH);
+            await new Promise((r) => setTimeout(r, 120));
+            const img = await win.webContents.capturePage({
+              x: 0,
+              y: 0,
+              width,
+              height: finalH,
+            });
+            const pngBuffer = img.toPNG();
+            if (pngBuffer && pngBuffer.length > 0) {
+              fs.writeFileSync(absPngPath, pngBuffer);
+              exported = true;
+            }
+          } finally {
+            if (!win.isDestroyed()) win.destroy();
+          }
+        }
+      } catch {
+        // Fallback to headless browser below
+      }
+
+      // Tier 2: Silent headless Edge / Chrome 2x screenshot fallback
+      if (!exported) {
+        const candidates = [
+          "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
+          "C:\\Program Files\\Microsoft\\Edge\\Application\\msedge.exe",
+          "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+          "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+          "/usr/bin/google-chrome",
+          "/usr/bin/chromium",
+          "/usr/bin/chromium-browser",
+        ];
+        const browserPath = candidates.find((p) => fs.existsSync(p));
+        if (!browserPath) {
+          throw new Error(
+            "未检测到 Edge / Chrome，无法直接生成 PNG，请改用「导出海报 HTML」"
+          );
+        }
+        const fileUrl = urlMod.pathToFileURL(tmpHtmlPath).href;
+        const captureH = Math.max(600, Math.min(estimatedHeight + 80, 6000));
+        await new Promise<void>((resolve, reject) => {
+          cp.execFile(
+            browserPath,
+            [
+              "--headless=new",
+              "--disable-gpu",
+              "--hide-scrollbars",
+              "--force-device-scale-factor=2",
+              `--window-size=${width},${captureH}`,
+              "--virtual-time-budget=1500",
+              `--screenshot=${absPngPath}`,
+              fileUrl,
+            ],
+            { windowsHide: true, timeout: 30000 },
+            (err) => {
+              if (err) reject(err);
+              else resolve();
+            }
+          );
+        });
+        exported = true;
+      }
+
+      if (!exported || !fs.existsSync(absPngPath) || fs.statSync(absPngPath).size === 0) {
+        throw new Error("PNG 海报生成失败或为空");
+      }
+
+      new Notice(`已导出高清海报 PNG 至 ${targetPath}`);
+      try {
+        const electronMod = req("electron");
+        if (electronMod?.shell?.openPath) {
+          void electronMod.shell.openPath(absPngPath);
+        }
+      } catch {
+        // Ignore if shell openPath unavailable
+      }
+      return targetPath;
+    } finally {
+      try {
+        if (fs.existsSync(tmpHtmlPath)) fs.unlinkSync(tmpHtmlPath);
+      } catch {
+        // Ignore cleanup failure
+      }
+    }
+  }
+
   openExportReportModal(initialPeriod?: {
     period: PeriodMode;
     selectedYear: number;
@@ -791,6 +956,8 @@ export default class BeancountStudioPlugin extends Plugin {
         this.saveHtmlReportToLedger(html, fileName),
       onExportPdf: (html, pdfFileName) =>
         this.exportPdfReportToLedger(html, pdfFileName),
+      onExportPosterPng: (html, pngFileName, width, estimatedHeight) =>
+        this.exportPngPosterToLedger(html, pngFileName, width, estimatedHeight),
     }).open();
   }
 
