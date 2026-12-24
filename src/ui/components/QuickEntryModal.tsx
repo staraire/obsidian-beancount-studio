@@ -1,7 +1,7 @@
 import { App, Modal, Notice, Setting } from "obsidian";
 import type { LedgerData, NewTransactionDraft } from "../../types";
 import { getAccountLabel } from "../../analytics/metrics";
-import { bi } from "../../i18n";
+import { bi, fallbackCurrency } from "../../i18n";
 
 function todayStr(): string {
   const now = new Date();
@@ -63,7 +63,7 @@ export class QuickEntryModal extends Modal {
       payee: "",
       narration: "",
       amount: 0,
-      currency: ledger.operatingCurrency || "CNY",
+      currency: ledger.operatingCurrency || fallbackCurrency(),
       fromAccount: defaultFrom,
       toAccount: defaultTo,
       categoryNote: "",

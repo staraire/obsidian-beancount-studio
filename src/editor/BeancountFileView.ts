@@ -111,7 +111,8 @@ export class BeancountFileView extends TextFileView {
           override: [
             createBeancountCompletionSource(
               () => this.plugin.currentLedger,
-              () => this.plugin.settings.accountAliases
+              () => this.plugin.settings.accountAliases,
+              () => this.plugin.settings.templates
             ),
           ],
           activateOnTyping: true,
@@ -184,7 +185,16 @@ export class BeancountFileView extends TextFileView {
   }
 
   getViewData(): string {
-    return this.editorView ? this.editorView.state.doc.toString() : "";
+    if (!this.editorView) return "";
+    if (this.plugin.settings.formatOnSave) {
+      this.isSettingData = true;
+      try {
+        formatBeancountCommand(this.editorView);
+      } finally {
+        this.isSettingData = false;
+      }
+    }
+    return this.editorView.state.doc.toString();
   }
 
   setViewData(data: string, _clear: boolean): void {

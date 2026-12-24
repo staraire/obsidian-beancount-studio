@@ -106,7 +106,7 @@ export const FolderPathInput: React.FC<FolderPathInputProps> = ({
         onKeyDown={handleKeyDown}
       />
       {open && candidates.length > 0 && (
-        <div className="bcs-combobox-dropdown">
+        <div className="bcs-combobox-dropdown bcs-folder-dropdown">
           {candidates.map((item, idx) => (
             <div
               key={item.path}
@@ -119,7 +119,7 @@ export const FolderPathInput: React.FC<FolderPathInputProps> = ({
               }}
               onMouseEnter={() => setActiveIndex(idx)}
             >
-              <span className="bcs-folder-item-path">📁 {item.path}</span>
+              <span className="bcs-folder-item-path" title={item.path}>📁 {item.path}</span>
               <span className="bcs-folder-item-tag">
                 {item.isEmpty ? bi("空目录", "Empty") : bi("作为父目录", "Parent folder")}
               </span>

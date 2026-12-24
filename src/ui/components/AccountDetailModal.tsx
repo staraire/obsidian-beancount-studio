@@ -6,7 +6,7 @@ import type { LedgerData, Transaction } from "../../types";
 import { computeAccountDetail } from "../../analytics/metrics";
 import { ChartCanvas } from "./ChartCanvas";
 import { formatMoney, formatShortMoney } from "../format";
-import { bi } from "../../i18n";
+import { bi, fallbackCurrency } from "../../i18n";
 
 interface AccountDetailModalOptions {
   ledger: LedgerData;
@@ -66,7 +66,7 @@ const AccountDetailContent: React.FC<ContentProps> = ({
   onOpenQuickEntry,
   onClose,
 }) => {
-  const currency = ledger.operatingCurrency || "CNY";
+  const currency = ledger.operatingCurrency || fallbackCurrency();
   const detail = useMemo(
     () => computeAccountDetail(ledger, account, accountAliases),
     [ledger, account, accountAliases]

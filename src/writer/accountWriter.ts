@@ -2,6 +2,7 @@ import { dirname, joinPath } from "../parser/beancountParser";
 import type { AccountInfo, AccountKind, UndoEntry } from "../types";
 import type { BeanFileAdapter } from "./beanWriter";
 import { bi } from "../i18n";
+import { withFileLock } from "./fileLock";
 
 export interface NewAccountDraft {
   openDate: string;
@@ -75,23 +76,25 @@ export async function addAccountDirective(
     throw new Error(bi(`开户日期格式必须为 YYYY-MM-DD`, `Open date must be YYYY-MM-DD`));
   }
 
-  const exists = adapter.exists ? await adapter.exists(targetFile) : true;
-  const previousContent = exists ? await adapter.read(targetFile) : "";
-  const eol = previousContent ? detectEol(previousContent) : "\r\n";
+  return withFileLock(targetFile, async () => {
+    const exists = adapter.exists ? await adapter.exists(targetFile) : true;
+    const previousContent = exists ? await adapter.read(targetFile) : "";
+    const eol = previousContent ? detectEol(previousContent) : "\r\n";
 
-  const ccyPart = draft.currency?.trim()
-    ? ` ${draft.currency.trim().toUpperCase()}`
-    : "";
-  const commentPart = draft.displayName?.trim()
-    ? ` ; ${draft.displayName.trim()}`
-    : "";
-  const line = `${draft.openDate.trim()} open ${account}${ccyPart}${commentPart}`;
+    const ccyPart = draft.currency?.trim()
+      ? ` ${draft.currency.trim().toUpperCase()}`
+      : "";
+    const commentPart = draft.displayName?.trim()
+      ? ` ; ${draft.displayName.trim()}`
+      : "";
+    const line = `${draft.openDate.trim()} open ${account}${ccyPart}${commentPart}`;
 
-  const trimmed = previousContent.replace(/(\r?\n)*$/, "");
-  const nextContent = trimmed ? `${trimmed}${eol}${line}${eol}` : `${line}${eol}`;
+    const trimmed = previousContent.replace(/(\r?\n)*$/, "");
+    const nextContent = trimmed ? `${trimmed}${eol}${line}${eol}` : `${line}${eol}`;
 
-  await adapter.write(targetFile, nextContent);
-  return { filePath: targetFile, previousContent };
+    await adapter.write(targetFile, nextContent);
+    return { filePath: targetFile, previousContent };
+  });
 }
 
 export async function updateAccountDisplayName(
@@ -99,65 +102,67 @@ export async function updateAccountDisplayName(
   accountInfo: AccountInfo,
   newDisplayName: string
 ): Promise<UndoEntry> {
-  const previousContent = await adapter.read(accountInfo.filePath);
-  const eol = detectEol(previousContent);
-  const lines = previousContent.split(/\r?\n/);
-  const idx = accountInfo.lineNumber - 1;
+  return withFileLock(accountInfo.filePath, async () => {
+    const previousContent = await adapter.read(accountInfo.filePath);
+    const eol = detectEol(previousContent);
+    const lines = previousContent.split(/\r?\n/);
+    const idx = accountInfo.lineNumber - 1;
 
-  if (idx < 0 || idx >= lines.length) {
-    throw new Error(
-      bi(
-        `行号越界 (${accountInfo.filePath}:${accountInfo.lineNumber})`,
-        `Line out of range (${accountInfo.filePath}:${accountInfo.lineNumber})`
-      )
-    );
-  }
-
-  const openLine = lines[idx];
-  const openRe = new RegExp(
-    `^\\d{4}-\\d{2}-\\d{2}\\s+open\\s+${escapeRegExp(accountInfo.name)}(?=\\s|$)`
-  );
-  if (!openRe.test(openLine.trim())) {
-    throw new Error(
-      bi(
-        `第 ${accountInfo.lineNumber} 行与预期账户 ${accountInfo.name} 不匹配，请先刷新`,
-        `Line ${accountInfo.lineNumber} no longer matches account ${accountInfo.name}. Please refresh.`
-      )
-    );
-  }
-
-  const cleanLabel = newDisplayName.trim();
-
-  // Check if there is an indented name: "..." metadata line right under open
-  let nameMetaIdx = -1;
-  for (let j = idx + 1; j < lines.length; j++) {
-    const sub = lines[j];
-    if (!sub.trim()) break;
-    if (!/^[ \t]+/.test(sub)) break;
-    if (/^[ \t]+name:\s+/.test(sub)) {
-      nameMetaIdx = j;
-      break;
+    if (idx < 0 || idx >= lines.length) {
+      throw new Error(
+        bi(
+          `行号越界 (${accountInfo.filePath}:${accountInfo.lineNumber})`,
+          `Line out of range (${accountInfo.filePath}:${accountInfo.lineNumber})`
+        )
+      );
     }
-  }
 
-  if (nameMetaIdx !== -1) {
-    if (cleanLabel) {
-      const indent = (lines[nameMetaIdx].match(/^[ \t]+/) || ["  "])[0];
-      const escaped = cleanLabel.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
-      lines[nameMetaIdx] = `${indent}name: "${escaped}"`;
+    const openLine = lines[idx];
+    const openRe = new RegExp(
+      `^\\d{4}-\\d{2}-\\d{2}\\s+open\\s+${escapeRegExp(accountInfo.name)}(?=\\s|$)`
+    );
+    if (!openRe.test(openLine.trim())) {
+      throw new Error(
+        bi(
+          `第 ${accountInfo.lineNumber} 行与预期账户 ${accountInfo.name} 不匹配，请先刷新`,
+          `Line ${accountInfo.lineNumber} no longer matches account ${accountInfo.name}. Please refresh.`
+        )
+      );
+    }
+
+    const cleanLabel = newDisplayName.trim();
+
+    // Check if there is an indented name: "..." metadata line right under open
+    let nameMetaIdx = -1;
+    for (let j = idx + 1; j < lines.length; j++) {
+      const sub = lines[j];
+      if (!sub.trim()) break;
+      if (!/^[ \t]+/.test(sub)) break;
+      if (/^[ \t]+name:\s+/.test(sub)) {
+        nameMetaIdx = j;
+        break;
+      }
+    }
+
+    if (nameMetaIdx !== -1) {
+      if (cleanLabel) {
+        const indent = (lines[nameMetaIdx].match(/^[ \t]+/) || ["  "])[0];
+        const escaped = cleanLabel.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+        lines[nameMetaIdx] = `${indent}name: "${escaped}"`;
+      } else {
+        lines.splice(nameMetaIdx, 1);
+      }
     } else {
-      lines.splice(nameMetaIdx, 1);
+      // Update or append inline `; comment` on the open line
+      const commentIdx = openLine.indexOf(";");
+      const codePart =
+        commentIdx !== -1 ? openLine.slice(0, commentIdx).trimEnd() : openLine.trimEnd();
+      lines[idx] = cleanLabel ? `${codePart} ; ${cleanLabel}` : codePart;
     }
-  } else {
-    // Update or append inline `; comment` on the open line
-    const commentIdx = openLine.indexOf(";");
-    const codePart =
-      commentIdx !== -1 ? openLine.slice(0, commentIdx).trimEnd() : openLine.trimEnd();
-    lines[idx] = cleanLabel ? `${codePart} ; ${cleanLabel}` : codePart;
-  }
 
-  await adapter.write(accountInfo.filePath, lines.join(eol));
-  return { filePath: accountInfo.filePath, previousContent };
+    await adapter.write(accountInfo.filePath, lines.join(eol));
+    return { filePath: accountInfo.filePath, previousContent };
+  });
 }
 
 export async function closeAccountDirective(
@@ -168,66 +173,70 @@ export async function closeAccountDirective(
   if (!/^\d{4}-\d{2}-\d{2}$/.test(closeDate.trim())) {
     throw new Error(bi("关户日期格式必须为 YYYY-MM-DD", "Close date must be YYYY-MM-DD"));
   }
-  const previousContent = await adapter.read(accountInfo.filePath);
-  const eol = detectEol(previousContent);
-  const lines = previousContent.split(/\r?\n/);
+  return withFileLock(accountInfo.filePath, async () => {
+    const previousContent = await adapter.read(accountInfo.filePath);
+    const eol = detectEol(previousContent);
+    const lines = previousContent.split(/\r?\n/);
 
-  const alreadyCloseRe = new RegExp(
-    `^\\d{4}-\\d{2}-\\d{2}\\s+close\\s+${escapeRegExp(accountInfo.name)}(?=\\s|$)`
-  );
-  if (lines.some((l) => alreadyCloseRe.test(l.trim()))) {
-    throw new Error(
-      bi(
-        `账户 ${accountInfo.name} 已经存在 close 指令`,
-        `Account ${accountInfo.name} already has a close directive`
-      )
+    const alreadyCloseRe = new RegExp(
+      `^\\d{4}-\\d{2}-\\d{2}\\s+close\\s+${escapeRegExp(accountInfo.name)}(?=\\s|$)`
     );
-  }
+    if (lines.some((l) => alreadyCloseRe.test(l.trim()))) {
+      throw new Error(
+        bi(
+          `账户 ${accountInfo.name} 已经存在 close 指令`,
+          `Account ${accountInfo.name} already has a close directive`
+        )
+      );
+    }
 
-  const idx = accountInfo.lineNumber - 1;
-  let insertAt = lines.length;
-  if (idx >= 0 && idx < lines.length) {
-    insertAt = idx + 1;
-    while (insertAt < lines.length) {
-      const sub = lines[insertAt];
-      if (sub.trim() && /^[ \t]+/.test(sub)) {
-        insertAt++;
-      } else {
-        break;
+    const idx = accountInfo.lineNumber - 1;
+    let insertAt = lines.length;
+    if (idx >= 0 && idx < lines.length) {
+      insertAt = idx + 1;
+      while (insertAt < lines.length) {
+        const sub = lines[insertAt];
+        if (sub.trim() && /^[ \t]+/.test(sub)) {
+          insertAt++;
+        } else {
+          break;
+        }
       }
     }
-  }
 
-  const closeLine = `${closeDate.trim()} close ${accountInfo.name}`;
-  lines.splice(insertAt, 0, closeLine);
+    const closeLine = `${closeDate.trim()} close ${accountInfo.name}`;
+    lines.splice(insertAt, 0, closeLine);
 
-  await adapter.write(accountInfo.filePath, lines.join(eol));
-  return { filePath: accountInfo.filePath, previousContent };
+    await adapter.write(accountInfo.filePath, lines.join(eol));
+    return { filePath: accountInfo.filePath, previousContent };
+  });
 }
 
 export async function reopenAccountDirective(
   adapter: BeanFileAdapter,
   accountInfo: AccountInfo
 ): Promise<UndoEntry> {
-  const previousContent = await adapter.read(accountInfo.filePath);
-  const eol = detectEol(previousContent);
-  const lines = previousContent.split(/\r?\n/);
+  return withFileLock(accountInfo.filePath, async () => {
+    const previousContent = await adapter.read(accountInfo.filePath);
+    const eol = detectEol(previousContent);
+    const lines = previousContent.split(/\r?\n/);
 
-  const closeRe = new RegExp(
-    `^\\d{4}-\\d{2}-\\d{2}\\s+close\\s+${escapeRegExp(accountInfo.name)}(?=\\s|$)`
-  );
-  const nextLines = lines.filter((l) => !closeRe.test(l.trim()));
-  if (nextLines.length === lines.length) {
-    throw new Error(
-      bi(
-        `未在 ${accountInfo.filePath} 中找到 ${accountInfo.name} 的 close 指令`,
-        `No close directive found for ${accountInfo.name} in ${accountInfo.filePath}`
-      )
+    const closeRe = new RegExp(
+      `^\\d{4}-\\d{2}-\\d{2}\\s+close\\s+${escapeRegExp(accountInfo.name)}(?=\\s|$)`
     );
-  }
+    const nextLines = lines.filter((l) => !closeRe.test(l.trim()));
+    if (nextLines.length === lines.length) {
+      throw new Error(
+        bi(
+          `未在 ${accountInfo.filePath} 中找到 ${accountInfo.name} 的 close 指令`,
+          `No close directive found for ${accountInfo.name} in ${accountInfo.filePath}`
+        )
+      );
+    }
 
-  await adapter.write(accountInfo.filePath, nextLines.join(eol));
-  return { filePath: accountInfo.filePath, previousContent };
+    await adapter.write(accountInfo.filePath, nextLines.join(eol));
+    return { filePath: accountInfo.filePath, previousContent };
+  });
 }
 
 export async function addOpeningBalance(
@@ -238,24 +247,26 @@ export async function addOpeningBalance(
   if (!/^\d{4}-\d{2}-\d{2}$/.test(draft.date.trim())) {
     throw new Error(bi("日期格式必须为 YYYY-MM-DD", "Date must be YYYY-MM-DD"));
   }
-  const exists = adapter.exists ? await adapter.exists(accountsEntryFile) : true;
-  const previousContent = exists ? await adapter.read(accountsEntryFile) : "";
-  const eol = previousContent ? detectEol(previousContent) : "\r\n";
+  return withFileLock(accountsEntryFile, async () => {
+    const exists = adapter.exists ? await adapter.exists(accountsEntryFile) : true;
+    const previousContent = exists ? await adapter.read(accountsEntryFile) : "";
+    const eol = previousContent ? detectEol(previousContent) : "\r\n";
 
-  const padDate = minusOneDay(draft.date.trim());
-  const equityAccount = draft.equityAccount?.trim() || "Equity:Opening-Balances";
-  const sign = draft.amount >= 0 ? "+" : "";
-  const formattedAmt = `${sign}${draft.amount.toFixed(2)}`;
-  const commentPart = draft.comment?.trim() ? ` ; ${draft.comment.trim()}` : "";
+    const padDate = minusOneDay(draft.date.trim());
+    const equityAccount = draft.equityAccount?.trim() || "Equity:Opening-Balances";
+    const sign = draft.amount >= 0 ? "+" : "";
+    const formattedAmt = `${sign}${draft.amount.toFixed(2)}`;
+    const commentPart = draft.comment?.trim() ? ` ; ${draft.comment.trim()}` : "";
 
-  const block = [
-    `${padDate} pad ${draft.account} ${equityAccount}`,
-    `${draft.date.trim()} balance ${draft.account} ${formattedAmt} ${draft.currency.trim().toUpperCase()}${commentPart}`,
-  ].join(eol);
+    const block = [
+      `${padDate} pad ${draft.account} ${equityAccount}`,
+      `${draft.date.trim()} balance ${draft.account} ${formattedAmt} ${draft.currency.trim().toUpperCase()}${commentPart}`,
+    ].join(`${eol}${eol}`);
 
-  const trimmed = previousContent.replace(/(\r?\n)*$/, "");
-  const nextContent = trimmed ? `${trimmed}${eol}${eol}${block}${eol}` : `${block}${eol}`;
+    const trimmed = previousContent.replace(/(\r?\n)*$/, "");
+    const nextContent = trimmed ? `${trimmed}${eol}${eol}${block}${eol}` : `${block}${eol}`;
 
-  await adapter.write(accountsEntryFile, nextContent);
-  return { filePath: accountsEntryFile, previousContent };
+    await adapter.write(accountsEntryFile, nextContent);
+    return { filePath: accountsEntryFile, previousContent };
+  });
 }

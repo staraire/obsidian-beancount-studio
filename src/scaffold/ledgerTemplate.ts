@@ -58,9 +58,6 @@ const SCAFFOLD_TEXT_EN: Record<string, string> = {
   "期初余额示例": "sample opening balance",
   "储蓄卡示例": "sample debit card",
   "定期存单示例": "sample time deposit",
-  "=== 收入 ===": "=== Income ===",
-  "=== 转账调拨 ===": "=== Transfers ===",
-  "=== 日常支出 ===": "=== Daily expenses ===",
   "咖啡与早餐": "Coffee & breakfast",
   "账户总入口文件": "Account entry file",
   "保险均摊账户": "insurance amortization",
@@ -186,14 +183,10 @@ export function getStarterLedgerFiles(
   const starterTxLines = [
     `; ${year}-${month} 月度账单`,
     "",
-    "; === 收入 ===",
     `; ${year}-${month}-10 * "Employer" "工资"`,
-    `; \tAssets:Bank:CN:DemoBank:C0001 +0.00 ${currency}`,
+    `; \tAssets:Bank:DemoBank:C0001 +0.00 ${currency}`,
     "; \tIncome:Salary",
     "",
-    "; === 转账调拨 ===",
-    "",
-    "; === 日常支出 ===",
     `; ${year}-${month}-14 * "Merchant" "说明"`,
     `; \tExpenses:Food 0.00 ${currency}`,
     `; \tAssets:Wallet:Digital -0.00 ${currency}`,
@@ -230,8 +223,8 @@ export function getStarterLedgerFiles(
       'include "income.bean"',
       "",
       "; 初始化账户余额（取消注释或通过插件「账户管理 → 期初余额」添加）",
-      `; ${openDate} pad Assets:Bank:CN:DemoBank:C0001 Equity:Opening-Balances`,
-      `; ${year}-01-02 balance Assets:Bank:CN:DemoBank:C0001 +0.00 ${currency} ; 期初余额示例`,
+      `; ${openDate} pad Assets:Bank:DemoBank:C0001 Equity:Opening-Balances`,
+      `; ${year}-01-02 balance Assets:Bank:DemoBank:C0001 +0.00 ${currency} ; 期初余额示例`,
       "",
     ].join("\n"),
 
@@ -240,10 +233,10 @@ export function getStarterLedgerFiles(
       "; 命名建议: Assets:<类别>:<地区/机构>:<账户后缀>",
       "; 显示名优先级: 插件设置别名 > name 元数据 > 行尾 ; 注释 > 末级英文名",
       "",
-      `${openDate} open Assets:Bank:CN:DemoBank:C0001 ${currency} ; 储蓄卡示例`,
+      `${openDate} open Assets:Bank:DemoBank:C0001 ${currency} ; 储蓄卡示例`,
       '  name: "示例储蓄卡"',
       "",
-      `${openDate} open Assets:Bank:CN:DemoBank:D${year.slice(-2)}01 ${currency} ; 定期存单示例`,
+      `${openDate} open Assets:Bank:DemoBank:D${year.slice(-2)}01 ${currency} ; 定期存单示例`,
       '  name: "示例定期存单"',
       "",
       `${openDate} open Assets:Wallet:Digital ${currency} ; 电子钱包`,
@@ -310,12 +303,40 @@ export function getStarterRuleFiles(
   currency: string,
   title: string
 ): Record<string, string> {
+  if (!isZh()) {
+    return {
+      "imports/rules/custom.yaml": [
+        `defaultMinusAccount: Assets:Wallet:Digital`,
+        `defaultPlusAccount: Expenses:Uncategorized`,
+        `defaultCurrency: ${currency}`,
+        `title: ${title || "MY_LEDGER"}`,
+        "custom:",
+        "  rules:",
+        "    - type: Income",
+        "      targetAccount: Income:Salary",
+        "      methodAccount: Assets:Bank:DemoBank:Checking",
+        "    - item: Coffee",
+        "      targetAccount: Expenses:Food",
+        "    - item: Grocery",
+        "      targetAccount: Expenses:DailyGoods",
+        "    - item: Supermarket",
+        "      targetAccount: Expenses:DailyGoods",
+        "    - item: Uber",
+        "      targetAccount: Expenses:Transport",
+        "    - item: Metro",
+        "      targetAccount: Expenses:Transport",
+        "",
+      ].join("\n"),
+    };
+  }
   return {
     "imports/rules/alipay.yaml": [
       `defaultMinusAccount: Assets:Wallet:Digital`,
       `defaultPlusAccount: Expenses:Uncategorized`,
       `defaultCurrency: ${currency}`,
       `title: ${title || "MY_LEDGER"}`,
+      'matchHeaders: "交易时间, 商品说明, 收/付款方式"',
+      'matchFilename: "alipay|支付宝"',
       "alipay:",
       "  rules:",
       "    - type: 收入",
@@ -338,6 +359,8 @@ export function getStarterRuleFiles(
       `defaultPlusAccount: Expenses:Uncategorized`,
       `defaultCurrency: ${currency}`,
       `title: ${title || "MY_LEDGER"}`,
+      'matchHeaders: "交易时间, 交易对方, 金额(元)"',
+      'matchFilename: "wechat|微信"',
       "wechat:",
       "  rules:",
       "    - type: 收入",
@@ -387,11 +410,11 @@ export function getDemoLedgerFiles(
       'include "income.bean"',
       "",
       "; 期初余额（示例数据）",
-      `${openDate} pad Assets:Bank:CN:DemoBank:Checking Equity:Opening-Balances`,
-      `${initBalDate} balance Assets:Bank:CN:DemoBank:Checking +18500.00 ${currency} ; 活期储蓄卡期初余额`,
+      `${openDate} pad Assets:Bank:DemoBank:Checking Equity:Opening-Balances`,
+      `${initBalDate} balance Assets:Bank:DemoBank:Checking +18500.00 ${currency} ; 活期储蓄卡期初余额`,
       "",
-      `${openDate} pad Assets:Bank:CN:DemoBank:Deposit${yy} Equity:Opening-Balances`,
-      `${initBalDate} balance Assets:Bank:CN:DemoBank:Deposit${yy} +100000.00 ${currency} ; 定期存单期初余额`,
+      `${openDate} pad Assets:Bank:DemoBank:Deposit${yy} Equity:Opening-Balances`,
+      `${initBalDate} balance Assets:Bank:DemoBank:Deposit${yy} +100000.00 ${currency} ; 定期存单期初余额`,
       "",
       `${openDate} pad Assets:Wallet:Digital Equity:Opening-Balances`,
       `${initBalDate} balance Assets:Wallet:Digital +3200.00 ${currency} ; 电子钱包期初余额`,
@@ -404,10 +427,10 @@ export function getDemoLedgerFiles(
     "accounts/assets.bean": [
       "; Assets 资产账户",
       "",
-      `${openDate} open Assets:Bank:CN:DemoBank:Checking ${currency} ; 活期储蓄卡`,
+      `${openDate} open Assets:Bank:DemoBank:Checking ${currency} ; 活期储蓄卡`,
       '  name: "示例储蓄卡"',
       "",
-      `${openDate} open Assets:Bank:CN:DemoBank:Deposit${yy} ${currency} ; 定期存单`,
+      `${openDate} open Assets:Bank:DemoBank:Deposit${yy} ${currency} ; 定期存单`,
       '  name: "示例定期存单"',
       "",
       `${openDate} open Assets:Wallet:Digital ${currency} ; 电子钱包`,
@@ -478,11 +501,11 @@ export function getDemoLedgerFiles(
 
     monthIncludes.push(`include "${ym}.bean"`);
 
-    const lines: string[] = [`; ${year}-${mm} 示例月度账单`, "", "; === 收入 ==="];
+    const lines: string[] = [`; ${year}-${mm} 示例月度账单`, ""];
 
     // Monthly salary
     lines.push(`${year}-${mm}-10 * "Demo Employer" "${m}月工资"`);
-    lines.push(`\tAssets:Bank:CN:DemoBank:Checking +15000.00 ${currency}`);
+    lines.push(`\tAssets:Bank:DemoBank:Checking +15000.00 ${currency}`);
     lines.push("\tIncome:Salary");
     lines.push("");
     checkingBal = round2(checkingBal + 15000.0);
@@ -490,7 +513,7 @@ export function getDemoLedgerFiles(
     // Year-end bonus in December
     if (m === 12) {
       lines.push(`${year}-12-16 * "Demo Employer" "年终奖金"`);
-      lines.push(`\tAssets:Bank:CN:DemoBank:Checking +20000.00 ${currency}`);
+      lines.push(`\tAssets:Bank:DemoBank:Checking +20000.00 ${currency}`);
       lines.push("\tIncome:Salary");
       lines.push("");
       checkingBal = round2(checkingBal + 20000.0);
@@ -500,7 +523,7 @@ export function getDemoLedgerFiles(
     if (m === 3 || m === 6 || m === 9 || m === 12) {
       const interest = m === 12 ? 215.5 : 185.0;
       lines.push(`${year}-${mm}-15 * "Demo Bank" "季度存款利息"`);
-      lines.push(`\tAssets:Bank:CN:DemoBank:Checking +${interest.toFixed(2)} ${currency}`);
+      lines.push(`\tAssets:Bank:DemoBank:Checking +${interest.toFixed(2)} ${currency}`);
       lines.push("\tIncome:Interest");
       lines.push("");
       checkingBal = round2(checkingBal + interest);
@@ -515,26 +538,24 @@ export function getDemoLedgerFiles(
     lines.push("");
 
     // Transfers
-    lines.push("; === 转账调拨 ===");
     const topUp = walletTopUp[m - 1];
     lines.push(`${year}-${mm}-11 * "钱包充值"`);
     lines.push(`\tAssets:Wallet:Digital +${topUp.toFixed(2)} ${currency}`);
-    lines.push(`\tAssets:Bank:CN:DemoBank:Checking -${topUp.toFixed(2)} ${currency}`);
+    lines.push(`\tAssets:Bank:DemoBank:Checking -${topUp.toFixed(2)} ${currency}`);
     lines.push("");
     checkingBal = round2(checkingBal - topUp);
 
     // Monthly expenses
-    lines.push("; === 日常支出 ===");
     lines.push(`${year}-${mm}-05 * "Demo Property" "${m}月房租与物业"`);
     lines.push(`\tExpenses:Housing 3500.00 ${currency}`);
-    lines.push(`\tAssets:Bank:CN:DemoBank:Checking -3500.00 ${currency}`);
+    lines.push(`\tAssets:Bank:DemoBank:Checking -3500.00 ${currency}`);
     lines.push("");
     checkingBal = round2(checkingBal - 3500.0);
 
     // Annual insurance amortized across 01..12 of this exact year (no spillover!)
     if (m === 1) {
       lines.push(`${year}-01-08 * "Demo Insurer" "年度意外险（12期均摊）"`);
-      lines.push(`\tAssets:Bank:CN:DemoBank:Checking -1200.00 ${currency}`);
+      lines.push(`\tAssets:Bank:DemoBank:Checking -1200.00 ${currency}`);
       lines.push("\tExpenses:Insurance");
       lines.push(`\t\tamortize: "1 Year @${year}-01-08 /Monthly"`);
       lines.push("");
@@ -614,7 +635,7 @@ export function getDemoLedgerFiles(
 
     // Reconciliation (exact balance matches, so omit pad to avoid Fava "Unused Pad entry")
     lines.push("; === Reconciliation ===");
-    lines.push(`${balCheckDate} balance Assets:Bank:CN:DemoBank:Checking ${checkingBal.toFixed(2)} ${currency}`);
+    lines.push(`${balCheckDate} balance Assets:Bank:DemoBank:Checking ${checkingBal.toFixed(2)} ${currency}`);
     lines.push("");
 
     if (period === "monthly") {

@@ -9,6 +9,7 @@ import type {
   UndoEntry,
 } from "../types";
 import { bi } from "../i18n";
+import { withFileLock } from "./fileLock";
 
 const VALID_ACCOUNT_RE = /^(Assets|Liabilities|Equity|Income|Expenses)(:[A-Za-z0-9\-_]+)*$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -97,58 +98,61 @@ export async function batchUpdatePostings(
   const undoEntries: UndoEntry[] = [];
 
   for (const [filePath, fileUpdates] of byFile.entries()) {
-    const previousContent = await adapter.read(filePath);
-    const eol = detectEol(previousContent);
-    const lines = previousContent.split(/\r?\n/);
+    const entry = await withFileLock(filePath, async () => {
+      const previousContent = await adapter.read(filePath);
+      const eol = detectEol(previousContent);
+      const lines = previousContent.split(/\r?\n/);
 
-    for (const u of fileUpdates) {
-      const posting = u.tx.postings[u.postingIndex];
-      const lineIdx = posting.lineNumber - 1;
-      if (lineIdx < 0 || lineIdx >= lines.length) {
-        throw new Error(
-        bi(
-          `行号越界 (${filePath}:${posting.lineNumber})`,
-          `Line out of range (${filePath}:${posting.lineNumber})`
-        )
-      );
-      }
-
-      // Guard: if transaction has orderId, verify it exists inside the expected block
-      const orderId = u.tx.meta.orderId;
-      if (orderId) {
-        const blockStart = Math.max(0, u.tx.startLine - 1);
-        const blockEnd = Math.min(lines.length, u.tx.endLine + 1);
-        const blockText = lines.slice(blockStart, blockEnd).join("\n");
-        if (!blockText.includes(orderId)) {
+      for (const u of fileUpdates) {
+        const posting = u.tx.postings[u.postingIndex];
+        const lineIdx = posting.lineNumber - 1;
+        if (lineIdx < 0 || lineIdx >= lines.length) {
           throw new Error(
             bi(
-            `文件 ${filePath} 在第 ${u.tx.startLine} 行附近已发生变化（未找到 orderId ${orderId}），请先刷新看板`,
-            `File ${filePath} changed near line ${u.tx.startLine} (orderId ${orderId} not found). Please refresh.`
-          )
+              `行号越界 (${filePath}:${posting.lineNumber})`,
+              `Line out of range (${filePath}:${posting.lineNumber})`
+            )
           );
         }
-      }
 
-      const oldLine = lines[lineIdx];
-      const newLine = replaceAccountTokenOnLine(
-        oldLine,
-        posting.account,
-        u.newAccount
-      );
-      if (newLine === null) {
-        throw new Error(
-          bi(
-            `第 ${posting.lineNumber} 行与预期账户 ${posting.account} 不匹配，请先刷新看板`,
-            `Line ${posting.lineNumber} no longer matches account ${posting.account}. Please refresh.`
-          )
+        // Guard: if transaction has orderId, verify it exists inside the expected block
+        const orderId = u.tx.meta.orderId;
+        if (orderId) {
+          const blockStart = Math.max(0, u.tx.startLine - 1);
+          const blockEnd = Math.min(lines.length, u.tx.endLine + 1);
+          const blockText = lines.slice(blockStart, blockEnd).join("\n");
+          if (!blockText.includes(orderId)) {
+            throw new Error(
+              bi(
+                `文件 ${filePath} 在第 ${u.tx.startLine} 行附近已发生变化（未找到 orderId ${orderId}），请先刷新看板`,
+                `File ${filePath} changed near line ${u.tx.startLine} (orderId ${orderId} not found). Please refresh.`
+              )
+            );
+          }
+        }
+
+        const oldLine = lines[lineIdx];
+        const newLine = replaceAccountTokenOnLine(
+          oldLine,
+          posting.account,
+          u.newAccount
         );
+        if (newLine === null) {
+          throw new Error(
+            bi(
+              `第 ${posting.lineNumber} 行与预期账户 ${posting.account} 不匹配，请先刷新看板`,
+              `Line ${posting.lineNumber} no longer matches account ${posting.account}. Please refresh.`
+            )
+          );
+        }
+        lines[lineIdx] = newLine;
       }
-      lines[lineIdx] = newLine;
-    }
 
-    const nextContent = lines.join(eol);
-    await adapter.write(filePath, nextContent);
-    undoEntries.push({ filePath, previousContent });
+      const nextContent = lines.join(eol);
+      await adapter.write(filePath, nextContent);
+      return { filePath, previousContent };
+    });
+    undoEntries.push(entry);
   }
 
   return undoEntries;
@@ -161,7 +165,9 @@ export async function restoreUndoEntries(
   // Restore in reverse order in case same file appears multiple times
   for (let i = undoEntries.length - 1; i >= 0; i--) {
     const entry = undoEntries[i];
-    await adapter.write(entry.filePath, entry.previousContent);
+    await withFileLock(entry.filePath, async () => {
+      await adapter.write(entry.filePath, entry.previousContent);
+    });
   }
 }
 
@@ -184,34 +190,71 @@ export function formatNewTransaction(
   return lines.join(eol);
 }
 
+async function ensureParentDir(
+  adapter: BeanFileAdapter,
+  filePath: string
+): Promise<void> {
+  if (!adapter.exists || !adapter.mkdir) return;
+  const parent = dirname(normalizePath(filePath));
+  if (!parent) return;
+  const segments = parent.split("/");
+  let current = "";
+  for (const seg of segments) {
+    current = current ? `${current}/${seg}` : seg;
+    if (!(await adapter.exists(current))) {
+      await adapter.mkdir(current);
+    }
+  }
+}
+
 async function insertBlockIntoFile(
   adapter: BeanFileAdapter,
   targetFilePath: string,
   block: string,
-  insertBeforeMarker?: string
+  insertBeforeMarker?: string,
+  mode: "before-marker" | "after-marker" = "before-marker"
 ): Promise<UndoEntry> {
-  const exists = adapter.exists ? await adapter.exists(targetFilePath) : true;
-  const previousContent = exists ? await adapter.read(targetFilePath) : "";
-  const eol = previousContent ? detectEol(previousContent) : "\r\n";
-  const normalizedBlock = block.replace(/\r?\n/g, eol);
+  return withFileLock(targetFilePath, async () => {
+    const exists = adapter.exists ? await adapter.exists(targetFilePath) : true;
+    const previousContent = exists ? await adapter.read(targetFilePath) : "";
+    const eol = previousContent ? detectEol(previousContent) : "\r\n";
+    const normalizedBlock = block.replace(/\r?\n/g, eol);
 
-  let nextContent: string;
-  const marker = insertBeforeMarker?.trim() || "";
-  const markerIdx = marker ? previousContent.indexOf(marker) : -1;
+    let nextContent: string;
+    const marker = insertBeforeMarker?.trim() || "";
+    const markerIdx = marker ? previousContent.indexOf(marker) : -1;
 
-  if (markerIdx !== -1) {
-    const before = previousContent.slice(0, markerIdx).replace(/(\r?\n)*$/, "");
-    const after = previousContent.slice(markerIdx);
-    nextContent = `${before}${eol}${eol}${normalizedBlock}${eol}${eol}${after}`;
-  } else if (!previousContent.trim()) {
-    nextContent = `${normalizedBlock}${eol}`;
-  } else {
-    const trimmedEnd = previousContent.replace(/(\r?\n)*$/, "");
-    nextContent = `${trimmedEnd}${eol}${eol}${normalizedBlock}${eol}`;
-  }
+    if (mode === "after-marker") {
+      if (!previousContent.trim()) {
+        nextContent = marker
+          ? `${marker}${eol}${normalizedBlock}${eol}`
+          : `${normalizedBlock}${eol}`;
+      } else if (markerIdx !== -1) {
+        const trimmedEnd = previousContent.replace(/(\r?\n)*$/, "");
+        nextContent = `${trimmedEnd}${eol}${eol}${normalizedBlock}${eol}`;
+      } else {
+        const trimmedEnd = previousContent.replace(/(\r?\n)*$/, "");
+        nextContent = marker
+          ? `${trimmedEnd}${eol}${eol}${marker}${eol}${normalizedBlock}${eol}`
+          : `${trimmedEnd}${eol}${eol}${normalizedBlock}${eol}`;
+      }
+    } else if (markerIdx !== -1) {
+      const before = previousContent.slice(0, markerIdx).replace(/(\r?\n)*$/, "");
+      const after = previousContent.slice(markerIdx);
+      nextContent = `${before}${eol}${eol}${normalizedBlock}${eol}${eol}${after}`;
+    } else if (!previousContent.trim()) {
+      nextContent = marker
+        ? `${normalizedBlock}${eol}${eol}${marker}${eol}`
+        : `${normalizedBlock}${eol}`;
+    } else {
+      const trimmedEnd = previousContent.replace(/(\r?\n)*$/, "");
+      nextContent = `${trimmedEnd}${eol}${eol}${normalizedBlock}${eol}`;
+    }
 
-  await adapter.write(targetFilePath, nextContent);
-  return { filePath: targetFilePath, previousContent };
+    await ensureParentDir(adapter, targetFilePath);
+    await adapter.write(targetFilePath, nextContent);
+    return { filePath: targetFilePath, previousContent };
+  });
 }
 
 export async function appendTransaction(
@@ -447,43 +490,47 @@ export async function replaceTransaction(
   originalTx: Transaction,
   draft: TransactionDraft
 ): Promise<UndoEntry> {
-  const previousContent = await adapter.read(originalTx.filePath);
-  const eol = detectEol(previousContent);
-  const lines = previousContent.split(/\r?\n/);
+  return withFileLock(originalTx.filePath, async () => {
+    const previousContent = await adapter.read(originalTx.filePath);
+    const eol = detectEol(previousContent);
+    const lines = previousContent.split(/\r?\n/);
 
-  assertTransactionBlockMatch(originalTx, lines);
+    assertTransactionBlockMatch(originalTx, lines);
 
-  const startIdx = originalTx.startLine - 1;
-  const deleteCount = originalTx.endLine - originalTx.startLine + 1;
-  const replacementLines = formatTransactionBlock(draft, eol, false).split(eol);
-  lines.splice(startIdx, deleteCount, ...replacementLines);
+    const startIdx = originalTx.startLine - 1;
+    const deleteCount = originalTx.endLine - originalTx.startLine + 1;
+    const replacementLines = formatTransactionBlock(draft, eol, false).split(eol);
+    lines.splice(startIdx, deleteCount, ...replacementLines);
 
-  const nextContent = lines.join(eol);
-  await adapter.write(originalTx.filePath, nextContent);
-  return { filePath: originalTx.filePath, previousContent };
+    const nextContent = lines.join(eol);
+    await adapter.write(originalTx.filePath, nextContent);
+    return { filePath: originalTx.filePath, previousContent };
+  });
 }
 
 export async function deleteTransaction(
   adapter: BeanFileAdapter,
   originalTx: Transaction
 ): Promise<UndoEntry> {
-  const previousContent = await adapter.read(originalTx.filePath);
-  const eol = detectEol(previousContent);
-  const lines = previousContent.split(/\r?\n/);
+  return withFileLock(originalTx.filePath, async () => {
+    const previousContent = await adapter.read(originalTx.filePath);
+    const eol = detectEol(previousContent);
+    const lines = previousContent.split(/\r?\n/);
 
-  assertTransactionBlockMatch(originalTx, lines);
+    assertTransactionBlockMatch(originalTx, lines);
 
-  const startIdx = originalTx.startLine - 1;
-  let deleteCount = originalTx.endLine - originalTx.startLine + 1;
-  // Remove one immediately following blank line to avoid accumulating blank gaps
-  if (startIdx + deleteCount < lines.length && lines[startIdx + deleteCount].trim() === "") {
-    deleteCount += 1;
-  }
-  lines.splice(startIdx, deleteCount);
+    const startIdx = originalTx.startLine - 1;
+    let deleteCount = originalTx.endLine - originalTx.startLine + 1;
+    // Remove one immediately following blank line to avoid accumulating blank gaps
+    if (startIdx + deleteCount < lines.length && lines[startIdx + deleteCount].trim() === "") {
+      deleteCount += 1;
+    }
+    lines.splice(startIdx, deleteCount);
 
-  const nextContent = lines.join(eol);
-  await adapter.write(originalTx.filePath, nextContent);
-  return { filePath: originalTx.filePath, previousContent };
+    const nextContent = lines.join(eol);
+    await adapter.write(originalTx.filePath, nextContent);
+    return { filePath: originalTx.filePath, previousContent };
+  });
 }
 
 function previousDateStr(dateStr: string): string {
@@ -512,7 +559,7 @@ export function formatBalanceAssertion(
   lines.push(
     `${draft.date.trim()} balance ${draft.account.trim()} ${draft.amount.toFixed(2)} ${draft.currency.trim().toUpperCase()}${suffix}`
   );
-  return lines.join(eol);
+  return lines.join(`${eol}${eol}`);
 }
 
 export async function appendBalanceAssertion(
@@ -525,7 +572,13 @@ export async function appendBalanceAssertion(
   const previousContent = exists ? await adapter.read(targetFilePath) : "";
   const eol = previousContent ? detectEol(previousContent) : "\r\n";
   const block = formatBalanceAssertion(draft, eol);
-  return insertBlockIntoFile(adapter, targetFilePath, block, insertBeforeMarker);
+  return insertBlockIntoFile(
+    adapter,
+    targetFilePath,
+    block,
+    insertBeforeMarker,
+    "after-marker"
+  );
 }
 
 export function formatNoteDirective(
@@ -553,45 +606,42 @@ async function ensureIncludeLine(
   includeFilePath: string,
   includeTargetRel: string
 ): Promise<UndoEntry | null> {
-  const exists = adapter.exists ? await adapter.exists(includeFilePath) : false;
-  const previousContent = exists ? await adapter.read(includeFilePath) : "";
-  const escaped = includeTargetRel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const alreadyRe = new RegExp(`^\\s*include\\s+"${escaped}"`, "m");
-  if (alreadyRe.test(previousContent)) {
-    return null;
-  }
+  return withFileLock(includeFilePath, async () => {
+    const exists = adapter.exists ? await adapter.exists(includeFilePath) : false;
+    const previousContent = exists ? await adapter.read(includeFilePath) : "";
+    const escaped = includeTargetRel.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const alreadyRe = new RegExp(`^\\s*include\\s+"${escaped}"`, "m");
+    if (alreadyRe.test(previousContent)) {
+      return null;
+    }
 
-  const eol = previousContent ? detectEol(previousContent) : "\n";
-  const incLine = `include "${includeTargetRel}"`;
-  let nextContent: string;
+    const eol = previousContent ? detectEol(previousContent) : "\n";
+    const incLine = `include "${includeTargetRel}"`;
+    let nextContent: string;
 
-  if (!previousContent.trim()) {
-    nextContent = `${incLine}${eol}`;
-  } else {
-    const lines = previousContent.split(/\r?\n/);
-    let lastIncIdx = -1;
-    for (let i = 0; i < lines.length; i++) {
-      if (/^\s*include\s+"/.test(lines[i])) {
-        lastIncIdx = i;
+    if (!previousContent.trim()) {
+      nextContent = `${incLine}${eol}`;
+    } else {
+      const lines = previousContent.split(/\r?\n/);
+      let lastIncIdx = -1;
+      for (let i = 0; i < lines.length; i++) {
+        if (/^\s*include\s+"/.test(lines[i])) {
+          lastIncIdx = i;
+        }
+      }
+      if (lastIncIdx >= 0) {
+        lines.splice(lastIncIdx + 1, 0, incLine);
+        nextContent = lines.join(eol);
+      } else {
+        const trimmedEnd = previousContent.replace(/(\r?\n)*$/, "");
+        nextContent = `${trimmedEnd}${eol}${incLine}${eol}`;
       }
     }
-    if (lastIncIdx >= 0) {
-      lines.splice(lastIncIdx + 1, 0, incLine);
-      nextContent = lines.join(eol);
-    } else {
-      const trimmedEnd = previousContent.replace(/(\r?\n)*$/, "");
-      nextContent = `${trimmedEnd}${eol}${incLine}${eol}`;
-    }
-  }
 
-  if (adapter.exists && adapter.mkdir) {
-    const parent = dirname(includeFilePath);
-    if (parent && !(await adapter.exists(parent))) {
-      await adapter.mkdir(parent);
-    }
-  }
-  await adapter.write(includeFilePath, nextContent);
-  return { filePath: includeFilePath, previousContent };
+    await ensureParentDir(adapter, includeFilePath);
+    await adapter.write(includeFilePath, nextContent);
+    return { filePath: includeFilePath, previousContent };
+  });
 }
 
 export async function ensureIncludeChain(
@@ -724,7 +774,8 @@ export async function appendBalanceAssertionsBatch(
       adapter,
       targetFile,
       block,
-      insertBeforeMarker
+      insertBeforeMarker,
+      "after-marker"
     );
     undoEntries.push(undo);
     const incUndos = await ensureIncludeChain(adapter, mainFile, targetFile);

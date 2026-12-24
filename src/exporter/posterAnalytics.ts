@@ -211,6 +211,18 @@ const BRAND_RULES: Array<{
   { name: "Steam 游戏", enName: "Steam", emoji: "🎮", keywords: ["steam"] },
   { name: "Google/海外", enName: "Google / Cloud", emoji: "🌐", keywords: ["google", "openai", "cursor", "github", "apple"] },
   { name: "山姆/超市", enName: "Supermarket", emoji: "🧺", keywords: ["山姆", "大润发", "永辉", "沃尔玛", "叮咚"] },
+  { name: "Amazon", enName: "Amazon", emoji: "📦", keywords: ["amazon", "amzn"] },
+  { name: "Walmart", enName: "Walmart", emoji: "🛒", keywords: ["walmart"] },
+  { name: "Costco", enName: "Costco", emoji: "🧺", keywords: ["costco"] },
+  { name: "Target", enName: "Target", emoji: "🎯", keywords: ["target"] },
+  { name: "Whole Foods", enName: "Whole Foods", emoji: "🥬", keywords: ["whole foods"] },
+  { name: "Uber", enName: "Uber", emoji: "🚕", keywords: ["uber"] },
+  { name: "Netflix", enName: "Netflix", emoji: "🎬", keywords: ["netflix"] },
+  { name: "Spotify", enName: "Spotify", emoji: "🎧", keywords: ["spotify"] },
+  { name: "Apple", enName: "Apple", emoji: "🍎", keywords: ["apple", "icloud", "app store"] },
+  { name: "Subway", enName: "Subway", emoji: "🥪", keywords: ["subway"] },
+  { name: "Chipotle", enName: "Chipotle", emoji: "🌯", keywords: ["chipotle"] },
+  { name: "Dunkin'", enName: "Dunkin'", emoji: "🍩", keywords: ["dunkin"] },
 ];
 
 const GROCERY_KEYWORDS = [
@@ -231,6 +243,18 @@ const GROCERY_KEYWORDS = [
   "猪肉",
   "牛肉",
   "鸡蛋",
+  "grocery",
+  "groceries",
+  "supermarket",
+  "whole foods",
+  "trader joe",
+  "costco",
+  "walmart",
+  "target",
+  "aldi",
+  "kroger",
+  "safeway",
+  "fresh market",
 ];
 
 const DINING_KEYWORDS = [
@@ -252,6 +276,25 @@ const DINING_KEYWORDS = [
   "外卖",
   "食堂",
   "沙县",
+  "restaurant",
+  "bistro",
+  "cafe",
+  "coffee",
+  "starbucks",
+  "mcdonald",
+  "burger",
+  "pizza",
+  "sushi",
+  "ramen",
+  "bakery",
+  "dining",
+  "takeout",
+  "doordash",
+  "ubereats",
+  "grubhub",
+  "chipotle",
+  "subway",
+  "dunkin",
 ];
 
 const INTEREST_KEYWORDS = ["interest", "pnl", "yuebao", "invest", "dividend", "fund"];

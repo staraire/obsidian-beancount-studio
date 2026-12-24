@@ -7,7 +7,7 @@ import { parseBeancountFile } from "../src/parser/beancountParser";
 const CJK = /[\u3400-\u9fff\uff00-\uffef]/;
 
 for (const period of ["monthly", "yearly", "single"] as const) {
-  test(`English demo & starter ledgers (${period}) contain no CJK outside import rules`, () => {
+  test(`English demo & starter ledgers (${period}) contain no CJK and no :CN: prefix`, () => {
     setLocale("en");
     try {
       const sets = [
@@ -16,8 +16,8 @@ for (const period of ["monthly", "yearly", "single"] as const) {
       ];
       for (const files of sets) {
         for (const [path, content] of Object.entries(files)) {
-          if (path.startsWith("imports/rules/")) continue;
           assert.equal(CJK.test(content), false, `CJK found in ${path}: ${content.match(CJK)?.[0]}`);
+          assert.equal(content.includes("Assets:Bank:CN:"), false, `Hardcoded :CN: prefix found in ${path}`);
         }
       }
     } finally {
@@ -25,6 +25,24 @@ for (const period of ["monthly", "yearly", "single"] as const) {
     }
   });
 }
+
+test("Starter import rule files follow UI language", () => {
+  try {
+    setLocale("en");
+    const enFiles = getStarterLedgerFiles({ year: "2026", currency: "USD", period: "monthly" });
+    assert.ok("imports/rules/custom.yaml" in enFiles);
+    assert.ok(!("imports/rules/alipay.yaml" in enFiles));
+    assert.ok(!("imports/rules/wechat.yaml" in enFiles));
+
+    setLocale("zh");
+    const zhFiles = getStarterLedgerFiles({ year: "2026", currency: "CNY", period: "monthly" });
+    assert.ok("imports/rules/alipay.yaml" in zhFiles);
+    assert.ok("imports/rules/wechat.yaml" in zhFiles);
+    assert.ok(!("imports/rules/custom.yaml" in zhFiles));
+  } finally {
+    setLocale("en");
+  }
+});
 
 test("Chinese demo ledger keeps Chinese narrations", () => {
   setLocale("zh");

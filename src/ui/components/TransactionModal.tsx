@@ -18,7 +18,7 @@ import {
 } from "../../writer/beanWriter";
 import { AccountSearchInput } from "./AccountSearchInput";
 import { TagLinkInput } from "./TagLinkInput";
-import { bi } from "../../i18n";
+import { bi, fallbackCurrency } from "../../i18n";
 
 export type TransactionModalTab = "tx" | "balance" | "note";
 
@@ -109,7 +109,7 @@ const TransactionModalContent: React.FC<ContentProps> = ({
   onClose,
 }) => {
   const isEdit = Boolean(editTx);
-  const defaultCurrency = ledger.operatingCurrency || "CNY";
+  const defaultCurrency = ledger.operatingCurrency || fallbackCurrency();
 
   const allAccounts = useMemo(
     () =>

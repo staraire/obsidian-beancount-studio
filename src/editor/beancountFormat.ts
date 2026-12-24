@@ -2,7 +2,7 @@ import type { EditorView } from "@codemirror/view";
 
 const TXN_HEADER_RE = /^\d{4}-\d{2}-\d{2}\s+(?:[*!]|txn)(?=\s|$)/;
 const POSTING_LINE_RE =
-  /^([ \t]+)((?:Assets|Liabilities|Equity|Income|Expenses)(?::[A-Za-z0-9_-]+)*)(?:\s+([+-]?\d+(?:\.\d+)?)\s+([A-Z][A-Z0-9._-]*))?(?:\s*;(.*))?$/;
+  /^([ \t]+)((?:Assets|Liabilities|Equity|Income|Expenses)(?::[A-Za-z0-9_-]+)*)(?:\s+([+-]?\d+(?:\.\d+)?)\s+([A-Z][A-Z0-9._-]*)(?:\s+([^;]+?))?)?(?:\s*;(.*))?$/;
 const META_LINE_RE = /^[ \t]+[a-zA-Z][a-zA-Z0-9_-]*:\s+/;
 const TOP_DIRECTIVE_RE =
   /^(?:\d{4}-\d{2}-\d{2}\s+(?:[*!]|(?:txn|open|close|pad|balance|note|event|custom|price|commodity|query|document)\b)|(?:option|plugin|include|pushtag|poptag)\b)/;
@@ -83,12 +83,13 @@ function formatTransactionLines(lines: string[], indent: string): string[] {
     }
     const pm = POSTING_LINE_RE.exec(line);
     if (pm) {
-      const [, , account, amount, currency, comment] = pm;
+      const [, , account, amount, currency, tail, comment] = pm;
       return {
         kind: "posting" as const,
         account,
         amount: amount ?? null,
         currency: currency ?? null,
+        tail: tail ? tail.replace(/\s+/g, " ").trim() : null,
         comment: comment !== undefined ? comment.trim() : null,
       };
     }
@@ -116,6 +117,9 @@ function formatTransactionLines(lines: string[], indent: string): string[] {
       const padSpaces = Math.max(2, amountCol - p.account.length);
       const amtPadded = p.amount.padStart(maxAmountLen, " ");
       line += `${" ".repeat(padSpaces)}${amtPadded} ${p.currency}`;
+      if (p.tail) {
+        line += ` ${p.tail}`;
+      }
     }
     if (p.comment !== null) {
       line += p.comment ? ` ; ${p.comment}` : " ;";

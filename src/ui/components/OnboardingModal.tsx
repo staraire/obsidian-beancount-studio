@@ -6,7 +6,7 @@ import {
   type ScaffoldPeriod,
 } from "../../scaffold/ledgerTemplate";
 import { FolderPathInput } from "./FolderPathInput";
-import { bi } from "../../i18n";
+import { bi, fallbackCurrency } from "../../i18n";
 
 export type OnboardingMode = "demo" | "empty" | "existing";
 export type OnboardingContext = "welcome" | "add";
@@ -133,7 +133,7 @@ const OnboardingWizard: React.FC<WizardProps> = ({
     context === "add" ? bi("新账本", "New Ledger") : bi("示例账本 (Demo)", "Demo Ledger")
   );
   const [period, setPeriod] = useState<ScaffoldPeriod>("monthly");
-  const [currency, setCurrency] = useState(defaultCurrency || "CNY");
+  const [currency, setCurrency] = useState(defaultCurrency || fallbackCurrency());
   const [existingMainFile, setExistingMainFile] = useState(
     vaultBeanFiles[0] || ""
   );
@@ -222,7 +222,7 @@ const OnboardingWizard: React.FC<WizardProps> = ({
         folderPath: normalizedFolder,
         existingMainFile: existingMainFile.trim(),
         period,
-        currency: (currency.trim() || "CNY").toUpperCase(),
+        currency: (currency.trim() || fallbackCurrency()).toUpperCase(),
         entryFilePattern: existingEntryPattern.trim(),
       });
       if (!res.ok) {
@@ -490,7 +490,7 @@ const OnboardingWizard: React.FC<WizardProps> = ({
                   <div className="bcs-tree-item bcs-tree-l2">
                     📁 rules/{" "}
                     <span className="bcs-tree-note">
-                      alipay.yaml · wechat.yaml
+                      {bi("alipay.yaml · wechat.yaml", "custom.yaml")}
                     </span>
                   </div>
                   <div className="bcs-tree-item bcs-tree-l2">

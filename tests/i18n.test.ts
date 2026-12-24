@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveLocale, setLocale, bi, biFmt } from "../src/i18n";
-import { formatShortMoney } from "../src/ui/format";
+import { formatMoney, formatShortMoney } from "../src/ui/format";
 import { computeAnalytics } from "../src/analytics/metrics";
 import { generateHtmlReport } from "../src/exporter/reportGenerator";
 import { computePosterMetrics } from "../src/exporter/posterAnalytics";
@@ -111,6 +111,9 @@ test("bi, biFmt and formatShortMoney respect active locale", () => {
   assert.equal(bi("中文", "English"), "English");
   assert.equal(biFmt("共 {n} 笔", "{n} txns", { n: 5 }), "5 txns");
   assert.equal(formatShortMoney(25000, "CNY"), "¥25.0k");
+  assert.equal(formatMoney(123.45, "GBP"), "£123.45");
+  assert.equal(formatMoney(1000, "JPY"), "¥1,000.00");
+  assert.equal(formatMoney(88.5, "HKD"), "HK$88.50");
 
   setLocale("zh");
   assert.equal(bi("中文", "English"), "中文");

@@ -22,7 +22,7 @@ import {
   renderAnnualPosterHtml,
 } from "../../exporter/posterTemplates";
 import { formatMoney } from "../format";
-import { bi } from "../../i18n";
+import { bi, fallbackCurrency } from "../../i18n";
 
 export interface ExportReportModalOptions {
   ledger: LedgerData;
@@ -139,7 +139,7 @@ const ExportReportContent: React.FC<ContentProps> = ({
   onExportPosterPng,
   onClose,
 }) => {
-  const ccy = ledger.operatingCurrency || "CNY";
+  const ccy = ledger.operatingCurrency || fallbackCurrency();
   const monthOptions = useMemo(() => {
     if (ledger.availableMonths.length > 0) return ledger.availableMonths;
     return [initialPeriod.selectedMonth];

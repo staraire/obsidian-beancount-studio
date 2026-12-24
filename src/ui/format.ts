@@ -1,14 +1,19 @@
 import { isZh, fallbackCurrency } from "../i18n";
 
+export function getCurrencySymbol(currency: string): string {
+  const c = currency.toUpperCase();
+  if (c === "CNY" || c === "RMB" || c === "JPY") return "¥";
+  if (c === "USD") return "$";
+  if (c === "EUR") return "€";
+  if (c === "GBP") return "£";
+  if (c === "HKD") return "HK$";
+  if (c === "TWD") return "NT$";
+  if (c === "SGD") return "S$";
+  return `${currency} `;
+}
+
 export function formatMoney(amount: number, currency = fallbackCurrency()): string {
-  const symbol =
-    currency === "CNY"
-      ? "¥"
-      : currency === "USD"
-        ? "$"
-        : currency === "EUR"
-          ? "€"
-          : `${currency} `;
+  const symbol = getCurrencySymbol(currency);
   const abs = Math.abs(amount);
   const formatted = abs.toLocaleString(isZh() ? "zh-CN" : "en-US", {
     minimumFractionDigits: 2,
@@ -20,14 +25,7 @@ export function formatMoney(amount: number, currency = fallbackCurrency()): stri
 export function formatShortMoney(amount: number, currency = fallbackCurrency()): string {
   const abs = Math.abs(amount);
   const sign = amount < 0 ? "-" : "";
-  const symbol =
-    currency === "CNY"
-      ? "¥"
-      : currency === "USD"
-        ? "$"
-        : currency === "EUR"
-          ? "€"
-          : `${currency} `;
+  const symbol = getCurrencySymbol(currency);
   if (isZh() && currency === "CNY" && abs >= 10000) {
     return `${sign}${symbol}${(abs / 10000).toFixed(2)}万`;
   }

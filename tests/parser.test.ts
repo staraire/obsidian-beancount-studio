@@ -287,7 +287,7 @@ for (const [locale, expectedCurrency, cardName, foodName] of [
         assert.ok(kinds.has(k as never), `Missing account kind: ${k}`);
       }
 
-      assert.equal(raw.accounts.get("Assets:Bank:CN:DemoBank:C0001")?.displayName, cardName);
+      assert.equal(raw.accounts.get("Assets:Bank:DemoBank:C0001")?.displayName, cardName);
       assert.equal(raw.accounts.get("Expenses:Food")?.displayName, foodName);
 
       const ledger = buildLedgerData(raw, {
@@ -367,8 +367,7 @@ test("scaffoldLedger auto-creates standard ledger in empty dir and refuses non-e
   assert.ok(files.has("Finances/DemoLedger/bills/2026/202601.bean"));
   assert.ok(dirs.has("Finances/DemoLedger/imports/rules"));
   assert.ok(dirs.has("Finances/DemoLedger/imports/csv"));
-  assert.ok(files.has("Finances/DemoLedger/imports/rules/alipay.yaml"));
-  assert.ok(files.has("Finances/DemoLedger/imports/rules/wechat.yaml"));
+  assert.ok(files.has("Finances/DemoLedger/imports/rules/custom.yaml"));
   assert.ok(!dirs.has("Finances/DemoLedger/datas/bean"));
   assert.ok(!dirs.has("Finances/DemoLedger/importers"));
   assert.ok(!files.has("Finances/DemoLedger/bills/template.bean"));
@@ -1667,4 +1666,133 @@ test("computeReconciliationSnapshot uses strict < balanceDate and appendBalanceA
   assert.ok(jan.includes("2026-12-31 pad Assets:Bank:Card Expenses:Food"));
   assert.ok(jan.includes("2027-01-01 balance Assets:Bank:Card 900.00 CNY"));
   assert.ok((store.get("Rec/main.bean") ?? "").includes('include "bills/2027/2027.bean"'));
+});
+
+test("transactions insert above reconciliation marker while balance assertions append below it", async () => {
+  const store = new Map<string, string>();
+  const adapter = {
+    exists: async (p: string) => store.has(p),
+    read: async (p: string) => store.get(p) ?? "",
+    write: async (p: string, c: string) => {
+      store.set(p, c);
+    },
+  };
+  const marker = "; === Reconciliation ===";
+  const file = "M/bills/2027/202701.bean";
+
+  // 1. First transaction creates file with reconciliation marker below it
+  await appendTransaction(
+    adapter,
+    file,
+    {
+      date: "2027-01-05",
+      flag: "*",
+      payee: "Cafe",
+      narration: "Coffee",
+      amount: 25,
+      currency: "CNY",
+      fromAccount: "Assets:Wallet",
+      toAccount: "Expenses:Food",
+    },
+    marker
+  );
+  let content = store.get(file) ?? "";
+  assert.ok(content.indexOf("Coffee") < content.indexOf(marker));
+
+  // 2. Second transaction inserts above marker
+  await appendTransaction(
+    adapter,
+    file,
+    {
+      date: "2027-01-06",
+      flag: "*",
+      payee: "Metro",
+      narration: "Commute",
+      amount: 5,
+      currency: "CNY",
+      fromAccount: "Assets:Wallet",
+      toAccount: "Expenses:Transport",
+    },
+    marker
+  );
+  content = store.get(file) ?? "";
+  assert.ok(content.indexOf("Commute") < content.indexOf(marker));
+
+  // 3. Single balance assertion appends below marker
+  await appendBalanceAssertion(
+    adapter,
+    file,
+    {
+      date: "2027-01-31",
+      account: "Assets:Wallet",
+      amount: 500,
+      currency: "CNY",
+    },
+    marker
+  );
+  content = store.get(file) ?? "";
+  assert.ok(content.indexOf("2027-01-31 balance") > content.indexOf(marker));
+
+  // 4. Batch balance assertion also appends below marker
+  await appendBalanceAssertionsBatch(
+    adapter,
+    "M/main.bean",
+    "bills/{YYYY}/{YYYY}{MM}.bean",
+    marker,
+    [
+      {
+        date: "2027-01-31",
+        account: "Assets:Bank",
+        amount: 1000,
+        currency: "CNY",
+      },
+    ]
+  );
+  content = store.get(file) ?? "";
+  assert.ok(content.indexOf("Assets:Bank") > content.indexOf(marker));
+});
+
+test("importTransactionsBatch creates missing year directory via mkdir before writing", async () => {
+  const dirs = new Set<string>(["L", "L/bills"]);
+  const files = new Map<string, string>([
+    ["L/main.bean", 'option "operating_currency" "CNY"\ninclude "bills/2026/2026.bean"\n'],
+  ]);
+  const createdDirs: string[] = [];
+  const adapter = {
+    exists: async (p: string) => dirs.has(p) || files.has(p),
+    mkdir: async (d: string) => {
+      createdDirs.push(d);
+      dirs.add(d);
+    },
+    read: async (p: string) => files.get(p) ?? "",
+    write: async (p: string, c: string) => {
+      files.set(p, c);
+    },
+  };
+
+  await importTransactionsBatch(
+    adapter,
+    "L/main.bean",
+    "bills/{YYYY}/{YYYY}{MM}.bean",
+    "; === Reconciliation ===",
+    [
+      {
+        date: "2027-01-02",
+        flag: "*",
+        payee: "Coffee",
+        narration: "Latte",
+        tags: [],
+        links: [],
+        postings: [
+          { account: "Expenses:Food", amount: "20.00", currency: "CNY" },
+          { account: "Assets:Wallet", amount: "-20.00", currency: "CNY" },
+        ],
+      },
+    ]
+  );
+
+  assert.ok(createdDirs.includes("L/bills/2027"), `Expected L/bills/2027 in ${JSON.stringify(createdDirs)}`);
+  assert.ok((files.get("L/bills/2027/2027.bean") ?? "").includes('include "202701.bean"'));
+  assert.ok((files.get("L/main.bean") ?? "").includes('include "bills/2027/2027.bean"'));
+  assert.ok((files.get("L/bills/2027/202701.bean") ?? "").includes("; === Reconciliation ==="));
 });
