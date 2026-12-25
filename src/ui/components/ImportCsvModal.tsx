@@ -1280,7 +1280,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
           </div>
 
           <div className="bcs-table-wrap bcs-import-table-scroll">
-            <table className="bcs-table">
+            <table className="bcs-table bcs-mobile-card-table bcs-import-table">
               <thead>
                 <tr>
                   <th style={{ width: 32 }} />

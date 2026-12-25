@@ -26,7 +26,7 @@
 
 </div>
 
-![Beancount Studio Dashboard](./docs/assets/dashboard-en.png)
+![Beancount Studio Desktop & Mobile Dashboard](./docs/assets/showcase-en.png)
 
 ### 100% Fava Compatible & Optional Fava Dashboards
 

@@ -40,13 +40,13 @@ interface AccountsTabProps {
   ) => Promise<{ path: string; files: string[] }>;
 }
 
-function getKindTabs(): Array<{ id: SubView; label: string }> {
+function getKindTabs(): Array<{ id: SubView; label: string; enSuffix?: string }> {
   return [
-    { id: "Assets", label: bi("资产 (Assets)", "Assets") },
-    { id: "Liabilities", label: bi("负债 (Liabilities)", "Liabilities") },
-    { id: "Expenses", label: bi("支出 (Expenses)", "Expenses") },
-    { id: "Income", label: bi("收入 (Income)", "Income") },
-    { id: "Equity", label: bi("权益 (Equity)", "Equity") },
+    { id: "Assets", label: bi("资产", "Assets"), enSuffix: bi(" (Assets)", "") },
+    { id: "Liabilities", label: bi("负债", "Liabilities"), enSuffix: bi(" (Liabilities)", "") },
+    { id: "Expenses", label: bi("支出", "Expenses"), enSuffix: bi(" (Expenses)", "") },
+    { id: "Income", label: bi("收入", "Income"), enSuffix: bi(" (Income)", "") },
+    { id: "Equity", label: bi("权益", "Equity"), enSuffix: bi(" (Equity)", "") },
     { id: "Opening", label: bi("期初余额", "Opening Balances") },
     { id: "ImportRules", label: bi("导入映射规则", "Import Rules") },
   ];
@@ -308,6 +308,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                   }}
                 >
                   {t.label}
+                  {t.enSuffix && <span className="bcs-subtab-en">{t.enSuffix}</span>}
                 </button>
               ))}
             </div>
@@ -461,7 +462,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
                 )}
 
                 <div className="bcs-table-wrap">
-                  <table className="bcs-table">
+                  <table className="bcs-table bcs-mobile-card-table bcs-opening-table">
                     <thead>
                       <tr>
                         <th>{bi("日期", "Date")}</th>
@@ -508,7 +509,7 @@ export const AccountsTab: React.FC<AccountsTabProps> = ({
               </>
             ) : (
               <div className="bcs-table-wrap">
-                <table className="bcs-table">
+                <table className="bcs-table bcs-mobile-card-table bcs-acct-table">
                   <thead>
                     <tr>
                       <th>{bi("Beancount 账户", "Account")}</th>

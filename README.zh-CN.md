@@ -26,7 +26,7 @@
 
 </div>
 
-![Beancount Studio 看板预览](./docs/assets/dashboard-zh.png)
+![Beancount Studio 桌面端与手机端看板预览](./docs/assets/showcase-zh.png)
 
 ### 100% 兼容原生 Fava & 可选 Fava Dashboards
 

@@ -228,7 +228,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
             )}
 
             <div className="bcs-table-wrap">
-              <table className="bcs-table">
+              <table className="bcs-table bcs-mobile-card-table bcs-review-table">
                 <thead>
                   <tr>
                     <th>{bi("日期", "Date")}</th>
@@ -249,22 +249,22 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
                     })
                     .map((item) => (
                       <tr key={item.id}>
-                        <td className="bcs-mono">{item.tx.date}</td>
-                        <td>
+                        <td className="bcs-mono bcs-rev-date">{item.tx.date}</td>
+                        <td className="bcs-rev-main">
                           <div>{item.tx.payee || item.tx.narration}</div>
                           {item.tx.payee && item.tx.narration && (
                             <div className="bcs-tx-sub">{item.tx.narration}</div>
                           )}
                         </td>
-                        <td>
+                        <td className="bcs-rev-reasons">
                           {item.reasons.map((r) => (
                             <span key={r} className="bcs-badge bcs-badge-warn">
                               {getReasonLabel(r)}
                             </span>
                           ))}
                         </td>
-                        <td className="bcs-acct-code">{item.posting.account}</td>
-                        <td className="num bcs-mono">
+                        <td className="bcs-acct-code bcs-rev-acct">{item.posting.account}</td>
+                        <td className="num bcs-mono bcs-rev-amt">
                           {item.posting.amount !== null
                             ? formatMoney(
                                 item.posting.amount,
@@ -272,7 +272,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
                               )
                             : "-"}
                         </td>
-                        <td>
+                        <td className="bcs-rev-cat">
                           <select
                             className="bcs-select-inline"
                             disabled={busy}
@@ -287,7 +287,7 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
                             ))}
                           </select>
                         </td>
-                        <td className="bcs-row-actions">
+                        <td className="bcs-row-actions bcs-rev-actions">
                           {!item.tx.isSynthetic && (
                             <button
                               className="bcs-btn-link"
@@ -328,8 +328,8 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
                 <th>{bi("日期", "Date")}</th>
                 <th>{bi("账户", "Account")}</th>
                 <th className="num">{bi("断言余额", "Asserted")}</th>
-                <th className="num">{bi("账面余额", "Actual")}</th>
-                <th className="num">{bi("差额 / 平账", "Diff / Pad")}</th>
+                <th className="num bcs-mobile-hide">{bi("账面余额", "Actual")}</th>
+                <th className="num bcs-mobile-hide">{bi("差额 / 平账", "Diff / Pad")}</th>
                 <th>{bi("状态", "Status")}</th>
               </tr>
             </thead>
@@ -345,10 +345,10 @@ export const ReviewTab: React.FC<ReviewTabProps> = ({
                     <td className="num bcs-mono">
                       {formatMoney(chk.asserted, chk.currency)}
                     </td>
-                    <td className="num bcs-mono">
+                    <td className="num bcs-mono bcs-mobile-hide">
                       {formatMoney(chk.actual, chk.currency)}
                     </td>
-                    <td className="num bcs-mono">
+                    <td className="num bcs-mono bcs-mobile-hide">
                       {Math.abs(chk.diff) < 0.01
                         ? "0.00"
                         : formatMoney(chk.diff, chk.currency)}

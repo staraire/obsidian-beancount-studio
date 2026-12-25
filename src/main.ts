@@ -8,6 +8,7 @@ import {
   WorkspaceLeaf,
 } from "obsidian";
 import { dirname, parseBeancountFile } from "./parser/beancountParser";
+import { renderHtmlToPngBytes } from "./exporter/mobilePosterPng";
 import { buildLedgerData } from "./parser/ledgerEngine";
 import {
   appendBalanceAssertion,
@@ -878,11 +879,6 @@ export default class BeancountStudioPlugin extends Plugin {
       throw new Error(bi("未加载账本", "No ledger loaded"));
     }
     const adapter = this.app.vault.adapter;
-    if (!Platform.isDesktopApp || !(adapter instanceof FileSystemAdapter)) {
-      new Notice(bi("移动端暂不支持直接生成 PNG，请使用「导出海报 HTML」", "Direct PNG export is desktop-only; please use Export HTML"));
-      throw new Error(bi("当前平台不支持直接生成 PNG", "Direct PNG export is not supported on this platform"));
-    }
-
     const rootDir = dirname(
       normalizeMainFilePath(this.currentLedger.config.mainFile)
     );
@@ -891,6 +887,51 @@ export default class BeancountStudioPlugin extends Plugin {
       await adapter.mkdir(reportsDir);
     }
     const targetPath = `${reportsDir}/${pngFileName}`;
+
+    if (!Platform.isDesktopApp || !(adapter instanceof FileSystemAdapter)) {
+      const pngBytes = await renderHtmlToPngBytes(html, width, estimatedHeight);
+      const arrayBuf = pngBytes.buffer.slice(
+        pngBytes.byteOffset,
+        pngBytes.byteOffset + pngBytes.byteLength
+      ) as ArrayBuffer;
+      await adapter.writeBinary(targetPath, arrayBuf);
+
+      const nav = navigator as Navigator & {
+        share?: (data: ShareData) => Promise<void>;
+        canShare?: (data: ShareData) => boolean;
+      };
+      let shared = false;
+      try {
+        const pngFile = new File([arrayBuf], pngFileName, { type: "image/png" });
+        if (typeof nav.share === "function" && (!nav.canShare || nav.canShare({ files: [pngFile] }))) {
+          await nav.share({ files: [pngFile], title: pngFileName });
+          shared = true;
+        }
+      } catch (err) {
+        // Ignore user cancelling the system share sheet
+        if ((err as DOMException)?.name === "AbortError") {
+          shared = true;
+        }
+      }
+
+      const savedFile = this.app.vault.getAbstractFileByPath(targetPath);
+      if (savedFile instanceof TFile) {
+        void this.app.workspace.getLeaf(true).openFile(savedFile);
+      }
+      new Notice(
+        shared
+          ? bi(
+              `已导出海报 PNG 至 ${targetPath}`,
+              `Exported poster PNG to ${targetPath}`
+            )
+          : bi(
+              `已导出高清海报 PNG 至 ${targetPath}（可点击右上角分享或保存到相册）`,
+              `Exported poster PNG to ${targetPath} (use Share menu to save to Photos)`
+            )
+      );
+      return targetPath;
+    }
+
     const absPngPath = adapter.getFullPath(targetPath);
 
     const req = (window as DesktopExportWindow).require;

@@ -132,9 +132,9 @@ const TreeCard: React.FC<{
               <tr>
                 <th>{bi("科目", "Account")}</th>
                 <th className="num">{bi("本期", "Current")}</th>
-                {hasComparison && <th className="num">{bi("上期", "Previous")}</th>}
+                {hasComparison && <th className="num bcs-mobile-hide">{bi("上期", "Previous")}</th>}
                 {hasComparison && <th className="num">{bi("环比", "Delta")}</th>}
-                <th style={{ width: 96 }}>{bi("占比", "Share")}</th>
+                <th className="bcs-mobile-hide" style={{ width: 96 }}>{bi("占比", "Share")}</th>
               </tr>
             </thead>
             <tbody>
@@ -189,7 +189,7 @@ const TreeCard: React.FC<{
                       {formatMoney(node.amount, currency)}
                     </td>
                     {hasComparison && (
-                      <td className="num bcs-mono bcs-muted">
+                      <td className="num bcs-mono bcs-muted bcs-mobile-hide">
                         {formatMoney(node.prevAmount ?? 0, currency)}
                       </td>
                     )}
@@ -198,7 +198,7 @@ const TreeCard: React.FC<{
                         {renderTreeDelta(node, kind)}
                       </td>
                     )}
-                    <td>
+                    <td className="bcs-mobile-hide">
                       <div className="bcs-share-cell">
                         <div className="bcs-share-track">
                           <div

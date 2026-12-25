@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import Chart, { type ChartConfiguration, type ChartType } from "chart.js/auto";
 
 interface ChartCanvasProps<T extends ChartType = ChartType> {
@@ -15,8 +15,50 @@ export function ChartCanvas<T extends ChartType = ChartType>({
   scrollToEnd = false,
 }: ChartCanvasProps<T>) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<Chart | null>(null);
+  const [isNarrow, setIsNarrow] = useState<boolean>(
+    () => typeof window !== "undefined" && window.innerWidth < 480
+  );
+
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+
+    let rafId = 0;
+    let timerId = 0;
+
+    const syncSize = () => {
+      const w = wrap.clientWidth || (typeof window !== "undefined" ? window.innerWidth : 1024);
+      setIsNarrow((prev) => (prev === (w < 480) ? prev : w < 480));
+      if (rafId) window.cancelAnimationFrame(rafId);
+      rafId = window.requestAnimationFrame(() => {
+        chartRef.current?.resize();
+      });
+    };
+
+    const handleOrientation = () => {
+      syncSize();
+      if (timerId) window.clearTimeout(timerId);
+      timerId = window.setTimeout(syncSize, 180);
+    };
+
+    syncSize();
+    const ro =
+      typeof ResizeObserver !== "undefined" ? new ResizeObserver(syncSize) : null;
+    ro?.observe(wrap);
+    window.addEventListener("resize", syncSize);
+    window.addEventListener("orientationchange", handleOrientation);
+
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", syncSize);
+      window.removeEventListener("orientationchange", handleOrientation);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      if (timerId) window.clearTimeout(timerId);
+    };
+  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -39,6 +81,10 @@ export function ChartCanvas<T extends ChartType = ChartType>({
     const baseTooltip = basePlugins.tooltip ?? {};
     const baseScales = baseOptions.scales;
     const isDoughnut = baseConfig.type === "doughnut" || baseConfig.type === "pie";
+    const stackLegendBottom =
+      isDoughnut &&
+      isNarrow &&
+      (!baseLegend.position || baseLegend.position === "right");
 
     const mergedConfig: ChartConfiguration = {
       ...baseConfig,
@@ -59,15 +105,24 @@ export function ChartCanvas<T extends ChartType = ChartType>({
           ...basePlugins,
           legend: {
             ...baseLegend,
+            ...(stackLegendBottom ? { position: "bottom" } : {}),
             labels: {
               color: textMuted,
               usePointStyle: true,
               pointStyle: "circle",
               boxWidth: 8,
               boxHeight: 8,
-              padding: 14,
-              font: { size: 12 },
+              padding: stackLegendBottom ? 8 : 14,
+              font: { size: stackLegendBottom ? 11 : 12 },
               ...baseLegend.labels,
+              ...(stackLegendBottom
+                ? {
+                    padding: 8,
+                    boxWidth: 8,
+                    boxHeight: 8,
+                    font: { size: 11 },
+                  }
+                : {}),
             },
           },
           tooltip: {
@@ -120,14 +175,19 @@ export function ChartCanvas<T extends ChartType = ChartType>({
       chartRef.current?.destroy();
       chartRef.current = null;
     };
-  }, [config, scrollToEnd]);
+  }, [config, scrollToEnd, isNarrow]);
+
+  const isDoughnutType = config.type === "doughnut" || config.type === "pie";
+  const effectiveHeight =
+    isDoughnutType && isNarrow ? Math.max(height, 320) : height;
 
   if (minWidth && minWidth > 0) {
     return (
       <div ref={scrollRef} className="bcs-chart-scroll">
         <div
+          ref={wrapRef}
           className="bcs-chart-wrap"
-          style={{ height, minWidth: `${minWidth}px` }}
+          style={{ height: effectiveHeight, minWidth: `${minWidth}px` }}
         >
           <canvas ref={canvasRef} />
         </div>
@@ -136,7 +196,7 @@ export function ChartCanvas<T extends ChartType = ChartType>({
   }
 
   return (
-    <div className="bcs-chart-wrap" style={{ height }}>
+    <div ref={wrapRef} className="bcs-chart-wrap" style={{ height: effectiveHeight }}>
       <canvas ref={canvasRef} />
     </div>
   );

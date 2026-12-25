@@ -83,13 +83,13 @@ const GroupTable: React.FC<{
         </span>
       </div>
       <div className="bcs-table-wrap">
-        <table className="bcs-table">
+        <table className="bcs-table bcs-assets-group-table">
           <thead>
             <tr>
               <th>{bi("账户", "Account")}</th>
               <th>{bi("对账状态", "Reconciled")}</th>
-              <th className="num">{bi("期间流入", "Inflow")}</th>
-              <th className="num">{bi("期间流出", "Outflow")}</th>
+              <th className="num bcs-mobile-hide">{bi("期间流入", "Inflow")}</th>
+              <th className="num bcs-mobile-hide">{bi("期间流出", "Outflow")}</th>
               <th className="num">{bi("期末余额", "Balance")}</th>
             </tr>
           </thead>
@@ -103,7 +103,7 @@ const GroupTable: React.FC<{
                     className="bcs-group-header-row"
                     onClick={() => toggleGroup(g.groupKey)}
                   >
-                    <td colSpan={4}>
+                    <td colSpan={4} className="bcs-group-header-label">
                       <span className="bcs-group-caret">
                         {isCollapsed ? "▸" : "▾"}
                       </span>
@@ -126,7 +126,7 @@ const GroupTable: React.FC<{
                         className="bcs-row-clickable"
                         onClick={() => onSelectAccount(a.account)}
                       >
-                        <td style={{ paddingLeft: 26 }}>
+                        <td className="bcs-asset-acct">
                           <div className="bcs-acct-name">
                             {a.displayName}
                             {a.closed && (
@@ -137,14 +137,14 @@ const GroupTable: React.FC<{
                           </div>
                           <div className="bcs-acct-code">{a.account}</div>
                         </td>
-                        <td>{renderReconcilePill(a)}</td>
-                        <td className="num bcs-pos">
+                        <td className="bcs-asset-status">{renderReconcilePill(a)}</td>
+                        <td className="num bcs-pos bcs-mobile-hide">
                           {a.inflow > 0 ? formatMoney(a.inflow, currency) : "-"}
                         </td>
-                        <td className="num bcs-neg">
+                        <td className="num bcs-neg bcs-mobile-hide">
                           {a.outflow > 0 ? formatMoney(a.outflow, currency) : "-"}
                         </td>
-                        <td className="num bcs-mono">
+                        <td className="num bcs-mono bcs-asset-bal">
                           <strong>{formatMoney(a.balance, currency)}</strong>
                         </td>
                       </tr>

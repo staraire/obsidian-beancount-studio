@@ -86,11 +86,11 @@ export function addAccountPickerSetting(
         cls: `bcs-combobox-item${idx === activeIndex ? " active" : ""}`,
       });
       item.createSpan({
-        cls: "bcs-combobox-main",
+        cls: "bcs-combobox-label",
         text: getAccountDisplay(acc, aliases),
       });
       item.createSpan({
-        cls: "bcs-combobox-sub bcs-mono",
+        cls: "bcs-combobox-path bcs-mono",
         text: acc.name,
       });
       item.addEventListener("mousedown", (e) => {

@@ -597,7 +597,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             </span>
           </div>
           <div className="bcs-table-wrap">
-            <table className="bcs-table">
+            <table className="bcs-table bcs-mobile-card-table bcs-anomaly-table">
               <thead>
                 <tr>
                   <th>{bi("日期", "Date")}</th>
@@ -611,19 +611,19 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
               <tbody>
                 {analytics.anomalies.map((item) => (
                   <tr key={item.tx.id}>
-                    <td className="bcs-mono">{item.tx.date}</td>
-                    <td className="bcs-ellipsis">
+                    <td className="bcs-mono bcs-anom-date">{item.tx.date}</td>
+                    <td className="bcs-ellipsis bcs-anom-main">
                       {item.tx.payee || item.tx.narration}
                       {item.tx.payee && item.tx.narration && (
                         <span className="bcs-muted"> · {item.tx.narration}</span>
                       )}
                     </td>
-                    <td>
+                    <td className="bcs-anom-cat">
                       <span className="bcs-badge">{item.categoryLabel}</span>
                     </td>
-                    <td className="bcs-muted">{item.reason}</td>
-                    <td className="num bcs-neg">{formatMoney(item.amount, currency)}</td>
-                    <td>
+                    <td className="bcs-muted bcs-anom-reason">{item.reason}</td>
+                    <td className="num bcs-neg bcs-anom-amt">{formatMoney(item.amount, currency)}</td>
+                    <td className="bcs-anom-actions">
                       {!item.tx.isSynthetic && (
                         <button
                           className="bcs-btn-link"

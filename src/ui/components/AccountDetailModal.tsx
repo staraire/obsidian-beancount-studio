@@ -197,7 +197,7 @@ const AccountDetailContent: React.FC<ContentProps> = ({
           <div className="bcs-empty">{bi("暂无交易流水", "No transactions")}</div>
         ) : (
           <div className="bcs-table-wrap">
-            <table className="bcs-table">
+            <table className="bcs-table bcs-mobile-card-table bcs-detail-tx-table">
               <thead>
                 <tr>
                   <th>{bi("日期", "Date")}</th>

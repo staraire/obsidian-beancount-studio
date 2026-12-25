@@ -223,7 +223,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
         </div>
 
         <div className="bcs-table-wrap">
-          <table className="bcs-table">
+          <table className="bcs-table bcs-mobile-card-table bcs-tx-table">
             <thead>
               <tr>
                 <th>{bi("日期", "Date")}</th>
@@ -254,13 +254,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
 
                 return (
                   <tr key={tx.id}>
-                    <td className="bcs-mono">
+                    <td className="bcs-mono bcs-tx-col-date">
                       {tx.date}
                       {tx.isSynthetic && (
                         <span className="bcs-badge bcs-badge-muted">{bi("均摊", "Amortized")}</span>
                       )}
                     </td>
-                    <td>
+                    <td className="bcs-tx-col-main">
                       <div className="bcs-tx-title">
                         {tx.payee || tx.narration || bi("（无标题）", "(Untitled)")}
                         {tx.postings.length > 2 && (
@@ -282,7 +282,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         <div className="bcs-tx-sub">{tx.narration}</div>
                       )}
                     </td>
-                    <td>
+                    <td className="bcs-tx-col-cat">
                       {isExpense && !tx.isSynthetic ? (
                         <select
                           className="bcs-select-inline"
@@ -316,7 +316,7 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         <span className="bcs-badge bcs-badge-muted">{bi("调拨转账", "Transfer")}</span>
                       )}
                     </td>
-                    <td className="bcs-muted">
+                    <td className="bcs-muted bcs-tx-col-acct">
                       {assetPosting
                         ? getAccountLabel(
                             assetPosting.account,
@@ -326,13 +326,13 @@ export const TransactionsTab: React.FC<TransactionsTabProps> = ({
                         : "-"}
                     </td>
                     <td
-                      className={`num bcs-mono ${
+                      className={`num bcs-mono bcs-tx-col-amt ${
                         isIncome ? "bcs-pos" : isExpense ? "bcs-neg" : ""
                       }`}
                     >
                       {formatMoney(displayAmt, ccy)}
                     </td>
-                    <td className="bcs-row-actions">
+                    <td className="bcs-row-actions bcs-tx-col-actions">
                       {!tx.isSynthetic && (
                         <>
                           <button

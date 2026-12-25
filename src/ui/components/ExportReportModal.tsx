@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { App, Modal, Notice } from "obsidian";
+import { App, Modal, Notice, Platform } from "obsidian";
 import type { LedgerData } from "../../types";
 import {
   computeAnalytics,
@@ -307,10 +307,17 @@ const ExportReportContent: React.FC<ContentProps> = ({
         </div>
         <div className="bcs-muted">
           {tab === "report" ? (
-            <>
-              {bi("纯本地生成单文件 HTML 或 PDF，自动归档至账本", "Generated locally and saved to")}{" "}
-              <code>reports/{fileName}</code> / <code>reports/{pdfFileName}</code>
-            </>
+            Platform.isDesktopApp ? (
+              <>
+                {bi("纯本地生成单文件 HTML 或 PDF，自动归档至账本", "Generated locally and saved to")}{" "}
+                <code>reports/{fileName}</code> / <code>reports/{pdfFileName}</code>
+              </>
+            ) : (
+              <>
+                {bi("纯本地生成单文件 HTML，自动归档至账本", "Generated locally and saved to")}{" "}
+                <code>reports/{fileName}</code>
+              </>
+            )
           ) : (
             <>
               {bi("实时预览 4 套不同叙事风格长图，支持隐私打码后一键导出至", "Live-preview 4 distinct visual styles and export to")}{" "}
@@ -539,20 +546,22 @@ const ExportReportContent: React.FC<ContentProps> = ({
           <div className="bcs-btn-group">
             <button
               type="button"
-              className="bcs-btn"
+              className={Platform.isDesktopApp ? "bcs-btn" : "bcs-btn bcs-btn-primary"}
               disabled={busy}
               onClick={() => void handleSaveHtml()}
             >
               {busy ? bi("处理中…", "Working…") : bi("导出 HTML", "Export HTML")}
             </button>
-            <button
-              type="button"
-              className="bcs-btn bcs-btn-primary"
-              disabled={busy}
-              onClick={() => void handleExportPdf()}
-            >
-              {busy ? bi("正在生成 PDF…", "Rendering PDF…") : bi("导出 PDF", "Export PDF")}
-            </button>
+            {Platform.isDesktopApp && (
+              <button
+                type="button"
+                className="bcs-btn bcs-btn-primary"
+                disabled={busy}
+                onClick={() => void handleExportPdf()}
+              >
+                {busy ? bi("正在生成 PDF…", "Rendering PDF…") : bi("导出 PDF", "Export PDF")}
+              </button>
+            )}
           </div>
         ) : (
           <div className="bcs-btn-group">

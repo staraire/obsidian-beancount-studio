@@ -211,7 +211,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
       </div>
 
       <div className="bcs-reconcile-toolbar">
-        <label className="bcs-inline-check">
+        <label className="bcs-inline-check bcs-reconcile-date-field">
           <span>{bi("断言日期", "Date")}</span>
           <input
             type="date"
@@ -244,7 +244,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
           </button>
         </div>
 
-        <label className="bcs-inline-check">
+        <label className="bcs-inline-check bcs-reconcile-pad-field">
           <span>{bi("默认平账科目", "Pad Account")}</span>
           <select
             className="bcs-select"
@@ -292,7 +292,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
       </div>
 
       <div className="bcs-table-wrap">
-        <table className="bcs-table">
+        <table className="bcs-table bcs-mobile-card-table bcs-reconcile-table">
           <thead>
             <tr>
               <th>{bi("账户", "Account")}</th>
@@ -315,7 +315,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
 
               return (
                 <tr key={row.account}>
-                  <td>
+                  <td className="bcs-rec-acct">
                     <button
                       type="button"
                       className="bcs-btn-link"
@@ -325,7 +325,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
                     </button>
                     <div className="bcs-tx-sub bcs-mono">{row.account}</div>
                   </td>
-                  <td>
+                  <td className="bcs-rec-last">
                     {row.isFailing ? (
                       <span className="bcs-badge bcs-badge-err">
                         {bi(
@@ -353,10 +353,10 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
                       </div>
                     )}
                   </td>
-                  <td className="num bcs-mono">
+                  <td className="num bcs-mono bcs-rec-book">
                     {formatMoney(row.bookBalance, ccy)}
                   </td>
-                  <td>
+                  <td className="bcs-rec-actual">
                     <input
                       type="number"
                       step="0.01"
@@ -371,7 +371,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
                       }
                     />
                   </td>
-                  <td className="num bcs-mono">
+                  <td className="num bcs-mono bcs-rec-diff">
                     {!hasVal ? (
                       <span className="bcs-muted">—</span>
                     ) : absDiff < 0.005 ? (
@@ -388,7 +388,7 @@ export const ReconciliationWorkbench: React.FC<ReconciliationWorkbenchProps> = (
                       </span>
                     )}
                   </td>
-                  <td className="bcs-row-actions">
+                  <td className="bcs-row-actions bcs-rec-actions">
                     {hasVal && absDiff < 0.005 && (
                       <button
                         type="button"

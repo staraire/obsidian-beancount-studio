@@ -529,21 +529,24 @@ const TransactionModalContent: React.FC<ContentProps> = ({
             className={`bcs-modal-tab ${tab === "tx" ? "active" : ""}`}
             onClick={() => setTab("tx")}
           >
-            {bi("交易 (Transaction)", "Transaction")}
+            {bi("交易", "Transaction")}
+            <span className="bcs-modal-tab-sub">{bi(" (Transaction)", "")}</span>
           </button>
           <button
             type="button"
             className={`bcs-modal-tab ${tab === "balance" ? "active" : ""}`}
             onClick={() => setTab("balance")}
           >
-            {bi("余额断言 (Balance)", "Balance")}
+            {bi("余额断言", "Balance")}
+            <span className="bcs-modal-tab-sub">{bi(" (Balance)", "")}</span>
           </button>
           <button
             type="button"
             className={`bcs-modal-tab ${tab === "note" ? "active" : ""}`}
             onClick={() => setTab("note")}
           >
-            {bi("备注 (Note)", "Note")}
+            {bi("备注", "Note")}
+            <span className="bcs-modal-tab-sub">{bi(" (Note)", "")}</span>
           </button>
         </div>
       )}

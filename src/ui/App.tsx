@@ -261,69 +261,73 @@ export const App: React.FC<AppProps> = ({
       <header className="bcs-topbar">
         <div className="bcs-topbar-left">
           <div className="bcs-brand">Beancount Studio</div>
-          <select
-            className="bcs-select"
-            value={activeLedgerId}
-            onChange={(e) => void onSwitchLedger(e.target.value)}
-          >
-            {ledgers.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.name}
-              </option>
-            ))}
-          </select>
-          <button
-            className="bcs-btn bcs-btn-icon"
-            title={bi("添加或创建账本", "Add or create ledger")}
-            aria-label={bi("添加账本", "Add ledger")}
-            onClick={() => onOpenOnboarding("add")}
-          >
-            +
-          </button>
-
-          <div className="bcs-seg">
-            {(["month", "year", "all"] as PeriodMode[]).map((mode) => (
-              <button
-                key={mode}
-                className={`bcs-seg-btn ${period === mode ? "active" : ""}`}
-                onClick={() => setPeriod(mode)}
-              >
-                {mode === "month"
-                  ? bi("按月", "Month")
-                  : mode === "year"
-                    ? bi("按年", "Year")
-                    : bi("全部", "All")}
-              </button>
-            ))}
+          <div className="bcs-topbar-ledger-group">
+            <select
+              className="bcs-select"
+              value={activeLedgerId}
+              onChange={(e) => void onSwitchLedger(e.target.value)}
+            >
+              {ledgers.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.name}
+                </option>
+              ))}
+            </select>
+            <button
+              className="bcs-btn bcs-btn-icon"
+              title={bi("添加或创建账本", "Add or create ledger")}
+              aria-label={bi("添加账本", "Add ledger")}
+              onClick={() => onOpenOnboarding("add")}
+            >
+              +
+            </button>
           </div>
 
-          {period === "month" && ledger && (
-            <select
-              className="bcs-select"
-              value={effectiveMonth}
-              onChange={(e) => setSelectedMonth(e.target.value)}
-            >
-              {monthOptions.map((m) => (
-                <option key={m} value={m}>
-                  {m}
-                </option>
+          <div className="bcs-topbar-period-group">
+            <div className="bcs-seg">
+              {(["month", "year", "all"] as PeriodMode[]).map((mode) => (
+                <button
+                  key={mode}
+                  className={`bcs-seg-btn ${period === mode ? "active" : ""}`}
+                  onClick={() => setPeriod(mode)}
+                >
+                  {mode === "month"
+                    ? bi("按月", "Month")
+                    : mode === "year"
+                      ? bi("按年", "Year")
+                      : bi("全部", "All")}
+                </button>
               ))}
-            </select>
-          )}
+            </div>
 
-          {period === "year" && ledger && (
-            <select
-              className="bcs-select"
-              value={effectiveYear}
-              onChange={(e) => setSelectedYear(Number(e.target.value))}
-            >
-              {yearOptions.map((y) => (
-                <option key={y} value={y}>
-                  {bi(`${y} 年`, String(y))}
-                </option>
-              ))}
-            </select>
-          )}
+            {period === "month" && ledger && (
+              <select
+                className="bcs-select"
+                value={effectiveMonth}
+                onChange={(e) => setSelectedMonth(e.target.value)}
+              >
+                {monthOptions.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            )}
+
+            {period === "year" && ledger && (
+              <select
+                className="bcs-select"
+                value={effectiveYear}
+                onChange={(e) => setSelectedYear(Number(e.target.value))}
+              >
+                {yearOptions.map((y) => (
+                  <option key={y} value={y}>
+                    {bi(`${y} 年`, String(y))}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         </div>
 
         <div className="bcs-topbar-right">
