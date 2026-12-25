@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.4] - 2026-12-25
+
+- **Mobile UI Layout**: Redesigned phone screens (`<= 640px`) with a 3×2 topbar action grid, 3×2 segmented tab grid, 2×2 KPI & pace cards, horizontal viewport lock, bottom floating toolbar safe padding, and zero-scroll mobile card layouts for Overview anomalies, Assets/Liabilities, Accounts, Transactions, Review/Reconciliation, Account Detail, and CSV Import preview tables.
+- **Mobile Modals & Forms**: Made `Quick Entry` tabs fit in one non-scrolling row, converted posting rows into structured cards, fixed Obsidian Mobile date-picker calendar icon overlap, stacked `Schedules` & `Snippets` add/edit forms vertically, fixed `domAccountPicker` dropdown typography, turned Settings tabs into a 3-column grid, hid desktop-only PDF export on mobile, and unified solid accent primary buttons across desktop and mobile.
+- **Responsive Chart Rotation**: Updated `ChartCanvas` with `ResizeObserver` and `orientationchange` handling plus container `max-width` constraints so bar/line and doughnut charts (with bottom legends on narrow screens) restore cleanly when rotating between landscape and portrait.
+- **Native Mobile PNG Poster Export**: Added pure WebView rendering (`src/exporter/mobilePosterPng.ts`: HTML → SVG `<foreignObject>` → high-DPI Canvas → PNG) saving to `reports/<file>.png`, invoking the system Share Sheet when available, and opening the exported image inside Obsidian.
+- **README Showcases**: Added equal-height side-by-side desktop + mobile dark-mode showcase images (`showcase-en.png` / `showcase-zh.png`) with full topbars and due-schedule banners in both READMEs.
+
+- **手机端界面全面适配**：窄屏（`<= 640px`）顶部操作栏与主导航标签改为 3×2 网格，KPI 与节奏统计条改为 2×2 布局，锁定水平视口并增加底栏安全留白；将总览大额异常提醒、资产/负债账户明细、账户管理、流水列表、审核队列、逐账户核账、账户详情流水及 CSV 导入预览表全面转为无横向滚动卡片布局。
+- **弹窗、表单与主按钮统一**：「快速录入」顶部 `交易 / 余额断言 / 备注` 压缩为单行免滑动，分录行卡片化；修复移动端日期框左侧日历图标与数字重叠；「计划 / 模板」新增编辑表单纵向全宽排版；修复 `domAccountPicker` 下拉项样式类名；设置页标签改为 3 列网格；移动端隐藏桌面端专用的 PDF 导出按钮；统一桌面端与移动端主按钮（`+ 记一笔`）为全紫实心。
+- **横竖屏切换图表还原**：`ChartCanvas` 新增 `ResizeObserver` 与 `orientationchange` 动态响应及 `max-width` 约束，修复横屏切回竖屏后柱状/曲线图与环形图（窄屏图例自动移至底部）无法还原的问题。
+- **移动端原生 PNG 海报导出**：新增纯 WebView 渲染链路（`src/exporter/mobilePosterPng.ts`：HTML → SVG `<foreignObject>` → 高清 Canvas → PNG），无需 Python/Electron，自动保存到 `reports/<file>.png` 并支持调起系统分享面板（保存相册）及在 Obsidian 内打开预览。
+- **README 展示图升级**：中英文 README 更新为桌面端（含完整顶栏按钮与到期提醒横幅）与手机端严格等高齐平的暗色并排展示图（`showcase-en.png` / `showcase-zh.png`）。
+
 ## [0.2.3] - 2026-12-24
 
 - **Dashboard Charts**: Added `12M / 24M / Yearly / All` range switcher anchored to the selected period (compressed to keep Y-axis visible). Added doughnut slice percentage labels (≥ 6%), inline legend percentages, centered totals, and `Expense / Income / Tags` switcher on Overview.
