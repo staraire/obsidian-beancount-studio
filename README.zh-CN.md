@@ -28,12 +28,6 @@
 
 ![Beancount Studio 桌面端与手机端看板预览](./docs/assets/showcase-zh.png)
 
-### 内置主题皮肤（星露谷主题预览）
-
-默认跟随当前 Obsidian 外观，也可随时在顶栏一键切换 **5 套内置皮肤**（**岁时手账**、**森林青岚**、**财经报刊**、**星露谷**、**夜航 Nightfall**）——仅作用于 Beancount Studio 自己的看板与弹窗（图表配色自动联动），不影响你的其他笔记：
-
-![Beancount Studio 星露谷主题桌面端与手机端预览](./docs/assets/theme-stardew-zh.png)
-
 ### 100% 兼容原生 Fava & 可选 Fava Dashboards
 
 所有账本均遵循 **100% 标准 Beancount 语法**（原生 Fava 0 错误直接打开，零厂商锁定）。还可在 **设置 → 账本配置 → 启用 Fava Dashboard 模板** 中按账本单独开启（默认关闭，需安装 `pip install fava-dashboards`），一键生成同款 `dashboards.yaml`：
@@ -48,6 +42,20 @@
     <td width="50%"><img src="./docs/assets/fava-dashboard-zh.png" alt="Fava Dashboards 模板效果" width="100%" /></td>
   </tr>
 </table>
+
+---
+
+## 内置主题皮肤
+
+默认跟随当前 Obsidian 外观，也可随时从顶栏双色圆点或 **设置 → 通用与提醒 → 看板主题** 一键切换 **5 套内置皮肤** ——仅作用于 Beancount Studio 自己的看板与全部弹窗（图表配色自动联动），不影响你的其他笔记。
+
+### 星露谷主题（桌面端 & 手机端）
+
+![Beancount Studio 星露谷主题桌面端与手机端预览](./docs/assets/theme-stardew-zh.png)
+
+### 岁时手账 · 森林青岚 · 财经报刊 · 夜航 Nightfall
+
+![Beancount Studio 内置主题皮肤总览](./docs/assets/themes-gallery-zh.png)
 
 ---
 

@@ -28,12 +28,6 @@
 
 ![Beancount Studio Desktop & Mobile Dashboard](./docs/assets/showcase-en.png)
 
-### Built-in Themes (Stardew Valley Preview)
-
-Matches your Obsidian theme by default, or switch anytime from the topbar between **5 built-in themes** (**Watercolor Journal**, **Matcha Botanical**, **Financial Editorial**, **Stardew Valley**, and **Nightfall**) — only styles Beancount Studio (including synced chart colors and modals) without affecting your other notes:
-
-![Beancount Studio Stardew Valley Theme — Desktop & Mobile](./docs/assets/theme-stardew-en.png)
-
 ### 100% Fava Compatible & Optional Fava Dashboards
 
 Every ledger uses **100% standard Beancount syntax** (0 errors in native Fava, zero vendor lock-in). You can also opt in per ledger under **Settings → Ledgers → Enable Fava Dashboards template** (off by default, requires `pip install fava-dashboards`) to auto-generate a matching `dashboards.yaml`:
@@ -48,6 +42,20 @@ Every ledger uses **100% standard Beancount syntax** (0 errors in native Fava, z
     <td width="50%"><img src="./docs/assets/fava-dashboard-en.png" alt="Optional Fava Dashboards view" width="100%" /></td>
   </tr>
 </table>
+
+---
+
+## Built-in Themes
+
+Matches your Obsidian theme by default, or switch anytime from the topbar or **Settings → General & Alerts → Dashboard theme** between **5 built-in themes** — only styles Beancount Studio (including synced chart colors and all modals) without affecting your other notes.
+
+### Stardew Valley (Desktop & Mobile)
+
+![Beancount Studio Stardew Valley Theme — Desktop & Mobile](./docs/assets/theme-stardew-en.png)
+
+### Watercolor Journal · Matcha Botanical · Financial Editorial · Nightfall
+
+![Beancount Studio Built-in Themes Gallery](./docs/assets/themes-gallery-en.png)
 
 ---
 
