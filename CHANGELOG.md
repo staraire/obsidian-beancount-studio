@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.2.5] - 2026-12-26
+
+- **Watercolor Journal Annual Poster ("A Year in Little Moments")**: Replaced the 4th annual poster style (*Sunny Bento*) with a hand-painted watercolor memory journal (`src/exporter/posterJournal*.ts`, offline base64 WebP illustrations) featuring a full-year activity calendar, four-season vignettes, monthly trend, savings growth jar, closing letter, full EN/ZH localization, strict privacy masking, and a cover thumbnail preview in the Export modal.
+- **Up to 3x HD PNG & Long-Poster Export**: Desktop PNG export now waits for fonts and image decoding, raises max capture height to `12000px`, and renders 480px posters at `3x` Retina scale (`1440px` wide). Mobile WebView PNG export also waits for fonts/images, raises height cap to `10000px`, and dynamically caps scale by total pixel/canvas height limits to prevent OOM on long posters.
+- **Tests & Docs**: Added unit tests covering journal poster edge cases, locales, currencies, and privacy masking, and updated EN/ZH README and export guides.
+
+- **全新水彩手账年度海报（「岁时记 / A Year in Little Moments」）**：将第 4 款年度消费海报风格（原 Sunny Bento）全面升级为手绘水彩记忆手账（`src/exporter/posterJournal*.ts`，离线内嵌 WebP 插画），包含全年活跃日历、四季片段卡片、月度趋势、储蓄成长罐与年终寄语，支持中英文切换、严格隐私脱敏，并在导出弹窗风格卡片中新增封面缩略图预览。
+- **最高 3x 高清 PNG 与超长图导出增强**：桌面端 PNG 导出新增字体与图片解码等待，最大截取高度提升至 `12000px`，480px 宽海报默认采用 `3x` Retina 缩放（输出 `1440px` 宽）；移动端 WebView 导出同步增加字体/图片等待、高度上限提至 `10000px`，并按总像素（14M）与画布高度（8192）动态限幅防爆内存。
+- **测试与文档同步**：补充手账海报边界场景、多语言、多币种与隐私模式单元测试，并同步更新中英文 README 与导出指南。
+
 ## [0.2.4] - 2026-12-25
 
 - **Mobile UI Layout**: Redesigned phone screens (`<= 640px`) with a 3×2 topbar action grid, 3×2 segmented tab grid, 2×2 KPI & pace cards, horizontal viewport lock, bottom floating toolbar safe padding, and zero-scroll mobile card layouts for Overview anomalies, Assets/Liabilities, Accounts, Transactions, Review/Reconciliation, Account Detail, and CSV Import preview tables.
