@@ -28,6 +28,12 @@
 
 ![Beancount Studio 桌面端与手机端看板预览](./docs/assets/showcase-zh.png)
 
+### 独立作用域看板与弹窗主题（星露谷主题预览）
+
+默认跟随当前 Obsidian 主题，也可随时从顶栏一键切换 **5 套内置氛围预设**（**岁时手账**、**森林青岚**、**财经报刊**、**星露谷**、**夜航 Nightfall**）——严格限定在 Beancount Studio 视图与弹窗内，图表配色自动联动，不影响其他笔记：
+
+![Beancount Studio 星露谷主题桌面端与手机端预览](./docs/assets/theme-stardew-zh.png)
+
 ### 100% 兼容原生 Fava & 可选 Fava Dashboards
 
 所有账本均遵循 **100% 标准 Beancount 语法**（原生 Fava 0 错误直接打开，零厂商锁定）。还可在 **设置 → 账本配置 → 启用 Fava Dashboard 模板** 中按账本单独开启（默认关闭，需安装 `pip install fava-dashboards`），一键生成同款 `dashboards.yaml`：

@@ -28,6 +28,12 @@
 
 ![Beancount Studio Desktop & Mobile Dashboard](./docs/assets/showcase-en.png)
 
+### Scoped Dashboard & Modal Themes (Stardew Valley Preview)
+
+Follows your Obsidian theme by default, or switch anytime from the topbar between **5 built-in presets** (**Watercolor Journal**, **Matcha Botanical**, **Financial Editorial**, **Stardew Valley**, and **Nightfall**) — scoped strictly to Beancount Studio views & modals with synced chart palettes:
+
+![Beancount Studio Stardew Valley Theme — Desktop & Mobile](./docs/assets/theme-stardew-en.png)
+
 ### 100% Fava Compatible & Optional Fava Dashboards
 
 Every ledger uses **100% standard Beancount syntax** (0 errors in native Fava, zero vendor lock-in). You can also opt in per ledger under **Settings → Ledgers → Enable Fava Dashboards template** (off by default, requires `pip install fava-dashboards`) to auto-generate a matching `dashboards.yaml`:
