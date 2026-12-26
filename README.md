@@ -56,11 +56,11 @@ Every ledger uses **100% standard Beancount syntax** (0 errors in native Fava, z
 - **Visual Import Rule Manager** — Edit payment-method mappings, category/keyword rules (`sep: ','`), and `ignore: true` rules directly inside Obsidian while preserving YAML comments.
 - **Native CodeMirror 6 `.bean` Editor** — Open `.bean` / `.beancount` files directly in Obsidian with syntax highlighting, account/directive autocomplete, column-aligned formatting, and live diagnostics.
 - **Offline HTML / PDF Financial Reports** — Self-contained A4 reports with inline SVG charts, automated insights, privacy masking, and silent desktop PDF export (Electron `printToPDF` with headless Edge/Chrome fallback).
-- **4-Style Annual Spending Poster Exporter** — Generate shareable long-image recaps with live preview, privacy masking, and true 2x Retina PNG export:
+- **4-Style Annual Spending Poster Exporter** — Generate shareable long-image recaps with live preview, privacy masking, and up to 3x Retina PNG export:
   1. **Editorial Paper** — Warm paper data-journalism story with a 365-day sunburst and 6 spending-pattern charts.
   2. **Neon Vinyl** — Dark Wrapped-style replay with Spotlight Brand, brand footprints, and late-night memories.
   3. **Thermal Receipt** — Monospace retro check with torn zigzag edges, itemized totals, and dynamic SVG barcode.
-  4. **Sunny Bento** — Warm apricot wealth yearbook with savings-rate gauge, donut mix, and income-vs-expense area chart.
+  4. **A Year in Little Moments** — Watercolor memory journal featuring hand-painted illustrations, a full-year activity calendar, four-season vignettes, monthly trend, savings growth jar, and a closing letter.
 - **Built-in i18n (EN / ZH)** — Automatically follows Obsidian's language setting. Chinese (`zh*`) displays Simplified Chinese; **all other languages default to English**. You can also override it anytime in **Settings → General & Alerts → Language**.
 - **Optional Fava Launcher (Desktop)** — If you already have Python and Fava installed, launch/stop Fava for the active ledger directly from the toolbar with safe Windows process-tree cleanup and `shell: false`.
 - **Scheduled / Recurring Transactions** — Define daily, weekly, monthly, quarterly, or yearly schedules (rent, subscriptions, SIPs) with missed-period catch-up, one-click posting, or skipping.

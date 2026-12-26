@@ -12,7 +12,7 @@ export async function renderHtmlToPngBytes(
   estimatedHeight: number
 ): Promise<Uint8Array> {
   const safeWidth = Math.max(320, Math.min(Math.round(width), 2048));
-  const initialHeight = Math.max(400, Math.min(Math.round(estimatedHeight), 8000));
+  const initialHeight = Math.max(400, Math.min(Math.round(estimatedHeight), 10000));
 
   const docRef = typeof activeDocument !== "undefined" ? activeDocument : document;
   const iframe = docRef.body.createEl("iframe", {
@@ -45,13 +45,44 @@ export async function renderHtmlToPngBytes(
       throw new Error("Poster iframe document is unavailable");
     }
 
+    // Wait for fonts and all inline/data-URI images to load and decode
+    try {
+      if (doc.fonts) {
+        await Promise.race([
+          doc.fonts.ready,
+          new Promise<void>((r) => window.setTimeout(r, 1200)),
+        ]);
+      }
+      const imgs = Array.from(doc.images || []);
+      await Promise.all(
+        imgs.map(async (im) => {
+          if (!im.complete) {
+            await new Promise<void>((r) => {
+              im.addEventListener("load", () => r(), { once: true });
+              im.addEventListener("error", () => r(), { once: true });
+              window.setTimeout(r, 1500);
+            });
+          }
+          if (typeof im.decode === "function") {
+            try {
+              await im.decode();
+            } catch {
+              // Ignore decode errors on fallback images
+            }
+          }
+        })
+      );
+    } catch {
+      // Proceed to measure height even if font/image wait fails
+    }
+
     const mainEl = doc.querySelector("main");
     const rawHeight = Math.ceil(
       mainEl?.getBoundingClientRect().height ||
         doc.documentElement.scrollHeight ||
         initialHeight
     );
-    const measuredHeight = Math.max(400, Math.min(rawHeight, 8000));
+    const measuredHeight = Math.max(400, Math.min(rawHeight, 10000));
     iframe.style.height = `${measuredHeight}px`;
 
     await new Promise<void>((resolve) => {
@@ -77,7 +108,12 @@ export async function renderHtmlToPngBytes(
       el.src = dataUrl;
     });
 
-    const scale = measuredHeight > 4000 ? 1.5 : 2;
+    const maxPixels = 14_000_000;
+    const maxCanvasHeight = 8192;
+    const targetScale = measuredHeight > 4500 ? 1.5 : 2;
+    const scaleByPixels = Math.sqrt(maxPixels / (safeWidth * measuredHeight));
+    const scaleByHeight = maxCanvasHeight / measuredHeight;
+    const scale = Math.max(1, Math.min(targetScale, scaleByPixels, scaleByHeight));
     const canvas = docRef.createElement("canvas");
     canvas.width = Math.round(safeWidth * scale);
     canvas.height = Math.round(measuredHeight * scale);

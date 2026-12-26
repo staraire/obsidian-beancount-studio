@@ -20,14 +20,14 @@ Pick a **year**, then choose one of four styles. A **live preview** updates as y
 | **Editorial Paper** | Warm paper, data-journalism story with a 365-day sunburst |
 | **Neon Vinyl** | Dark “Wrapped”-style replay with brand footprints and late-night memories |
 | **Thermal Receipt** | Monospace retro receipt with torn edges and a barcode |
-| **Sunny Bento** | Bright wealth yearbook with savings-rate gauge and income-vs-expense chart |
+| **A Year in Little Moments** | Watercolor memory journal with hand-painted illustrations, activity calendar, four-season vignettes, savings jar, and closing letter |
 
 Each style tells a different story — content is not just a recolored template.
 
 ### Export options
 
 - **Export poster HTML** — works everywhere, including Mobile
-- **Export HD PNG** — true 2x Retina PNG (**desktop only**)
+- **Export HD PNG** — up to 3x Retina PNG (1440px wide for 480px posters on desktop)
 - **Privacy masking** — hides all amounts
 
 Output goes to `reports/<year>-poster-<style>.png|html`.

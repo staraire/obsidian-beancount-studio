@@ -2296,6 +2296,24 @@
   margin-bottom: 2px;
 }
 
+.bcs-poster-card-thumb {
+  width: 100%;
+  height: 44px;
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 4px;
+  border: 1px solid rgba(165, 107, 66, 0.2);
+  background: #F8F1E3;
+}
+
+.bcs-poster-card-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 42%;
+  display: block;
+}
+
 .bcs-poster-swatch {
   width: 12px;
   height: 12px;

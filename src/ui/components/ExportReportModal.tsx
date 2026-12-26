@@ -21,6 +21,7 @@ import {
   getPosterStyles,
   renderAnnualPosterHtml,
 } from "../../exporter/posterTemplates";
+import { JOURNAL_ASSETS } from "../../exporter/posterJournalAssets";
 import { formatMoney } from "../format";
 import { bi, fallbackCurrency } from "../../i18n";
 
@@ -485,6 +486,11 @@ const ExportReportContent: React.FC<ContentProps> = ({
                       className={`bcs-poster-style-card ${posterStyle === st.id ? "active" : ""}`}
                       onClick={() => setPosterStyle(st.id)}
                     >
+                      {st.id === "bento" && (
+                        <div className="bcs-poster-card-thumb" aria-hidden="true">
+                          <img src={JOURNAL_ASSETS.cover.src} alt="" />
+                        </div>
+                      )}
                       <div className="bcs-poster-swatches">
                         {st.previewColors.map((col, idx) => (
                           <span

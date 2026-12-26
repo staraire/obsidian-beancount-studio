@@ -173,3 +173,136 @@ test("all 4 poster styles render self-contained HTML with inline SVG and support
     assert.ok(!priv.html.includes("12,000.00"), `${style.id} should not leak total income in privacyMode`);
   }
 });
+
+function assertCleanHtml(html: string, label: string) {
+  // Strip base64 WebP payloads before substring checks (random base64 can contain "NaN")
+  const stripped = html.replace(/data:image\/webp;base64,[A-Za-z0-9+/=]+/g, "data:image/webp;base64,__IMG__");
+  assert.ok(!stripped.includes("NaN"), `${label}: contains NaN`);
+  assert.ok(!stripped.includes("Infinity"), `${label}: contains Infinity`);
+  assert.ok(!stripped.includes("undefined"), `${label}: contains undefined`);
+  assert.ok(!/https?:\/\//i.test(stripped), `${label}: contains external URL`);
+}
+
+test("journal poster (bento) handles all edge cases, locales, currencies, and strict privacy", () => {
+  const styles = POSTER_STYLES.find((s) => s.id === "bento");
+  assert.ok(styles, "bento styleId must be preserved");
+  assert.ok(styles.previewColors.includes("#F8F1E3"));
+
+  // 1. Empty ledger
+  setLocale("zh");
+  const emptyM = computePosterMetrics(makeLedger([]), 2026);
+  const emptyRes = renderAnnualPosterHtml("bento", emptyM, { privacyMode: false, exportMode: true });
+  assertCleanHtml(emptyRes.html, "empty ledger");
+  assert.ok(emptyRes.html.includes("岁月手账"));
+  assert.ok(emptyRes.html.includes("data:image/webp;base64,"), "must embed offline WebP data URIs");
+
+  // 2. Income-only
+  const incOnlyM = computePosterMetrics(
+    makeLedger([makeIncomeTx("i1", "2026-03-01", "Income:Salary", 50000)]),
+    2026
+  );
+  const incOnlyRes = renderAnnualPosterHtml("bento", incOnlyM, { privacyMode: false, exportMode: true });
+  assertCleanHtml(incOnlyRes.html, "income-only");
+  assert.ok(incOnlyRes.html.includes("50,000.00"));
+
+  // 3. Expense-only (zero income -> savingsRate displayed as em dash, no crash)
+  const expOnlyM = computePosterMetrics(
+    makeLedger([makeTx("e1", "2026-04-02", "Cafe", "Latte", "Expenses:Coffee", 28)]),
+    2026
+  );
+  const expOnlyRes = renderAnnualPosterHtml("bento", expOnlyM, { privacyMode: false, exportMode: true });
+  assertCleanHtml(expOnlyRes.html, "expense-only");
+  assert.ok(expOnlyRes.html.includes("—"));
+
+  // 4. Negative savings
+  const negM = computePosterMetrics(
+    makeLedger([
+      makeIncomeTx("i1", "2026-01-01", "Income:Salary", 10000),
+      makeTx("e1", "2026-02-01", "Rent", "Rent", "Expenses:Rent", 15000),
+    ]),
+    2026
+  );
+  const negRes = renderAnnualPosterHtml("bento", negM, { privacyMode: false, exportMode: true });
+  assertCleanHtml(negRes.html, "negative savings");
+  assert.ok(negRes.html.includes("-50.0%"), "negative savings rate must stay negative");
+  assert.ok(negRes.html.includes("有些年份用来积累"), "negative savings should use gentle copy");
+
+  // 5. Partial current year vs full year
+  const partialM = computePosterMetrics(
+    makeLedger([makeTx("e1", "2026-05-10", "Shop", "Meal", "Expenses:Food", 88)]),
+    2026
+  );
+  partialM.endDate = "2026-05-10";
+  const partialRes = renderAnnualPosterHtml("bento", partialM, { privacyMode: false, exportMode: true });
+  assertCleanHtml(partialRes.html, "partial year");
+  assert.ok(partialRes.html.includes("未到日期"), "partial year heatmap should mark upcoming dates");
+
+  // 6. Leap year 2024 (366 days)
+  const leapLedger = makeLedger([
+    makeTx("l1", "2024-02-29", "Cafe", "Coffee", "Expenses:Coffee", 32),
+    makeTx("l2", "2024-12-31", "Store", "Food", "Expenses:Food", 120),
+  ]);
+  const leapM = computePosterMetrics(leapLedger, 2024);
+  assert.equal(leapM.daysCovered, 366);
+  const leapRes = renderAnnualPosterHtml("bento", leapM, { privacyMode: false, exportMode: true });
+  assertCleanHtml(leapRes.html, "leap year 2024");
+  assert.ok(leapRes.html.includes('data-d="2024-02-29"'), "leap day Feb 29 must be rendered in heatmap");
+
+  // 7. Ultra-long category name & large amounts & HTML escaping
+  const longLedger = makeLedger([
+    makeIncomeTx("i1", "2026-01-01", "Income:Salary", 9876543.21),
+    makeTx(
+      "e1",
+      "2026-01-15",
+      "Vendor <script>alert(1)</script>",
+      "Big",
+      "Expenses:SuperUltraLongCategoryNameForOverflowTestingPurpose",
+      1234567.89
+    ),
+  ]);
+  const longM = computePosterMetrics(longLedger, 2026);
+  const longRes = renderAnnualPosterHtml("bento", longM, { privacyMode: false, exportMode: true });
+  assertCleanHtml(longRes.html, "ultra-long & large amounts");
+  assert.ok(!longRes.html.includes("<script>alert(1)</script>"), "must escape HTML");
+
+  // 8. Different currencies (USD, EUR)
+  const usdLedger = makeLedger([
+    makeIncomeTx("i1", "2026-01-01", "Income:Salary", 6000),
+    makeTx("e1", "2026-01-05", "Roaster", "Coffee", "Expenses:Coffee", 15),
+  ]);
+  usdLedger.operatingCurrency = "USD";
+  const usdM = computePosterMetrics(usdLedger, 2026);
+  usdM.currency = "USD";
+  const usdRes = renderAnnualPosterHtml("bento", usdM, { privacyMode: false, exportMode: true });
+  assertCleanHtml(usdRes.html, "USD currency");
+  assert.ok(usdRes.html.includes("$"));
+
+  // 9. English locale mode
+  setLocale("en");
+  const enM = computePosterMetrics(
+    makeLedger([
+      makeIncomeTx("i1", "2026-01-01", "Income:Salary", 80000),
+      makeTx("e1", "2026-01-05", "Cafe", "Latte", "Expenses:Coffee", 18),
+      makeTx("e2", "2026-02-05", "Cafe", "Latte", "Expenses:Coffee", 18),
+      makeTx("e3", "2026-03-05", "Landlord", "Rent", "Expenses:Rent", 2200),
+    ]),
+    2026
+  );
+  const enRes = renderAnnualPosterHtml("bento", enM, { privacyMode: false, exportMode: true });
+  assertCleanHtml(enRes.html, "English locale");
+  assert.ok(enRes.html.includes("A Year in Little Moments"));
+  assert.ok(enRes.html.includes("2 coffee entries"));
+  assert.ok(!/岁月手账/.test(enRes.html), "EN mode should not contain Chinese poster title");
+
+  // 10. Strict privacy mode (no raw amounts, no SVG data-d or amount leaks)
+  setLocale("zh");
+  const privRes = renderAnnualPosterHtml("bento", enM, { privacyMode: true, exportMode: true });
+  assertCleanHtml(privRes.html, "privacy mode");
+  assert.ok(privRes.html.includes("**,***.**"));
+  assert.ok(!privRes.html.includes("80,000.00"));
+  assert.ok(!privRes.html.includes("2,200.00"));
+  assert.ok(!privRes.html.includes("data-d="), "privacy mode must omit per-day date attributes");
+
+  // Reset locale back to zh
+  setLocale("zh");
+});

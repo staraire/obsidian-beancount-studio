@@ -980,12 +980,26 @@ export default class BeancountStudioPlugin extends Plugin {
           });
           try {
             await win.loadFile(tmpHtmlPath);
+            await win.webContents.executeJavaScript(
+              `(async () => {
+                if (document.fonts && document.fonts.ready) {
+                  await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1500))]);
+                }
+                const imgs = Array.from(document.images || []);
+                await Promise.all(imgs.map(async (im) => {
+                  if (!im.complete) {
+                    await new Promise((r) => { im.addEventListener("load", r, { once: true }); im.addEventListener("error", r, { once: true }); setTimeout(r, 2000); });
+                  }
+                  if (typeof im.decode === "function") { try { await im.decode(); } catch {} }
+                }));
+              })()`
+            );
             await new Promise<void>((resolve) => window.setTimeout(resolve, 120));
             const measured = await win.webContents.executeJavaScript(
               "Math.ceil(document.querySelector('main')?.getBoundingClientRect().height || document.documentElement.scrollHeight)"
             );
             if (typeof measured === "number" && Number.isFinite(measured) && measured > 200) {
-              measuredHeight = Math.min(measured, 8000);
+              measuredHeight = Math.min(measured, 12000);
             }
             win.setContentSize(width, measuredHeight);
             await new Promise<void>((resolve) => window.setTimeout(resolve, 120));
@@ -1022,7 +1036,8 @@ export default class BeancountStudioPlugin extends Plugin {
       if (browserPath) {
         try {
           const fileUrl = urlMod.pathToFileURL(tmpHtmlPath).href;
-          const captureH = Math.max(400, Math.min(measuredHeight, 8000));
+          const captureH = Math.max(400, Math.min(measuredHeight, 12000));
+          const scaleFactor = width <= 480 ? 3 : 2;
           await new Promise<void>((resolve, reject) => {
             cp.execFile(
               browserPath,
@@ -1030,9 +1045,9 @@ export default class BeancountStudioPlugin extends Plugin {
                 "--headless=new",
                 "--disable-gpu",
                 "--hide-scrollbars",
-                "--force-device-scale-factor=2",
+                `--force-device-scale-factor=${scaleFactor}`,
                 `--window-size=${width},${captureH}`,
-                "--virtual-time-budget=1500",
+                "--virtual-time-budget=2500",
                 `--screenshot=${absPngPath}`,
                 fileUrl,
               ],
