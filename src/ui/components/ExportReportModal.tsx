@@ -24,6 +24,7 @@ import {
 import { JOURNAL_ASSETS } from "../../exporter/posterJournalAssets";
 import { formatMoney } from "../format";
 import { bi, fallbackCurrency } from "../../i18n";
+import { applyModalTheme } from "../themes";
 
 export interface ExportReportModalOptions {
   ledger: LedgerData;
@@ -65,6 +66,7 @@ export class ExportReportModal extends Modal {
     this.containerEl.addEventListener("click", this.blockBackdropClick, true);
     this.containerEl.addEventListener("mousedown", this.blockBackdropClick, true);
     modalEl.addClass("bcs-export-modal");
+    applyModalTheme(modalEl);
     contentEl.empty();
 
     this.root = createRoot(contentEl);

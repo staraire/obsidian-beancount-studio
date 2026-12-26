@@ -1,7 +1,8 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type {
   AccountInfo,
   BalanceAssertionDraft,
+  DashboardThemeId,
   LedgerConfig,
   LedgerData,
   PostingAccountUpdate,
@@ -17,6 +18,7 @@ import {
   type PeriodMode,
 } from "../analytics/metrics";
 import { bi } from "../i18n";
+import { DASHBOARD_THEMES, getDashboardTheme } from "./themes";
 import { OverviewTab } from "./tabs/OverviewTab";
 import { IncomeStatementTab } from "./tabs/IncomeStatementTab";
 import { AssetsTab } from "./tabs/AssetsTab";
@@ -33,6 +35,8 @@ type TabId =
   | "review";
 
 interface AppProps {
+  dashboardTheme: DashboardThemeId;
+  onChangeTheme: (theme: DashboardThemeId) => Promise<void>;
   ledgers: LedgerConfig[];
   activeLedgerId: string;
   ledger: LedgerData | null;
@@ -98,6 +102,8 @@ interface AppProps {
 }
 
 export const App: React.FC<AppProps> = ({
+  dashboardTheme,
+  onChangeTheme,
   ledgers,
   activeLedgerId,
   ledger,
@@ -158,6 +164,36 @@ export const App: React.FC<AppProps> = ({
   const [txSearch, setTxSearch] = useState("");
   const [txCategory, setTxCategory] = useState("");
   const [txAccount, setTxAccount] = useState("");
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const themeMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const activeThemeMeta = useMemo(
+    () => getDashboardTheme(dashboardTheme),
+    [dashboardTheme]
+  );
+  const themePalette = activeThemeMeta.palette;
+
+  useEffect(() => {
+    if (!themeMenuOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        themeMenuRef.current &&
+        !themeMenuRef.current.contains(e.target as Node)
+      ) {
+        setThemeMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setThemeMenuOpen(false);
+    };
+    const doc = typeof activeDocument !== "undefined" ? activeDocument : document;
+    doc.addEventListener("mousedown", handlePointerDown);
+    doc.addEventListener("keydown", handleKeyDown);
+    return () => {
+      doc.removeEventListener("mousedown", handlePointerDown);
+      doc.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [themeMenuOpen]);
 
   // Sync default year & month when ledger loads/changes
   React.useEffect(() => {
@@ -257,7 +293,7 @@ export const App: React.FC<AppProps> = ({
   };
 
   return (
-    <div className="bcs-root">
+    <div className="bcs-root" data-bcs-theme={dashboardTheme}>
       <header className="bcs-topbar">
         <div className="bcs-topbar-left">
           <div className="bcs-brand">Beancount Studio</div>
@@ -281,6 +317,73 @@ export const App: React.FC<AppProps> = ({
             >
               +
             </button>
+            <div className="bcs-theme-wrap" ref={themeMenuRef}>
+              <button
+                type="button"
+                className="bcs-btn bcs-btn-icon bcs-theme-trigger"
+                title={bi(
+                  `看板主题：${activeThemeMeta.name()}`,
+                  `Dashboard theme: ${activeThemeMeta.name()}`
+                )}
+                aria-label={bi("切换看板主题", "Switch dashboard theme")}
+                aria-expanded={themeMenuOpen}
+                onClick={() => setThemeMenuOpen((prev) => !prev)}
+              >
+                <span className="bcs-theme-trigger-dots" aria-hidden="true">
+                  <span
+                    className="bcs-theme-trigger-dot"
+                    style={{ backgroundColor: activeThemeMeta.swatches[1] }}
+                  />
+                  <span
+                    className="bcs-theme-trigger-dot"
+                    style={{ backgroundColor: activeThemeMeta.swatches[2] }}
+                  />
+                </span>
+              </button>
+              {themeMenuOpen && (
+                <div
+                  className="bcs-theme-popover"
+                  role="menu"
+                  aria-label={bi("选择看板主题", "Select dashboard theme")}
+                >
+                  {DASHBOARD_THEMES.map((t) => {
+                    const active = t.id === dashboardTheme;
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={active}
+                        className={`bcs-theme-option${active ? " active" : ""}`}
+                        onClick={() => {
+                          void onChangeTheme(t.id);
+                          setThemeMenuOpen(false);
+                        }}
+                      >
+                        <span className="bcs-theme-swatches" aria-hidden="true">
+                          {t.swatches.map((col, idx) => (
+                            <span
+                              key={idx}
+                              className="bcs-theme-swatch"
+                              style={{ backgroundColor: col }}
+                            />
+                          ))}
+                        </span>
+                        <span className="bcs-theme-option-text">
+                          <span className="bcs-theme-option-name">{t.name()}</span>
+                          <span className="bcs-theme-option-desc">{t.desc()}</span>
+                        </span>
+                        {active && (
+                          <span className="bcs-theme-check" aria-hidden="true">
+                            ✓
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="bcs-topbar-period-group">
@@ -493,6 +596,7 @@ export const App: React.FC<AppProps> = ({
               <OverviewTab
                 analytics={analytics}
                 currency={ledger.operatingCurrency}
+                themePalette={themePalette}
                 failingAccountCount={failingAccountCount}
                 dueSchedulesCount={dueSchedulesCount}
                 onOpenSchedules={onOpenSchedules}
@@ -507,6 +611,7 @@ export const App: React.FC<AppProps> = ({
               <IncomeStatementTab
                 analytics={analytics}
                 currency={ledger.operatingCurrency}
+                themePalette={themePalette}
                 onSelectCategory={handleDrillCategory}
                 onSelectTag={(tag) => handleDrillMerchant(tag)}
               />
@@ -515,6 +620,7 @@ export const App: React.FC<AppProps> = ({
               <AssetsTab
                 analytics={analytics}
                 currency={ledger.operatingCurrency}
+                themePalette={themePalette}
                 onSelectAccount={(acct) =>
                   onOpenAccountDetail(acct, handleDrillAccount)
                 }

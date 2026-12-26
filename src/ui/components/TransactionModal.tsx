@@ -19,6 +19,7 @@ import {
 import { AccountSearchInput } from "./AccountSearchInput";
 import { TagLinkInput } from "./TagLinkInput";
 import { bi, fallbackCurrency } from "../../i18n";
+import { applyModalTheme } from "../themes";
 
 export type TransactionModalTab = "tx" | "balance" | "note";
 
@@ -70,6 +71,7 @@ export class TransactionModal extends Modal {
     this.containerEl.addEventListener("click", this.blockBackdropClick, true);
     this.containerEl.addEventListener("mousedown", this.blockBackdropClick, true);
     modalEl.addClass("bcs-tx-modal");
+    applyModalTheme(modalEl);
     contentEl.empty();
 
     this.root = createRoot(contentEl);

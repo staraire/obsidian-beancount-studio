@@ -7,12 +7,14 @@ import type {
 } from "../../analytics/metrics";
 import { ChartCanvas } from "../components/ChartCanvas";
 import { createDoughnutOverlayPlugin } from "../components/chartHelpers";
-import { CHART_PALETTE, formatMoney, formatPercent, formatShortMoney } from "../format";
+import { formatMoney, formatPercent, formatShortMoney } from "../format";
+import { getDashboardTheme, type DashboardThemePalette } from "../themes";
 import { bi } from "../../i18n";
 
 interface AssetsTabProps {
   analytics: AnalyticsSnapshot;
   currency: string;
+  themePalette?: DashboardThemePalette;
   onSelectAccount: (account: string) => void;
 }
 
@@ -162,8 +164,10 @@ const GroupTable: React.FC<{
 export const AssetsTab: React.FC<AssetsTabProps> = ({
   analytics,
   currency,
+  themePalette,
   onSelectAccount,
 }) => {
+  const palette = themePalette ?? getDashboardTheme("obsidian").palette;
   const [hideZero, setHideZero] = useState(false);
   const [hideClosed, setHideClosed] = useState(true);
   const positiveGroups = analytics.assetGroups.filter((g) => g.total > 0);
@@ -184,8 +188,8 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
           {
             label: bi("净资产", "Net Worth"),
             data: analytics.netWorthHistory.map((p) => p.netWorth),
-            borderColor: "#3b82f6",
-            backgroundColor: "rgba(59, 130, 246, 0.14)",
+            borderColor: palette.net,
+            backgroundColor: palette.netFill,
             fill: true,
             tension: 0.28,
             pointRadius: 3,
@@ -193,7 +197,7 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
           {
             label: bi("总资产", "Assets"),
             data: analytics.netWorthHistory.map((p) => p.assets),
-            borderColor: "#10b981",
+            borderColor: palette.income,
             backgroundColor: "transparent",
             fill: false,
             tension: 0.28,
@@ -202,7 +206,7 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
           {
             label: bi("总负债", "Liabilities"),
             data: analytics.netWorthHistory.map((p) => p.liabilities),
-            borderColor: "#ef4444",
+            borderColor: palette.expense,
             backgroundColor: "transparent",
             borderDash: [5, 4],
             fill: false,
@@ -229,7 +233,7 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
         },
       },
     }),
-    [analytics.netWorthHistory, currency]
+    [analytics.netWorthHistory, currency, palette]
   );
 
   const positiveTotal = useMemo(
@@ -259,7 +263,7 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
           {
             data: positiveGroups.map((g) => g.total),
             backgroundColor: positiveGroups.map(
-              (_, i) => CHART_PALETTE[i % CHART_PALETTE.length]
+              (_, i) => palette.series[i % palette.series.length]
             ),
           },
         ],
@@ -287,7 +291,7 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
         },
       },
     }),
-    [positiveGroups, positiveTotal, allocOverlayPlugin, currency]
+    [positiveGroups, positiveTotal, allocOverlayPlugin, currency, palette]
   );
 
   return (
@@ -366,7 +370,7 @@ export const AssetsTab: React.FC<AssetsTabProps> = ({
                   <span
                     className="bcs-dot"
                     style={{
-                      backgroundColor: CHART_PALETTE[idx % CHART_PALETTE.length],
+                      backgroundColor: palette.series[idx % palette.series.length],
                     }}
                   />
                   {g.groupKey}

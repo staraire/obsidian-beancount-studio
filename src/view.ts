@@ -3,6 +3,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { ItemView, Platform, WorkspaceLeaf } from "obsidian";
 import type BeancountStudioPlugin from "./main";
 import { App } from "./ui/App";
+import { normalizeDashboardTheme } from "./ui/themes";
 import { getDueOccurrences, getTodayISO } from "./scheduler/recurring";
 
 export const VIEW_TYPE_BEANCOUNT_STUDIO = "beancount-studio-view";
@@ -10,6 +11,7 @@ export const VIEW_TYPE_BEANCOUNT_STUDIO = "beancount-studio-view";
 export class BeancountStudioView extends ItemView {
   private plugin: BeancountStudioPlugin;
   private root: Root | null = null;
+  private viewContainerEl: HTMLElement | null = null;
   private unsubscribe: (() => void) | null = null;
 
   constructor(leaf: WorkspaceLeaf, plugin: BeancountStudioPlugin) {
@@ -33,6 +35,7 @@ export class BeancountStudioView extends ItemView {
     const container = this.containerEl.children[1] as HTMLElement;
     container.empty();
     container.addClass("bcs-view-container");
+    this.viewContainerEl = container;
     this.root = createRoot(container);
     this.renderApp();
     this.unsubscribe = this.plugin.onDataChanged(() => this.renderApp());
@@ -50,8 +53,14 @@ export class BeancountStudioView extends ItemView {
 
   renderApp(): void {
     if (!this.root) return;
+    const dashboardTheme = normalizeDashboardTheme(
+      this.plugin.settings.dashboardTheme
+    );
+    this.viewContainerEl?.setAttribute("data-bcs-theme", dashboardTheme);
     this.root.render(
       React.createElement(App, {
+        dashboardTheme,
+        onChangeTheme: (theme) => this.plugin.setDashboardTheme(theme),
         ledgers: this.plugin.settings.ledgers,
         activeLedgerId: this.plugin.settings.activeLedgerId,
         ledger: this.plugin.currentLedger,

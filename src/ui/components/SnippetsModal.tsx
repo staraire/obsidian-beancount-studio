@@ -8,6 +8,7 @@ import { getTodayISO } from "../../scheduler/recurring";
 import { formatMoney } from "../format";
 import { bi, fallbackCurrency } from "../../i18n";
 import { addAccountPickerSetting } from "./domAccountPicker";
+import { applyModalTheme } from "../themes";
 
 export interface SnippetsModalOptions {
   ledger: LedgerData;
@@ -33,6 +34,7 @@ export class SnippetsModal extends Modal {
 
   onOpen(): void {
     this.modalEl.addClass("bcs-modal-wide");
+    applyModalTheme(this.modalEl);
     this.render();
   }
 

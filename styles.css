@@ -348,16 +348,16 @@
 }
 
 .bcs-kpi-blue {
-  border-top-color: #3b82f6;
+  border-top-color: var(--bcs-kpi-blue, #3b82f6);
 }
 .bcs-kpi-green {
-  border-top-color: #10b981;
+  border-top-color: var(--bcs-kpi-green, #10b981);
 }
 .bcs-kpi-red {
-  border-top-color: #ef4444;
+  border-top-color: var(--bcs-kpi-red, #ef4444);
 }
 .bcs-kpi-purple {
-  border-top-color: #8b5cf6;
+  border-top-color: var(--bcs-kpi-purple, #8b5cf6);
 }
 
 .bcs-kpi-label {
@@ -515,11 +515,11 @@
 }
 
 .bcs-pos {
-  color: #10b981;
+  color: var(--bcs-pos, #10b981);
 }
 
 .bcs-neg {
-  color: #ef4444;
+  color: var(--bcs-neg, #ef4444);
 }
 
 .bcs-mono {
@@ -3730,5 +3730,1224 @@
     grid-column: 2 / 3;
     grid-row: 2 / 3;
     justify-self: end;
+  }
+}
+
+/* ============================================================================
+   Scoped Dashboard Themes (Follow Obsidian default + 4 curated mood presets)
+   Only applies inside .bcs-view-container / .bcs-root — never alters vault UI.
+   ============================================================================ */
+
+.bcs-theme-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.bcs-theme-trigger {
+  width: 34px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bcs-theme-trigger-dots {
+  display: inline-flex;
+  align-items: center;
+}
+
+.bcs-theme-trigger-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--background-primary);
+  display: inline-block;
+}
+
+.bcs-theme-trigger-dot + .bcs-theme-trigger-dot {
+  margin-left: -4px;
+}
+
+.bcs-theme-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  width: 268px;
+  padding: 6px;
+  border-radius: 12px;
+  background: var(--background-primary);
+  border: 1px solid var(--background-modifier-border);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+button.bcs-theme-option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-normal);
+  text-align: left;
+  cursor: pointer;
+  height: auto;
+  box-shadow: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+button.bcs-theme-option:hover {
+  background: var(--background-modifier-hover);
+}
+
+button.bcs-theme-option.active {
+  background: var(--background-secondary);
+  border-color: var(--interactive-accent);
+}
+
+.bcs-theme-swatches {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.bcs-theme-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  display: inline-block;
+}
+
+.bcs-theme-swatch + .bcs-theme-swatch {
+  margin-left: -4px;
+}
+
+.bcs-theme-option-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  flex: 1;
+}
+
+.bcs-theme-option-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text-normal);
+}
+
+.bcs-theme-option-desc {
+  font-size: 11px;
+  line-height: 1.3;
+  color: var(--text-muted);
+  white-space: normal;
+}
+
+.bcs-theme-check {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--interactive-accent);
+  flex-shrink: 0;
+}
+
+/* 1. Watercolor Journal (岁时手账) */
+.theme-light .bcs-view-container[data-bcs-theme="journal"],
+.theme-light .bcs-root[data-bcs-theme="journal"],
+.theme-light .bcs-themed-modal[data-bcs-theme="journal"] {
+  --background-primary: #FAF5EC;
+  --background-secondary: #FFFDF8;
+  --background-secondary-alt: #F2E8D8;
+  --background-modifier-border: #E5D7C3;
+  --background-modifier-border-hover: #D4C1A7;
+  --background-modifier-hover: #EFE4D2;
+  --background-modifier-form-field: #FFFDF8;
+  --dropdown-background: #FFFDF8;
+  --dropdown-background-hover: #EFE4D2;
+  --text-normal: #3C2F26;
+  --text-muted: #7C6A5B;
+  --text-faint: #9E8C7C;
+  --text-accent: #C26D4A;
+  --text-accent-hover: #AD5B3A;
+  --interactive-normal: #FFFDF8;
+  --interactive-hover: #EFE4D2;
+  --interactive-accent: #C26D4A;
+  --interactive-accent-hover: #AD5B3A;
+  --text-on-accent: #FFFDF9;
+  --bcs-kpi-blue: #C26D4A;
+  --bcs-kpi-green: #4F8A6B;
+  --bcs-kpi-red: #C85A4A;
+  --bcs-kpi-purple: #8A6F9B;
+  --bcs-pos: #3F7D5C;
+  --bcs-neg: #BE4E3E;
+}
+
+.theme-dark .bcs-view-container[data-bcs-theme="journal"],
+.theme-dark .bcs-root[data-bcs-theme="journal"],
+.theme-dark .bcs-themed-modal[data-bcs-theme="journal"] {
+  --background-primary: #211C17;
+  --background-secondary: #2B241E;
+  --background-secondary-alt: #352C24;
+  --background-modifier-border: #46392F;
+  --background-modifier-border-hover: #5C4C3F;
+  --background-modifier-hover: #3B3128;
+  --background-modifier-form-field: #26201A;
+  --dropdown-background: #2B241E;
+  --dropdown-background-hover: #3B3128;
+  --text-normal: #EFE6D8;
+  --text-muted: #B6A593;
+  --text-faint: #8C7C6B;
+  --text-accent: #D68462;
+  --text-accent-hover: #E09575;
+  --interactive-normal: #2B241E;
+  --interactive-hover: #3B3128;
+  --interactive-accent: #D68462;
+  --interactive-accent-hover: #E09575;
+  --text-on-accent: #211C17;
+  --bcs-kpi-blue: #D68462;
+  --bcs-kpi-green: #6FB08C;
+  --bcs-kpi-red: #DF7B6C;
+  --bcs-kpi-purple: #B396C7;
+  --bcs-pos: #6FB08C;
+  --bcs-neg: #DF7B6C;
+}
+
+.bcs-root[data-bcs-theme="journal"] .bcs-card,
+.bcs-root[data-bcs-theme="journal"] .bcs-kpi-card {
+  box-shadow: 0 2px 10px rgba(124, 92, 62, 0.06);
+}
+
+/* 2. Matcha Botanical (森林青岚) */
+.theme-light .bcs-view-container[data-bcs-theme="matcha"],
+.theme-light .bcs-root[data-bcs-theme="matcha"],
+.theme-light .bcs-themed-modal[data-bcs-theme="matcha"] {
+  --background-primary: #F4F7F3;
+  --background-secondary: #FFFFFF;
+  --background-secondary-alt: #E9F0E6;
+  --background-modifier-border: #D5E0D1;
+  --background-modifier-border-hover: #BDCEB7;
+  --background-modifier-hover: #E4EDE0;
+  --background-modifier-form-field: #FFFFFF;
+  --dropdown-background: #FFFFFF;
+  --dropdown-background-hover: #E4EDE0;
+  --text-normal: #243328;
+  --text-muted: #5F7364;
+  --text-faint: #849989;
+  --text-accent: #3F7D58;
+  --text-accent-hover: #336948;
+  --interactive-normal: #FFFFFF;
+  --interactive-hover: #E4EDE0;
+  --interactive-accent: #3F7D58;
+  --interactive-accent-hover: #336948;
+  --text-on-accent: #F9FCF8;
+  --bcs-kpi-blue: #3F7D58;
+  --bcs-kpi-green: #2F855A;
+  --bcs-kpi-red: #D96B43;
+  --bcs-kpi-purple: #5A8F82;
+  --bcs-pos: #2B7A52;
+  --bcs-neg: #C85B35;
+}
+
+.theme-dark .bcs-view-container[data-bcs-theme="matcha"],
+.theme-dark .bcs-root[data-bcs-theme="matcha"],
+.theme-dark .bcs-themed-modal[data-bcs-theme="matcha"] {
+  --background-primary: #171F1A;
+  --background-secondary: #1F2A23;
+  --background-secondary-alt: #27352C;
+  --background-modifier-border: #35473C;
+  --background-modifier-border-hover: #475F50;
+  --background-modifier-hover: #2C3C32;
+  --background-modifier-form-field: #1B241E;
+  --dropdown-background: #1F2A23;
+  --dropdown-background-hover: #2C3C32;
+  --text-normal: #E4EFE6;
+  --text-muted: #9CB2A1;
+  --text-faint: #718876;
+  --text-accent: #68B084;
+  --text-accent-hover: #7DC097;
+  --interactive-normal: #1F2A23;
+  --interactive-hover: #2C3C32;
+  --interactive-accent: #68B084;
+  --interactive-accent-hover: #7DC097;
+  --text-on-accent: #131B16;
+  --bcs-kpi-blue: #68B084;
+  --bcs-kpi-green: #5EC28D;
+  --bcs-kpi-red: #E58C67;
+  --bcs-kpi-purple: #78B4A7;
+  --bcs-pos: #5EC28D;
+  --bcs-neg: #E58C67;
+}
+
+/* 3. Financial Editorial (财经报刊) */
+.theme-light .bcs-view-container[data-bcs-theme="editorial"],
+.theme-light .bcs-root[data-bcs-theme="editorial"],
+.theme-light .bcs-themed-modal[data-bcs-theme="editorial"] {
+  --background-primary: #F7F5F0;
+  --background-secondary: #FFFFFF;
+  --background-secondary-alt: #ECEAE3;
+  --background-modifier-border: #D9D6CE;
+  --background-modifier-border-hover: #C4C0B6;
+  --background-modifier-hover: #E7E4DC;
+  --background-modifier-form-field: #FFFFFF;
+  --dropdown-background: #FFFFFF;
+  --dropdown-background-hover: #E7E4DC;
+  --text-normal: #1E242B;
+  --text-muted: #5E6670;
+  --text-faint: #848C96;
+  --text-accent: #2B4C7E;
+  --text-accent-hover: #213C66;
+  --interactive-normal: #FFFFFF;
+  --interactive-hover: #E7E4DC;
+  --interactive-accent: #2B4C7E;
+  --interactive-accent-hover: #213C66;
+  --text-on-accent: #FFFFFF;
+  --bcs-kpi-blue: #2B4C7E;
+  --bcs-kpi-green: #1F7A63;
+  --bcs-kpi-red: #B83B3B;
+  --bcs-kpi-purple: #5C5485;
+  --bcs-pos: #1F7A63;
+  --bcs-neg: #B83B3B;
+}
+
+.theme-dark .bcs-view-container[data-bcs-theme="editorial"],
+.theme-dark .bcs-root[data-bcs-theme="editorial"],
+.theme-dark .bcs-themed-modal[data-bcs-theme="editorial"] {
+  --background-primary: #171A1F;
+  --background-secondary: #1F242B;
+  --background-secondary-alt: #272D36;
+  --background-modifier-border: #363E4A;
+  --background-modifier-border-hover: #4B5666;
+  --background-modifier-hover: #2C333D;
+  --background-modifier-form-field: #1B1F26;
+  --dropdown-background: #1F242B;
+  --dropdown-background-hover: #2C333D;
+  --text-normal: #E9ECEF;
+  --text-muted: #9BA4B0;
+  --text-faint: #707986;
+  --text-accent: #6894D1;
+  --text-accent-hover: #82A8DC;
+  --interactive-normal: #1F242B;
+  --interactive-hover: #2C333D;
+  --interactive-accent: #6894D1;
+  --interactive-accent-hover: #82A8DC;
+  --text-on-accent: #14181E;
+  --bcs-kpi-blue: #6894D1;
+  --bcs-kpi-green: #4BB094;
+  --bcs-kpi-red: #DF6B6B;
+  --bcs-kpi-purple: #9C92C9;
+  --bcs-pos: #4BB094;
+  --bcs-neg: #DF6B6B;
+}
+
+.bcs-root[data-bcs-theme="editorial"] .bcs-card,
+.bcs-root[data-bcs-theme="editorial"] .bcs-kpi-card {
+  border-radius: 10px;
+  box-shadow: none;
+}
+
+/* Accessible duplicate-reason button & bar (all themes) */
+button.bcs-badge-btn {
+  border: 1px solid transparent;
+  cursor: pointer;
+  font-family: inherit;
+  line-height: 1.3;
+  padding: 2px 8px;
+  height: auto;
+  box-shadow: none;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+button.bcs-badge-btn:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+.bcs-import-reason-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  margin-top: 8px;
+  border-radius: 8px;
+  font-size: 12px;
+  background: rgba(245, 158, 11, 0.1);
+  border: 1px solid rgba(245, 158, 11, 0.28);
+  color: var(--text-normal);
+}
+
+.bcs-import-reason-label {
+  font-weight: 600;
+  color: #b45309;
+  white-space: nowrap;
+}
+
+.theme-dark .bcs-import-reason-label {
+  color: #fbbf24;
+}
+
+.bcs-import-reason-meta {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.bcs-import-reason-text {
+  color: var(--text-normal);
+  min-width: 0;
+  flex: 1;
+}
+
+/* Shared modal shell for Journal, Matcha, Editorial */
+.bcs-themed-modal[data-bcs-theme="journal"],
+.bcs-themed-modal[data-bcs-theme="matcha"],
+.bcs-themed-modal[data-bcs-theme="editorial"] {
+  background: var(--background-primary);
+  color: var(--text-normal);
+  border: 1px solid var(--background-modifier-border);
+}
+
+/* 3.5. Stardew Valley (星露谷) 2.0 — 9-Slice Pixel Cedar Wood UI + Pixel Badges */
+.theme-light .bcs-view-container[data-bcs-theme="stardew"],
+.theme-light .bcs-root[data-bcs-theme="stardew"],
+.theme-light .bcs-themed-modal[data-bcs-theme="stardew"] {
+  --background-primary: #FFE1AE;
+  --background-primary-alt: #F2C98A;
+  --background-secondary: #FFE6B8;
+  --background-secondary-alt: #E8BE7D;
+  --background-modifier-border: #8C4214;
+  --background-modifier-border-hover: #4A1F0A;
+  --background-modifier-hover: #F5CE8E;
+  --background-modifier-form-field: #FFF1D0;
+  --dropdown-background: #FFF1D0;
+  --dropdown-background-hover: #F5CE8E;
+  --text-normal: #3A1B0A;
+  --text-muted: #764018;
+  --text-faint: #9B6030;
+  --text-accent: #9A4208;
+  --text-accent-hover: #6E2D04;
+  --interactive-normal: #FFE6B8;
+  --interactive-hover: #F5CE8E;
+  --interactive-accent: #449136;
+  --interactive-accent-hover: #377A2B;
+  --text-on-accent: #FFFFFF;
+  --bcs-kpi-blue: #2573A8;
+  --bcs-kpi-green: #2B7D2F;
+  --bcs-kpi-red: #C43B2E;
+  --bcs-kpi-purple: #8A3FA8;
+  --bcs-pos: #216E26;
+  --bcs-neg: #B83124;
+  --sdv-outline: #4A1F0A;
+  --sdv-wood: #D5762B;
+  --sdv-wood-hi: #F5B05A;
+  --sdv-slot-bg: #E8C082;
+  --sdv-slot-shadow: #C48A45;
+  --sdv-highlight: rgba(255, 250, 232, 0.72);
+  --sdv-bevel-dark: #D49646;
+}
+
+.theme-light .bcs-view-container[data-bcs-theme="stardew"] {
+  background-color: #74B9EA;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='120' viewBox='0 0 140 40' shape-rendering='crispEdges'%3E%3Cg fill='%23FFFFFF' fill-opacity='0.48'%3E%3Crect x='14' y='12' width='18' height='4'/%3E%3Crect x='10' y='16' width='26' height='6'/%3E%3Crect x='18' y='8' width='10' height='4'/%3E%3Crect x='78' y='20' width='22' height='4'/%3E%3Crect x='74' y='24' width='30' height='5'/%3E%3Crect x='84' y='16' width='10' height='4'/%3E%3Crect x='116' y='8' width='12' height='3'/%3E%3Crect x='113' y='11' width='18' height='4'/%3E%3C/g%3E%3C/svg%3E"),
+    linear-gradient(180deg, #74B9EA 0%, #A9D9F7 36%, #CFEAD2 72%, #90C67C 100%);
+  background-repeat: repeat-x, no-repeat;
+  background-position: top center, center;
+  background-size: 420px 120px, 100% 100%;
+}
+
+.theme-dark .bcs-view-container[data-bcs-theme="stardew"],
+.theme-dark .bcs-root[data-bcs-theme="stardew"],
+.theme-dark .bcs-themed-modal[data-bcs-theme="stardew"] {
+  --background-primary: #141E38;
+  --background-primary-alt: #24170F;
+  --background-secondary: #2F1F15;
+  --background-secondary-alt: #24160E;
+  --background-modifier-border: #8C491C;
+  --background-modifier-border-hover: #BD7336;
+  --background-modifier-hover: #422B1C;
+  --background-modifier-form-field: #24160E;
+  --dropdown-background: #2F1F15;
+  --dropdown-background-hover: #422B1C;
+  --text-normal: #FCECC9;
+  --text-muted: #CFAF82;
+  --text-faint: #9B7B52;
+  --text-accent: #F4BA4A;
+  --text-accent-hover: #FFD278;
+  --interactive-normal: #352317;
+  --interactive-hover: #47301F;
+  --interactive-accent: #46943A;
+  --interactive-accent-hover: #54A646;
+  --text-on-accent: #FFFFFF;
+  --bcs-kpi-blue: #66B5EA;
+  --bcs-kpi-green: #6DD071;
+  --bcs-kpi-red: #EE7568;
+  --bcs-kpi-purple: #C88EE8;
+  --bcs-pos: #6DD071;
+  --bcs-neg: #EE7568;
+  --sdv-outline: #120905;
+  --sdv-wood: #8C491C;
+  --sdv-wood-hi: #BD7336;
+  --sdv-slot-bg: #23160E;
+  --sdv-slot-shadow: #130B06;
+  --sdv-highlight: rgba(255, 224, 168, 0.14);
+  --sdv-bevel-dark: #1E120A;
+}
+
+.theme-dark .bcs-view-container[data-bcs-theme="stardew"] {
+  background-color: #101935;
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 120 120' shape-rendering='crispEdges'%3E%3Crect x='10' y='14' width='2' height='2' fill='%23FFF3C4' fill-opacity='0.55'/%3E%3Crect x='46' y='8' width='1' height='1' fill='%23FFFFFF' fill-opacity='0.45'/%3E%3Crect x='82' y='22' width='2' height='2' fill='%23CBE5FF' fill-opacity='0.5'/%3E%3Crect x='104' y='52' width='1' height='1' fill='%23FFF3C4' fill-opacity='0.5'/%3E%3Crect x='24' y='64' width='1' height='1' fill='%23FFFFFF' fill-opacity='0.4'/%3E%3Crect x='64' y='78' width='2' height='2' fill='%23FFE08A' fill-opacity='0.45'/%3E%3Crect x='96' y='98' width='1' height='1' fill='%23FFFFFF' fill-opacity='0.4'/%3E%3Crect x='14' y='106' width='1' height='1' fill='%23CBE5FF' fill-opacity='0.45'/%3E%3Crect x='48' y='44' width='1' height='1' fill='%23FFF3C4' fill-opacity='0.35'/%3E%3C/svg%3E"),
+    linear-gradient(180deg, #101935 0%, #18264A 52%, #1D2D3B 100%);
+  background-repeat: repeat, no-repeat;
+  background-position: top left, center;
+}
+
+/* 9-slice pixel-art stepped cedar wood frame (Light) */
+.theme-light .bcs-root[data-bcs-theme="stardew"] .bcs-card,
+.theme-light .bcs-root[data-bcs-theme="stardew"] .bcs-kpi-card,
+.theme-light .bcs-root[data-bcs-theme="stardew"] .bcs-pace-item,
+.theme-light .bcs-root[data-bcs-theme="stardew"] .bcs-theme-popover,
+.theme-light .bcs-themed-modal[data-bcs-theme="stardew"] {
+  border: 8px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-image-source: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' shape-rendering='crispEdges'%3E%3Crect x='2' y='0' width='20' height='24' fill='%234A1F0A'/%3E%3Crect x='0' y='2' width='24' height='20' fill='%234A1F0A'/%3E%3Crect x='1' y='1' width='22' height='22' fill='%234A1F0A'/%3E%3Crect x='2' y='2' width='20' height='20' fill='%23D5762B'/%3E%3Crect x='4' y='4' width='16' height='16' fill='%23F5B05A'/%3E%3Crect x='6' y='6' width='12' height='12' fill='%23FFE6B8'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%238C4214'/%3E%3Crect x='20' y='2' width='2' height='2' fill='%238C4214'/%3E%3Crect x='2' y='20' width='2' height='2' fill='%238C4214'/%3E%3Crect x='20' y='20' width='2' height='2' fill='%238C4214'/%3E%3Crect x='4' y='2' width='16' height='2' fill='%23E88F40'/%3E%3Crect x='4' y='20' width='16' height='2' fill='%23A8501A'/%3E%3Crect x='2' y='4' width='2' height='16' fill='%23E88F40'/%3E%3Crect x='20' y='4' width='2' height='16' fill='%23A8501A'/%3E%3C/svg%3E");
+  border-image-slice: 8 fill;
+  border-image-width: 8px;
+  border-image-repeat: stretch;
+  filter: drop-shadow(0 3px 0 rgba(59, 23, 4, 0.36));
+}
+
+/* 9-slice pixel-art stepped cedar wood frame (Dark) */
+.theme-dark .bcs-root[data-bcs-theme="stardew"] .bcs-card,
+.theme-dark .bcs-root[data-bcs-theme="stardew"] .bcs-kpi-card,
+.theme-dark .bcs-root[data-bcs-theme="stardew"] .bcs-pace-item,
+.theme-dark .bcs-root[data-bcs-theme="stardew"] .bcs-theme-popover,
+.theme-dark .bcs-themed-modal[data-bcs-theme="stardew"] {
+  border: 8px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-image-source: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' shape-rendering='crispEdges'%3E%3Crect x='2' y='0' width='20' height='24' fill='%23120905'/%3E%3Crect x='0' y='2' width='24' height='20' fill='%23120905'/%3E%3Crect x='1' y='1' width='22' height='22' fill='%23120905'/%3E%3Crect x='2' y='2' width='20' height='20' fill='%238C491C'/%3E%3Crect x='4' y='4' width='16' height='16' fill='%23BD7336'/%3E%3Crect x='6' y='6' width='12' height='12' fill='%232F1F15'/%3E%3Crect x='2' y='2' width='2' height='2' fill='%23592C0E'/%3E%3Crect x='20' y='2' width='2' height='2' fill='%23592C0E'/%3E%3Crect x='2' y='20' width='2' height='2' fill='%23592C0E'/%3E%3Crect x='20' y='20' width='2' height='2' fill='%23592C0E'/%3E%3Crect x='4' y='2' width='16' height='2' fill='%23A65B26'/%3E%3Crect x='4' y='20' width='16' height='2' fill='%23592C0E'/%3E%3Crect x='2' y='4' width='2' height='16' fill='%23A65B26'/%3E%3Crect x='20' y='4' width='2' height='16' fill='%23592C0E'/%3E%3C/svg%3E");
+  border-image-slice: 8 fill;
+  border-image-width: 8px;
+  border-image-repeat: stretch;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.55));
+}
+
+/* Remove SaaS colored top strip on KPI cards so all 4 pixel wood sides close cleanly */
+.bcs-root[data-bcs-theme="stardew"] .bcs-kpi-card {
+  padding: 10px 12px;
+}
+
+.bcs-root[data-bcs-theme="stardew"] .bcs-card {
+  padding: 12px 14px;
+}
+
+/* Wooden signboard brand badge with Pixel Stardrop icon */
+.bcs-root[data-bcs-theme="stardew"] .bcs-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-normal);
+  background: var(--background-secondary);
+  border: 2px solid var(--sdv-outline);
+  border-radius: 3px;
+  padding: 3px 10px 3px 8px;
+  box-shadow: inset 0 1px 0 var(--sdv-highlight), 0 2px 0 rgba(59, 23, 4, 0.35);
+}
+
+.bcs-root[data-bcs-theme="stardew"] .bcs-brand::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+  display: inline-block;
+  image-rendering: pixelated;
+  background-repeat: no-repeat;
+  background-size: contain;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Crect x='5' y='0' width='2' height='2' fill='%234F9D3A'/%3E%3Crect x='4' y='1' width='4' height='1' fill='%236CC854'/%3E%3Crect x='5' y='2' width='2' height='1' fill='%234A1F0A'/%3E%3Crect x='4' y='3' width='4' height='1' fill='%234A1F0A'/%3E%3Crect x='3' y='4' width='6' height='1' fill='%234A1F0A'/%3E%3Crect x='2' y='5' width='8' height='4' fill='%234A1F0A'/%3E%3Crect x='3' y='9' width='6' height='1' fill='%234A1F0A'/%3E%3Crect x='4' y='10' width='4' height='1' fill='%234A1F0A'/%3E%3Crect x='5' y='3' width='2' height='1' fill='%239B4DCA'/%3E%3Crect x='4' y='4' width='4' height='1' fill='%23B465E8'/%3E%3Crect x='3' y='5' width='6' height='3' fill='%239B4DCA'/%3E%3Crect x='4' y='8' width='4' height='2' fill='%237B32A8'/%3E%3Crect x='4' y='5' width='2' height='2' fill='%23E3AFFF'/%3E%3Crect x='7' y='7' width='1' height='1' fill='%237B32A8'/%3E%3C/svg%3E");
+}
+
+/* Pixel-art mini badges beside the 4 KPI labels */
+.bcs-root[data-bcs-theme="stardew"] .bcs-kpi-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.bcs-root[data-bcs-theme="stardew"] .bcs-kpi-label::before {
+  content: "";
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  display: inline-block;
+  image-rendering: pixelated;
+  background-repeat: no-repeat;
+  background-size: contain;
+}
+
+/* Gold Coin — Net Worth / Blue KPI */
+.bcs-root[data-bcs-theme="stardew"] .bcs-kpi-blue .bcs-kpi-label::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Crect x='3' y='1' width='6' height='10' fill='%234A1F0A'/%3E%3Crect x='1' y='3' width='10' height='6' fill='%234A1F0A'/%3E%3Crect x='2' y='2' width='8' height='8' fill='%234A1F0A'/%3E%3Crect x='3' y='2' width='6' height='8' fill='%23F4B41A'/%3E%3Crect x='2' y='3' width='8' height='6' fill='%23F4B41A'/%3E%3Crect x='3' y='3' width='6' height='6' fill='%23FFD95A'/%3E%3Crect x='5' y='4' width='2' height='4' fill='%23C9781A'/%3E%3Crect x='4' y='3' width='2' height='1' fill='%23FFF7C2'/%3E%3C/svg%3E");
+}
+
+/* Gold Quality Star — Income / Green KPI */
+.bcs-root[data-bcs-theme="stardew"] .bcs-kpi-green .bcs-kpi-label::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Crect x='5' y='0' width='2' height='12' fill='%234A1F0A'/%3E%3Crect x='0' y='4' width='12' height='3' fill='%234A1F0A'/%3E%3Crect x='2' y='6' width='8' height='4' fill='%234A1F0A'/%3E%3Crect x='5' y='1' width='2' height='3' fill='%23FFD95A'/%3E%3Crect x='1' y='5' width='10' height='1' fill='%23FFD95A'/%3E%3Crect x='3' y='6' width='6' height='2' fill='%23F4B41A'/%3E%3Crect x='3' y='8' width='2' height='2' fill='%23F4B41A'/%3E%3Crect x='7' y='8' width='2' height='2' fill='%23F4B41A'/%3E%3Crect x='5' y='3' width='2' height='3' fill='%23FFF7C2'/%3E%3C/svg%3E");
+}
+
+/* Red Berry — Expense / Red KPI */
+.bcs-root[data-bcs-theme="stardew"] .bcs-kpi-red .bcs-kpi-label::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Crect x='4' y='1' width='4' height='2' fill='%233A8340'/%3E%3Crect x='3' y='2' width='6' height='1' fill='%2359B84A'/%3E%3Crect x='2' y='3' width='8' height='6' fill='%234A1F0A'/%3E%3Crect x='3' y='9' width='6' height='2' fill='%234A1F0A'/%3E%3Crect x='3' y='4' width='6' height='5' fill='%23DF453A'/%3E%3Crect x='4' y='9' width='4' height='1' fill='%23B82D24'/%3E%3Crect x='4' y='5' width='1' height='2' fill='%23FFACA4'/%3E%3Crect x='6' y='6' width='1' height='1' fill='%23FFE08A'/%3E%3Crect x='7' y='8' width='1' height='1' fill='%23FFE08A'/%3E%3C/svg%3E");
+}
+
+/* Green Junimo — Savings / Purple KPI */
+.bcs-root[data-bcs-theme="stardew"] .bcs-kpi-purple .bcs-kpi-label::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' shape-rendering='crispEdges'%3E%3Crect x='5' y='0' width='2' height='2' fill='%233A8340'/%3E%3Crect x='6' y='1' width='2' height='1' fill='%236DD071'/%3E%3Crect x='3' y='3' width='6' height='7' fill='%23234D22'/%3E%3Crect x='2' y='4' width='8' height='5' fill='%23234D22'/%3E%3Crect x='3' y='4' width='6' height='5' fill='%236EC95D'/%3E%3Crect x='4' y='9' width='1' height='2' fill='%23234D22'/%3E%3Crect x='7' y='9' width='1' height='2' fill='%23234D22'/%3E%3Crect x='4' y='6' width='1' height='2' fill='%231E241C'/%3E%3Crect x='7' y='6' width='1' height='2' fill='%231E241C'/%3E%3Crect x='4' y='4' width='2' height='1' fill='%23A8EE97'/%3E%3C/svg%3E");
+}
+
+/* Recessed inventory slots */
+.bcs-root[data-bcs-theme="stardew"] .bcs-delta-pill {
+  background: var(--sdv-slot-bg);
+  color: var(--text-normal);
+  border-radius: 3px;
+  box-shadow:
+    inset 1px 1px 0 var(--sdv-slot-shadow),
+    inset -1px -1px 0 var(--sdv-highlight);
+}
+
+.bcs-themed-modal[data-bcs-theme="stardew"] {
+  color: var(--text-normal);
+}
+
+.bcs-themed-modal[data-bcs-theme="stardew"] .bcs-schedule-row,
+.bcs-themed-modal[data-bcs-theme="stardew"] .bcs-snippet-row {
+  background: var(--sdv-slot-bg);
+  border: 2px solid var(--sdv-wood);
+  border-radius: 4px;
+  box-shadow: inset 1px 1px 0 var(--sdv-slot-shadow);
+}
+
+.bcs-themed-modal[data-bcs-theme="stardew"] :is(input:not([type="checkbox"]), textarea, select) {
+  background-color: var(--background-modifier-form-field);
+  color: var(--text-normal);
+  border: 2px solid var(--sdv-outline);
+  border-radius: 3px;
+}
+
+.bcs-themed-modal[data-bcs-theme="stardew"] .modal-close-button {
+  color: var(--text-muted);
+}
+
+.bcs-themed-modal[data-bcs-theme="stardew"] .modal-close-button:hover {
+  color: var(--text-normal);
+  background: var(--interactive-hover);
+}
+
+/* Chunky 3D wooden buttons & selects */
+.bcs-root[data-bcs-theme="stardew"] button.bcs-btn:not(.bcs-btn-primary),
+.bcs-root[data-bcs-theme="stardew"] select.bcs-select,
+.bcs-themed-modal[data-bcs-theme="stardew"] button:not(.mod-cta):not(.bcs-btn-primary):not(.clickable-icon):not(.bcs-tab):not(.bcs-seg-btn):not(.bcs-chip-btn):not(.bcs-btn-link):not(.bcs-badge-btn),
+.bcs-themed-modal[data-bcs-theme="stardew"] select.bcs-select,
+.bcs-themed-modal[data-bcs-theme="stardew"] select.bcs-select-inline {
+  border-radius: 3px;
+  border: 2px solid var(--sdv-outline);
+  background-color: var(--interactive-normal);
+  color: var(--text-normal);
+  font-weight: 600;
+  box-shadow:
+    inset 0 2px 0 var(--sdv-highlight),
+    inset 0 -2px 0 var(--sdv-bevel-dark),
+    0 2px 0 var(--sdv-outline);
+}
+
+.bcs-root[data-bcs-theme="stardew"] button.bcs-btn:not(.bcs-btn-primary):hover,
+.bcs-themed-modal[data-bcs-theme="stardew"] button:not(.mod-cta):not(.bcs-btn-primary):not(.clickable-icon):not(.bcs-tab):not(.bcs-seg-btn):not(.bcs-chip-btn):not(.bcs-btn-link):not(.bcs-badge-btn):hover {
+  background-color: var(--interactive-hover);
+}
+
+.bcs-root[data-bcs-theme="stardew"] button.bcs-btn:active,
+.bcs-themed-modal[data-bcs-theme="stardew"] button:not(.clickable-icon):active {
+  transform: translateY(1px);
+  box-shadow: inset 0 1px 0 var(--sdv-bevel-dark);
+}
+
+.bcs-root[data-bcs-theme="stardew"] button.bcs-btn-primary,
+.bcs-themed-modal[data-bcs-theme="stardew"] button.bcs-btn-primary,
+.bcs-themed-modal[data-bcs-theme="stardew"] button.mod-cta {
+  border-radius: 3px;
+  background: #469138;
+  border: 2px solid #244F1B;
+  color: #FFFFFF;
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+  box-shadow:
+    inset 0 2px 0 #74C462,
+    inset 0 -2px 0 #2F6E24,
+    0 2px 0 #1E3E16;
+}
+
+.bcs-root[data-bcs-theme="stardew"] button.bcs-btn-primary:hover,
+.bcs-themed-modal[data-bcs-theme="stardew"] button.bcs-btn-primary:hover,
+.bcs-themed-modal[data-bcs-theme="stardew"] button.mod-cta:hover {
+  background: #4FA33F;
+  border-color: #244F1B;
+  color: #FFFFFF;
+}
+
+/* Inventory folder tabs */
+.bcs-root[data-bcs-theme="stardew"] .bcs-tabs {
+  border-bottom: 2px solid var(--sdv-outline);
+  gap: 4px;
+  padding-top: 2px;
+}
+
+.bcs-root[data-bcs-theme="stardew"] .bcs-tabs button.bcs-tab {
+  border: 2px solid var(--sdv-outline);
+  border-bottom: none;
+  border-radius: 4px 4px 0 0;
+  background: var(--background-secondary-alt);
+  color: var(--text-muted);
+  margin-bottom: -2px;
+  padding: 7px 14px 8px;
+  font-weight: 600;
+  box-shadow: inset 0 2px 0 var(--sdv-highlight);
+}
+
+.bcs-root[data-bcs-theme="stardew"] .bcs-tabs button.bcs-tab:hover {
+  background: var(--interactive-hover);
+  color: var(--text-normal);
+}
+
+.bcs-root[data-bcs-theme="stardew"] .bcs-tabs button.bcs-tab.active {
+  background: var(--background-secondary);
+  color: var(--text-accent);
+  font-weight: 700;
+  padding-bottom: 10px;
+  border-bottom-color: transparent;
+  box-shadow:
+    inset 0 2px 0 var(--sdv-highlight),
+    inset 0 0 0 1px var(--sdv-wood-hi);
+}
+
+/* Recessed segmented controls */
+.bcs-root[data-bcs-theme="stardew"] .bcs-seg {
+  border: 2px solid var(--sdv-outline);
+  border-radius: 4px;
+  background: var(--sdv-slot-bg);
+  padding: 2px;
+  box-shadow:
+    inset 2px 2px 0 var(--sdv-slot-shadow),
+    inset -1px -1px 0 var(--sdv-highlight);
+}
+
+.bcs-root[data-bcs-theme="stardew"] .bcs-seg button.bcs-seg-btn:not(.active) {
+  color: var(--text-muted);
+  background: transparent;
+}
+
+.bcs-root[data-bcs-theme="stardew"] .bcs-seg button.bcs-seg-btn.active {
+  background: #C9781A;
+  color: #FFFFFF;
+  font-weight: 700;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 196, 0.45);
+}
+
+/* Ledger tables with recessed headers */
+.bcs-root[data-bcs-theme="stardew"] .bcs-table th,
+.bcs-import-modal[data-bcs-theme="stardew"] .bcs-import-table thead th {
+  background: var(--sdv-slot-bg);
+  border-bottom: 2px solid var(--sdv-wood);
+  color: var(--text-normal);
+  font-weight: 700;
+  box-shadow: inset 0 2px 0 var(--sdv-slot-shadow);
+}
+
+.theme-light .bcs-root[data-bcs-theme="stardew"] .bcs-table tbody tr:nth-child(even),
+.theme-light .bcs-import-modal[data-bcs-theme="stardew"] .bcs-import-table tbody tr:nth-child(even) {
+  background: rgba(140, 66, 20, 0.06);
+}
+
+.theme-dark .bcs-root[data-bcs-theme="stardew"] .bcs-table tbody tr:nth-child(even),
+.theme-dark .bcs-import-modal[data-bcs-theme="stardew"] .bcs-import-table tbody tr:nth-child(even) {
+  background: rgba(255, 224, 168, 0.04);
+}
+
+.bcs-import-modal[data-bcs-theme="stardew"] .bcs-import-table-scroll {
+  border: 2px solid var(--sdv-outline);
+  border-radius: 3px;
+  background: var(--background-secondary);
+}
+
+.bcs-import-modal[data-bcs-theme="stardew"] .bcs-modal-footer {
+  border-top: 2px solid var(--sdv-wood);
+  padding-top: 10px;
+}
+
+@media (max-width: 640px) {
+  .bcs-root[data-bcs-theme="stardew"] .bcs-brand {
+    display: none;
+  }
+
+  .bcs-root[data-bcs-theme="stardew"] .bcs-tabs {
+    border-bottom: none;
+    padding-top: 0;
+  }
+
+  .bcs-root[data-bcs-theme="stardew"] .bcs-tabs button.bcs-tab {
+    border-bottom: 2px solid var(--sdv-outline);
+    border-radius: 3px;
+    margin-bottom: 0;
+    padding: 6px 6px;
+  }
+
+  .bcs-root[data-bcs-theme="stardew"] .bcs-tabs button.bcs-tab.active {
+    padding-bottom: 6px;
+  }
+
+  .bcs-root[data-bcs-theme="stardew"] .bcs-kpi-card,
+  .bcs-root[data-bcs-theme="stardew"] .bcs-card,
+  .bcs-root[data-bcs-theme="stardew"] .bcs-pace-item {
+    border-width: 6px;
+    border-image-width: 6px;
+    padding: 8px 9px;
+  }
+}
+
+/* 4. Nightfall (夜航) — Dashboard + All Modals */
+.bcs-view-container[data-bcs-theme="nightfall"],
+.bcs-root[data-bcs-theme="nightfall"],
+.bcs-themed-modal[data-bcs-theme="nightfall"] {
+  color-scheme: dark;
+  --background-primary: #0D101E;
+  --background-primary-alt: #14182B;
+  --background-secondary: #1A1E33;
+  --background-secondary-alt: #20263A;
+  --background-modifier-border: #39405B;
+  --background-modifier-border-hover: #525B7D;
+  --background-modifier-hover: #252C44;
+  --background-modifier-form-field: #14182B;
+  --dropdown-background: #1A1E33;
+  --dropdown-background-hover: #252C44;
+  --text-normal: #F5F7FF;
+  --text-muted: #A8B4CD;
+  --text-faint: #7884A3;
+  --text-accent: #B4A2FF;
+  --text-accent-hover: #C8BAFF;
+  --interactive-normal: #1A1E33;
+  --interactive-hover: #252C44;
+  --interactive-accent: #6F52E8;
+  --interactive-accent-hover: #7F63F2;
+  --text-on-accent: #FFFFFF;
+  --bcs-accent-soft: #B4A2FF;
+  --bcs-kpi-blue: #B4A2FF;
+  --bcs-kpi-green: #59E8C0;
+  --bcs-kpi-red: #FB7185;
+  --bcs-kpi-purple: #B4A2FF;
+  --bcs-pos: #59E8C0;
+  --bcs-neg: #FB7185;
+}
+
+.bcs-view-container[data-bcs-theme="nightfall"],
+.bcs-themed-modal[data-bcs-theme="nightfall"] {
+  background: #0D101E;
+  color: #F5F7FF;
+}
+
+.bcs-themed-modal[data-bcs-theme="nightfall"] {
+  border: 1px solid #39405B;
+}
+
+.bcs-themed-modal[data-bcs-theme="nightfall"] .bcs-schedule-row,
+.bcs-themed-modal[data-bcs-theme="nightfall"] .bcs-snippet-row {
+  background: #1A1E33;
+  border-color: #39405B;
+}
+
+.bcs-themed-modal[data-bcs-theme="nightfall"] :is(input:not([type="checkbox"]), textarea, select) {
+  background-color: #14182B;
+  color: #F5F7FF;
+  border: 1px solid #39405B;
+  border-radius: 6px;
+}
+
+.bcs-themed-modal[data-bcs-theme="nightfall"] button:not(.mod-cta):not(.bcs-btn-primary):not(.clickable-icon):not(.bcs-tab):not(.bcs-seg-btn):not(.bcs-chip-btn):not(.bcs-btn-link):not(.bcs-badge-btn) {
+  background: #1A1E33;
+  color: #F5F7FF;
+  border: 1px solid #39405B;
+}
+
+.bcs-themed-modal[data-bcs-theme="nightfall"] button:not(.mod-cta):not(.bcs-btn-primary):not(.clickable-icon):not(.bcs-tab):not(.bcs-seg-btn):not(.bcs-chip-btn):not(.bcs-btn-link):not(.bcs-badge-btn):hover {
+  background: #252C44;
+  border-color: #525B7D;
+}
+
+.bcs-themed-modal[data-bcs-theme="nightfall"] button.mod-cta {
+  background: #6F52E8;
+  color: #FFFFFF;
+  border-color: #6F52E8;
+}
+
+.bcs-themed-modal[data-bcs-theme="nightfall"] button.mod-cta:hover {
+  background: #7F63F2;
+  color: #FFFFFF;
+  border-color: #7F63F2;
+}
+
+/* Explicit high-contrast controls so Obsidian Light mode cannot wash out Nightfall */
+.bcs-view-container[data-bcs-theme="nightfall"] button.bcs-btn:not(.bcs-btn-primary),
+.bcs-root[data-bcs-theme="nightfall"] button.bcs-btn:not(.bcs-btn-primary),
+.bcs-import-modal[data-bcs-theme="nightfall"] button.bcs-btn:not(.bcs-btn-primary) {
+  background: #1A1E33;
+  color: #F5F7FF;
+  border: 1px solid #39405B;
+}
+
+.bcs-view-container[data-bcs-theme="nightfall"] button.bcs-btn:not(.bcs-btn-primary):hover,
+.bcs-root[data-bcs-theme="nightfall"] button.bcs-btn:not(.bcs-btn-primary):hover,
+.bcs-import-modal[data-bcs-theme="nightfall"] button.bcs-btn:not(.bcs-btn-primary):hover {
+  background: #252C44;
+  border-color: #525B7D;
+  color: #FFFFFF;
+}
+
+.bcs-view-container[data-bcs-theme="nightfall"] button.bcs-btn-primary,
+.bcs-root[data-bcs-theme="nightfall"] button.bcs-btn-primary,
+.bcs-import-modal[data-bcs-theme="nightfall"] button.bcs-btn-primary {
+  background: #6F52E8;
+  color: #FFFFFF;
+  border-color: #6F52E8;
+}
+
+.bcs-view-container[data-bcs-theme="nightfall"] button.bcs-btn-primary:hover,
+.bcs-root[data-bcs-theme="nightfall"] button.bcs-btn-primary:hover,
+.bcs-import-modal[data-bcs-theme="nightfall"] button.bcs-btn-primary:hover {
+  background: #7F63F2;
+  color: #FFFFFF;
+  border-color: #7F63F2;
+}
+
+.bcs-view-container[data-bcs-theme="nightfall"] select.bcs-select,
+.bcs-root[data-bcs-theme="nightfall"] select.bcs-select,
+.bcs-view-container[data-bcs-theme="nightfall"] select.bcs-select-inline,
+.bcs-import-modal[data-bcs-theme="nightfall"] select.bcs-select-inline {
+  background-color: #1A1E33;
+  color: #F5F7FF;
+  border: 1px solid #39405B;
+}
+
+.bcs-view-container[data-bcs-theme="nightfall"] select option,
+.bcs-import-modal[data-bcs-theme="nightfall"] select option {
+  background-color: #1A1E33;
+  color: #F5F7FF;
+}
+
+.bcs-root[data-bcs-theme="nightfall"] .bcs-seg {
+  background: #14182B;
+  border-color: #39405B;
+}
+
+.bcs-root[data-bcs-theme="nightfall"] .bcs-seg button.bcs-seg-btn:not(.active),
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-seg button.bcs-seg-btn:not(.active) {
+  background: transparent;
+  color: #A8B4CD;
+}
+
+.bcs-root[data-bcs-theme="nightfall"] .bcs-seg button.bcs-seg-btn:not(.active):hover,
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-seg button.bcs-seg-btn:not(.active):hover {
+  background: #252C44;
+  color: #F5F7FF;
+}
+
+.bcs-root[data-bcs-theme="nightfall"] .bcs-seg button.bcs-seg-btn.active,
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-seg button.bcs-seg-btn.active {
+  background: #6F52E8;
+  color: #FFFFFF;
+}
+
+.bcs-root[data-bcs-theme="nightfall"] button.bcs-chip-btn:not(.active),
+.bcs-import-modal[data-bcs-theme="nightfall"] button.bcs-chip-btn:not(.active) {
+  background: #1A1E33;
+  color: #A8B4CD;
+  border-color: #39405B;
+}
+
+.bcs-root[data-bcs-theme="nightfall"] button.bcs-chip-btn.active,
+.bcs-import-modal[data-bcs-theme="nightfall"] button.bcs-chip-btn.active {
+  background: #6F52E8;
+  color: #FFFFFF;
+  border-color: #6F52E8;
+}
+
+.bcs-root[data-bcs-theme="nightfall"] button.bcs-tab {
+  background: transparent;
+  color: #A8B4CD;
+}
+
+.bcs-root[data-bcs-theme="nightfall"] button.bcs-tab:hover {
+  color: #F5F7FF;
+}
+
+.bcs-root[data-bcs-theme="nightfall"] .bcs-tab.active {
+  color: #B4A2FF;
+}
+
+.bcs-root[data-bcs-theme="nightfall"] .bcs-tabs button.bcs-tab.active {
+  border-bottom-color: #B4A2FF;
+}
+
+.bcs-root[data-bcs-theme="nightfall"] .bcs-theme-popover {
+  background: #14182B;
+  border-color: #39405B;
+}
+
+.bcs-root[data-bcs-theme="nightfall"] button.bcs-theme-option {
+  background: transparent;
+  color: #F5F7FF;
+}
+
+.bcs-root[data-bcs-theme="nightfall"] button.bcs-theme-option:hover {
+  background: #252C44;
+}
+
+.bcs-root[data-bcs-theme="nightfall"] button.bcs-theme-option.active {
+  background: #20263A;
+  border-color: #B4A2FF;
+}
+
+/* Scoped Nightfall CSV Import Modal */
+.bcs-import-modal[data-bcs-theme="nightfall"] {
+  color-scheme: dark;
+  --nf-bg: #0D101E;
+  --nf-surface: #1A1E33;
+  --nf-header-bg: #14182B;
+  --nf-selected: #20263A;
+  --nf-dup: #2A2330;
+  --nf-dup-border: #5C4940;
+  --nf-border: #39405B;
+  --nf-text: #F5F7FF;
+  --nf-muted: #A8B4CD;
+  --nf-accent: #B4A2FF;
+  --nf-cta: #6F52E8;
+  --nf-cta-hover: #7F63F2;
+  --nf-mint: #59E8C0;
+  --nf-amber: #FFCA78;
+
+  --background-primary: var(--nf-bg);
+  --background-primary-alt: var(--nf-header-bg);
+  --background-secondary: var(--nf-surface);
+  --background-secondary-alt: var(--nf-selected);
+  --background-modifier-border: var(--nf-border);
+  --background-modifier-border-hover: #525B7D;
+  --background-modifier-hover: #252C44;
+  --background-modifier-form-field: #14182B;
+  --dropdown-background: #1A1E33;
+  --dropdown-background-hover: #252C44;
+  --text-normal: var(--nf-text);
+  --text-muted: var(--nf-muted);
+  --text-faint: #7884A3;
+  --text-accent: var(--nf-accent);
+  --text-accent-hover: #C8BAFF;
+  --interactive-normal: var(--nf-surface);
+  --interactive-hover: #252C44;
+  --interactive-accent: var(--nf-cta);
+  --interactive-accent-hover: var(--nf-cta-hover);
+  --text-on-accent: #FFFFFF;
+  --bcs-pos: var(--nf-mint);
+  --bcs-neg: #FB7185;
+
+  background: var(--nf-bg);
+  color: var(--nf-text);
+  border: 1px solid var(--nf-border);
+  box-shadow: 0 24px 64px rgba(4, 6, 17, 0.72);
+  font-family: var(--font-interface);
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-steps,
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-step-bar {
+  border-color: var(--nf-border);
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-step.active,
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-step.active {
+  color: var(--nf-accent);
+  border-color: var(--nf-accent);
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-step,
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-step,
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-btn,
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-chip-btn,
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-select-inline,
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-row {
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-table-scroll {
+  background: var(--nf-surface);
+  border: 1px solid var(--nf-border);
+  border-radius: 10px;
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--nf-header-bg);
+  color: var(--nf-muted);
+  border-bottom: 1px solid var(--nf-border);
+  font-weight: 600;
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-table tbody td {
+  padding: 10px 10px;
+  border-bottom: 1px solid rgba(57, 64, 91, 0.55);
+  color: var(--nf-text);
+  vertical-align: middle;
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-table tbody tr {
+  min-height: 46px;
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-table tbody tr.is-selected {
+  background: var(--nf-selected);
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-table tbody tr.is-duplicate {
+  background: var(--nf-dup);
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-table tbody tr.is-duplicate td {
+  border-bottom-color: var(--nf-dup-border);
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-table tbody tr:hover {
+  background: #252C44;
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-table tbody tr.is-duplicate:hover {
+  background: #352B3B;
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-table td.num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  font-family: var(--font-monospace);
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-select-inline {
+  background: var(--nf-bg);
+  color: var(--nf-text);
+  border: 1px solid var(--nf-border);
+  border-radius: 6px;
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-select-inline:focus-visible,
+.bcs-import-modal[data-bcs-theme="nightfall"] input[type="checkbox"]:focus-visible,
+.bcs-import-modal[data-bcs-theme="nightfall"] button:focus-visible {
+  outline: 2px solid var(--nf-accent);
+  outline-offset: 2px;
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-badge-green {
+  background: rgba(89, 232, 192, 0.14);
+  color: var(--nf-mint);
+  border: 1px solid rgba(89, 232, 192, 0.3);
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-badge-warn {
+  background: rgba(255, 202, 120, 0.16);
+  color: var(--nf-amber);
+  border: 1px solid rgba(255, 202, 120, 0.38);
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-badge-muted {
+  background: rgba(168, 180, 205, 0.12);
+  color: var(--nf-muted);
+  border: 1px solid rgba(168, 180, 205, 0.24);
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-reason-bar {
+  background: rgba(255, 202, 120, 0.1);
+  border-color: rgba(255, 202, 120, 0.34);
+  color: var(--nf-text);
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-reason-label {
+  color: var(--nf-amber);
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-reason-meta {
+  color: var(--nf-muted);
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] .bcs-modal-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  background: var(--nf-bg);
+  border-top: 1px solid var(--nf-border);
+  padding: 12px 0 4px;
+  margin-top: 12px;
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] button.bcs-btn-primary {
+  background: var(--nf-cta);
+  border-color: var(--nf-cta);
+  color: #FFFFFF;
+}
+
+.bcs-import-modal[data-bcs-theme="nightfall"] button.bcs-btn-primary:hover {
+  background: var(--nf-cta-hover);
+  border-color: var(--nf-cta-hover);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bcs-import-modal[data-bcs-theme="nightfall"] .bcs-step,
+  .bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-step,
+  .bcs-import-modal[data-bcs-theme="nightfall"] .bcs-btn,
+  .bcs-import-modal[data-bcs-theme="nightfall"] .bcs-chip-btn,
+  .bcs-import-modal[data-bcs-theme="nightfall"] .bcs-select-inline,
+  .bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-row,
+  button.bcs-badge-btn {
+    transition: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-table tr {
+    background: var(--nf-surface);
+    border: 1px solid var(--nf-border);
+    border-radius: 10px;
+  }
+
+  .bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-table tr.is-selected {
+    background: var(--nf-selected);
+    border-color: rgba(180, 162, 255, 0.35);
+  }
+
+  .bcs-import-modal[data-bcs-theme="nightfall"] .bcs-import-table tr.is-duplicate {
+    background: var(--nf-dup);
+    border-color: var(--nf-dup-border);
+  }
+}
+
+@media (max-width: 640px) {
+  .bcs-theme-popover {
+    right: 0;
+    left: auto;
+    width: min(260px, calc(100vw - 24px));
   }
 }

@@ -86,9 +86,11 @@ import {
   type DegRule,
 } from "./importer/degRules";
 import { bi, fallbackCurrency, getLocale, setLocale } from "./i18n";
+import { normalizeDashboardTheme, setActiveDashboardTheme } from "./ui/themes";
 import type {
   AccountInfo,
   BalanceAssertionDraft,
+  DashboardThemeId,
   LedgerData,
   NoteDirectiveDraft,
   PluginSettings,
@@ -372,6 +374,7 @@ export default class BeancountStudioPlugin extends Plugin {
         ? saved.importAccountMaps.map((r) => ({ ...r }))
         : [],
     };
+    setActiveDashboardTheme(this.settings.dashboardTheme);
   }
 
   async saveSettings(): Promise<void> {
@@ -1146,6 +1149,7 @@ export default class BeancountStudioPlugin extends Plugin {
     }
     const mainFile = this.currentLedger.config.mainFile;
     new ImportCsvModal(this.app, {
+      dashboardTheme: normalizeDashboardTheme(this.settings.dashboardTheme),
       ledger: this.currentLedger,
       accountAliases: this.settings.accountAliases,
       vaultCsvFiles: this.listVaultCsvFiles(mainFile),
@@ -1693,6 +1697,12 @@ export default class BeancountStudioPlugin extends Plugin {
     if (!silent) {
       new Notice(bi("已停止 Fava 服务", "Stopped Fava server"));
     }
+    this.notifyDataChanged();
+  }
+
+  async setDashboardTheme(theme: DashboardThemeId): Promise<void> {
+    this.settings.dashboardTheme = setActiveDashboardTheme(theme);
+    await this.saveSettings();
     this.notifyDataChanged();
   }
 

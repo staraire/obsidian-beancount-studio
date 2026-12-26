@@ -7,6 +7,7 @@ import {
 } from "../../scaffold/ledgerTemplate";
 import { FolderPathInput } from "./FolderPathInput";
 import { bi, fallbackCurrency } from "../../i18n";
+import { applyModalTheme } from "../themes";
 
 export type OnboardingMode = "demo" | "empty" | "existing";
 export type OnboardingContext = "welcome" | "add";
@@ -62,6 +63,7 @@ export class OnboardingModal extends Modal {
     this.containerEl.addEventListener("click", this.blockBackdropClick, true);
     this.containerEl.addEventListener("mousedown", this.blockBackdropClick, true);
     modalEl.addClass("bcs-onboard-modal");
+    applyModalTheme(modalEl);
     contentEl.empty();
 
     this.root = createRoot(contentEl);

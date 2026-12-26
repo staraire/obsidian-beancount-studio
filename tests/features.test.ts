@@ -15,6 +15,13 @@ import {
   parseBlockQuery,
 } from "../src/markdown/liveQueryEngine";
 import { formatTemplateAsBeancount } from "../src/editor/beancountAutocomplete";
+import { buildImportPreview } from "../src/importer/csvImporter";
+import { setLocale } from "../src/i18n";
+import {
+  DASHBOARD_THEMES,
+  getDashboardTheme,
+  normalizeDashboardTheme,
+} from "../src/ui/themes";
 import type { ScheduledTransaction, TransactionTemplate } from "../src/types";
 
 async function makeSyntheticLedger() {
@@ -216,4 +223,104 @@ test("templates filter by ledgerId while keeping legacy untagged templates visib
     forLedger("ledger-b").map((t) => t.id),
     ["t-b", "t-legacy"]
   );
+});
+
+test("dashboard themes registry normalizes ids and provides valid palettes and en/zh copy", () => {
+  const ids = DASHBOARD_THEMES.map((t) => t.id);
+  assert.deepEqual(ids, ["obsidian", "journal", "matcha", "editorial", "stardew", "nightfall"]);
+  assert.equal(normalizeDashboardTheme(undefined), "obsidian");
+  assert.equal(normalizeDashboardTheme("unknown-theme"), "obsidian");
+  assert.equal(normalizeDashboardTheme("vinyl"), "nightfall");
+  for (const id of ids) {
+    assert.equal(normalizeDashboardTheme(id), id);
+    assert.equal(getDashboardTheme(id).id, id);
+  }
+
+  const colorRe = /^(#[0-9a-fA-F]{6}|rgba\(\s*\d+,\s*\d+,\s*\d+,\s*[\d.]+\s*\))$/;
+  const cjkRe = /[\u4e00-\u9fff]/;
+
+  try {
+    setLocale("en");
+    for (const theme of DASHBOARD_THEMES) {
+      assert.ok(theme.palette.series.length >= 13, `${theme.id} series length`);
+      assert.match(theme.palette.income, colorRe);
+      assert.match(theme.palette.incomeFill, colorRe);
+      assert.match(theme.palette.expense, colorRe);
+      assert.match(theme.palette.expenseFill, colorRe);
+      assert.match(theme.palette.net, colorRe);
+      assert.match(theme.palette.netFill, colorRe);
+      assert.match(theme.palette.other, colorRe);
+      for (const c of theme.palette.series) {
+        assert.match(c, colorRe);
+      }
+      assert.equal(cjkRe.test(theme.name()), false, `${theme.id} en name has CJK`);
+      assert.equal(cjkRe.test(theme.desc()), false, `${theme.id} en desc has CJK`);
+    }
+
+    setLocale("zh");
+    for (const theme of DASHBOARD_THEMES) {
+      assert.equal(cjkRe.test(theme.name()), true, `${theme.id} zh name missing CJK`);
+      assert.equal(cjkRe.test(theme.desc()), true, `${theme.id} zh desc missing CJK`);
+    }
+  } finally {
+    setLocale("auto");
+  }
+});
+
+test("nightfall acceptance scenario: breakfast duplicate is unchecked and bookstore 38 is selected", async () => {
+  const bean = [
+    'option "operating_currency" "CNY"',
+    "2026-01-01 open Assets:WeChat CNY",
+    "2026-01-01 open Assets:Bank CNY",
+    "2026-01-01 open Expenses:Food CNY",
+    "2026-01-01 open Expenses:Other CNY",
+    '2026-11-29 * "早餐店" "早餐"',
+    "  Expenses:Food  12.00 CNY",
+    "  Assets:WeChat -12.00 CNY",
+  ].join("\n");
+  const raw = await parseBeancountFile("main.bean", async () => bean);
+  const ledger = buildLedgerData(raw, {
+    id: "nf-test",
+    name: "NF Test",
+    mainFile: "main.bean",
+  });
+
+  const dataRows = [
+    ["2026-11-29", "早餐店", "12.00", "支出"],
+    ["2026-11-29", "书店", "38.00", "支出"],
+  ];
+  const mapping = {
+    dateCol: 0,
+    payeeCol: 1,
+    narrationCol: -1,
+    amountCol: 2,
+    directionCol: 3,
+    methodCol: -1,
+    orderIdCol: -1,
+    categoryCol: -1,
+    statusCol: -1,
+  };
+  const preview = buildImportPreview(dataRows, mapping, {
+    currency: "CNY",
+    defaultPaymentAccount: "Assets:Bank",
+    defaultExpenseAccount: "Expenses:Other",
+    defaultIncomeAccount: "Income:Other",
+    categoryRules: [],
+    accountMaps: [],
+    existingTransactions: ledger.rawTransactions,
+  });
+
+  assert.equal(preview.length, 2);
+  const breakfast = preview.find((r) => r.payee === "早餐店");
+  const bookstore = preview.find((r) => r.payee === "书店");
+  assert.ok(breakfast);
+  assert.ok(bookstore);
+  assert.ok(breakfast.duplicateReason, "breakfast should be flagged as duplicate");
+  assert.equal(breakfast.selected, false, "duplicate breakfast should default unchecked");
+  assert.equal(bookstore.duplicateReason, undefined);
+  assert.equal(bookstore.selected, true, "bookstore 38 should default selected");
+  const selectedTotal = preview
+    .filter((r) => r.selected)
+    .reduce((acc, r) => acc + r.rawAmount, 0);
+  assert.equal(selectedTotal, 38);
 });

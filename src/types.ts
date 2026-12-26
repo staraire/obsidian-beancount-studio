@@ -17,8 +17,17 @@ export interface LedgerConfig {
   enableFavaDashboards?: boolean; // optional per-ledger fava-dashboards integration (off by default)
 }
 
+export type DashboardThemeId =
+  | "obsidian"
+  | "journal"
+  | "matcha"
+  | "editorial"
+  | "stardew"
+  | "nightfall";
+
 export interface PluginSettings {
   language?: "auto" | "en" | "zh";
+  dashboardTheme?: DashboardThemeId;
   ledgers: LedgerConfig[];
   activeLedgerId: string;
   defaultCurrency: string;

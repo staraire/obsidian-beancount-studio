@@ -1,10 +1,12 @@
 import { App, PluginSettingTab, Setting } from "obsidian";
 import type BeancountStudioPlugin from "./main";
-import type { PluginSettings } from "./types";
+import type { DashboardThemeId, PluginSettings } from "./types";
 import { bi, setLocale, type LanguageSetting, fallbackCurrency } from "./i18n";
+import { DASHBOARD_THEMES, normalizeDashboardTheme } from "./ui/themes";
 
 export const DEFAULT_SETTINGS: PluginSettings = {
   language: "auto",
+  dashboardTheme: "obsidian",
   ledgers: [
     {
       id: "default",
@@ -409,6 +411,24 @@ export class BeancountStudioSettingTab extends PluginSettingTab {
           setLocale(lang);
           this.plugin.refreshUiLocale();
           this.display();
+        });
+      });
+
+    new Setting(containerEl)
+      .setName(bi("看板主题", "Dashboard theme"))
+      .setDesc(
+        bi(
+          "默认跟随当前 Obsidian 主题与明暗模式；切换氛围预设仅作用于 Beancount Studio 视图，不影响其他笔记。",
+          "Follows your Obsidian theme by default. Presets are scoped to Beancount Studio and do not affect other notes."
+        )
+      )
+      .addDropdown((dd) => {
+        for (const theme of DASHBOARD_THEMES) {
+          dd.addOption(theme.id, `${theme.name()} — ${theme.desc()}`);
+        }
+        dd.setValue(normalizeDashboardTheme(this.plugin.settings.dashboardTheme));
+        dd.onChange(async (val) => {
+          await this.plugin.setDashboardTheme(val as DashboardThemeId);
         });
       });
 

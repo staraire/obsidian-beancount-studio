@@ -9,11 +9,11 @@ import {
   type TrendRangeMode,
 } from "../components/chartHelpers";
 import {
-  CHART_PALETTE,
   formatMoney,
   formatPercent,
   formatShortMoney,
 } from "../format";
+import { getDashboardTheme, type DashboardThemePalette } from "../themes";
 import { bi } from "../../i18n";
 
 type BreakdownMode = "expense" | "income" | "tag";
@@ -21,6 +21,7 @@ type BreakdownMode = "expense" | "income" | "tag";
 interface OverviewTabProps {
   analytics: AnalyticsSnapshot;
   currency: string;
+  themePalette?: DashboardThemePalette;
   failingAccountCount?: number;
   dueSchedulesCount?: number;
   onOpenSchedules?: () => void;
@@ -63,6 +64,7 @@ function renderDeltaPill(
 export const OverviewTab: React.FC<OverviewTabProps> = ({
   analytics,
   currency,
+  themePalette,
   failingAccountCount = 0,
   dueSchedulesCount = 0,
   onOpenSchedules,
@@ -74,6 +76,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
 }) => {
   const [trendRange, setTrendRange] = useState<TrendRangeMode>("12m");
   const [breakdownMode, setBreakdownMode] = useState<BreakdownMode>("expense");
+  const palette = themePalette ?? getDashboardTheme("obsidian").palette;
   const showRangePicker = analytics.monthlyTrend.length > 12;
   const anchorMonth = analytics.periodEndDate.slice(0, 7);
 
@@ -99,22 +102,22 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
             type: "bar",
             label: bi("收入", "Income"),
             data: trendSeries.income,
-            backgroundColor: "rgba(16, 185, 129, 0.72)",
+            backgroundColor: palette.incomeFill,
             borderRadius: isDenseTrend ? 2 : 4,
           },
           {
             type: "bar",
             label: bi("支出", "Expense"),
             data: trendSeries.expense,
-            backgroundColor: "rgba(239, 68, 68, 0.72)",
+            backgroundColor: palette.expenseFill,
             borderRadius: isDenseTrend ? 2 : 4,
           },
           {
             type: "line",
             label: bi("结余", "Net"),
             data: trendSeries.net,
-            borderColor: "#3b82f6",
-            backgroundColor: "#3b82f6",
+            borderColor: palette.net,
+            backgroundColor: palette.net,
             tension: 0.3,
             pointRadius: isDenseTrend ? 0 : 3,
             pointHoverRadius: 5,
@@ -147,7 +150,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
         },
       },
     }),
-    [trendSeries, isDenseTrend, currency]
+    [trendSeries, isDenseTrend, currency, palette]
   );
 
   const hasTags = analytics.tagBreakdown.length > 0;
@@ -225,7 +228,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
           {
             data: breakdownMeta.slices.map((c) => c.amount),
             backgroundColor: breakdownMeta.slices.map(
-              (_, i) => CHART_PALETTE[i % CHART_PALETTE.length]
+              (_, i) => palette.series[i % palette.series.length]
             ),
             borderWidth: 1,
           },
@@ -273,6 +276,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
       onSelectCategory,
       onSelectTag,
       onSelectMerchant,
+      palette,
     ]
   );
 
@@ -521,7 +525,7 @@ export const OverviewTab: React.FC<OverviewTabProps> = ({
                       <span
                         className="bcs-dot"
                         style={{
-                          backgroundColor: CHART_PALETTE[idx % CHART_PALETTE.length],
+                          backgroundColor: palette.series[idx % palette.series.length],
                         }}
                       />
                       {c.label}

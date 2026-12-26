@@ -6,12 +6,14 @@ import {
   sliceOrAggregateTrend,
   type TrendRangeMode,
 } from "../components/chartHelpers";
-import { CHART_PALETTE, formatMoney, formatPercent, formatShortMoney } from "../format";
+import { formatMoney, formatPercent, formatShortMoney } from "../format";
+import { getDashboardTheme, type DashboardThemePalette } from "../themes";
 import { bi } from "../../i18n";
 
 interface IncomeStatementTabProps {
   analytics: AnalyticsSnapshot;
   currency: string;
+  themePalette?: DashboardThemePalette;
   onSelectCategory: (account: string) => void;
   onSelectTag: (tag: string) => void;
 }
@@ -225,9 +227,11 @@ const TreeCard: React.FC<{
 export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
   analytics,
   currency,
+  themePalette,
   onSelectCategory,
   onSelectTag,
 }) => {
+  const palette = themePalette ?? getDashboardTheme("obsidian").palette;
   const [viewMode, setViewMode] = useState<"tree" | "tag">("tree");
   const [trendRange, setTrendRange] = useState<TrendRangeMode>("12m");
   const hasComparison = Boolean(analytics.comparison);
@@ -256,16 +260,16 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
       topCats.map((c, idx) => ({
         label: c.label,
         amount: c.amount,
-        color: CHART_PALETTE[idx % CHART_PALETTE.length],
+        color: palette.series[idx % palette.series.length],
       }));
     if (otherExp > 0.01) {
-      segs.push({ label: bi("其他支出", "Other"), amount: otherExp, color: "#94a3b8" });
+      segs.push({ label: bi("其他支出", "Other"), amount: otherExp, color: palette.other });
     }
     if (analytics.savings > 0.01) {
-      segs.push({ label: bi("净结余", "Savings"), amount: analytics.savings, color: "#10b981" });
+      segs.push({ label: bi("净结余", "Savings"), amount: analytics.savings, color: palette.income });
     }
     return segs.map((s) => ({ ...s, share: s.amount / base }));
-  }, [analytics.income, analytics.expense, analytics.expenseCategories, analytics.savings]);
+  }, [analytics.income, analytics.expense, analytics.expenseCategories, analytics.savings, palette]);
 
   const netChartConfig = useMemo<ChartConfiguration<"bar">>(
     () => ({
@@ -279,7 +283,7 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
               : bi("月度净结余", "Monthly Net"),
             data: trendSeries.net,
             backgroundColor: trendSeries.net.map((val) =>
-              val >= 0 ? "rgba(16, 185, 129, 0.78)" : "rgba(239, 68, 68, 0.78)"
+              val >= 0 ? palette.incomeFill : palette.expenseFill
             ),
             borderRadius: isDenseTrend ? 2 : 4,
           },
@@ -311,7 +315,7 @@ export const IncomeStatementTab: React.FC<IncomeStatementTabProps> = ({
         },
       },
     }),
-    [trendSeries, isDenseTrend, currency]
+    [trendSeries, isDenseTrend, currency, palette]
   );
 
   return (

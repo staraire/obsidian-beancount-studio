@@ -1,5 +1,6 @@
 import { App, Modal, Notice } from "obsidian";
 import { bi } from "../../i18n";
+import { applyModalTheme } from "../themes";
 
 interface BeanSourceModalOptions {
   filePath: string;
@@ -21,6 +22,7 @@ export class BeanSourceModal extends Modal {
   async onOpen(): Promise<void> {
     const { contentEl, modalEl } = this;
     modalEl.addClass("bcs-source-modal");
+    applyModalTheme(modalEl);
     contentEl.empty();
 
     const header = contentEl.createDiv({ cls: "bcs-modal-header" });

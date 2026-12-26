@@ -2,6 +2,7 @@ import { App, Modal, Notice, Setting } from "obsidian";
 import type { LedgerData, NewTransactionDraft } from "../../types";
 import { getAccountLabel } from "../../analytics/metrics";
 import { bi, fallbackCurrency } from "../../i18n";
+import { applyModalTheme } from "../themes";
 
 function todayStr(): string {
   const now = new Date();
@@ -71,7 +72,8 @@ export class QuickEntryModal extends Modal {
   }
 
   onOpen(): void {
-    const { contentEl } = this;
+    const { contentEl, modalEl } = this;
+    applyModalTheme(modalEl);
     contentEl.empty();
     contentEl.createEl("h2", { text: bi("快速记一笔", "Quick Entry") });
 

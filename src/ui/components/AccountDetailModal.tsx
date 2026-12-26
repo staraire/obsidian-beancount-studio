@@ -7,6 +7,7 @@ import { computeAccountDetail } from "../../analytics/metrics";
 import { ChartCanvas } from "./ChartCanvas";
 import { formatMoney, formatShortMoney } from "../format";
 import { bi, fallbackCurrency } from "../../i18n";
+import { applyModalTheme, getActiveDashboardTheme, getDashboardTheme } from "../themes";
 
 interface AccountDetailModalOptions {
   ledger: LedgerData;
@@ -31,6 +32,7 @@ export class AccountDetailModal extends Modal {
   onOpen(): void {
     const { contentEl, modalEl } = this;
     modalEl.addClass("bcs-detail-modal");
+    applyModalTheme(modalEl);
     contentEl.empty();
 
     this.root = createRoot(contentEl);
@@ -67,6 +69,10 @@ const AccountDetailContent: React.FC<ContentProps> = ({
   onClose,
 }) => {
   const currency = ledger.operatingCurrency || fallbackCurrency();
+  const themePalette = useMemo(
+    () => getDashboardTheme(getActiveDashboardTheme()).palette,
+    []
+  );
   const detail = useMemo(
     () => computeAccountDetail(ledger, account, accountAliases),
     [ledger, account, accountAliases]
@@ -81,8 +87,8 @@ const AccountDetailContent: React.FC<ContentProps> = ({
           {
             label: bi("月末余额", "Month-End Balance"),
             data: detail.monthlyBalances.map((p) => p.balance),
-            borderColor: "#3b82f6",
-            backgroundColor: "rgba(59, 130, 246, 0.14)",
+            borderColor: themePalette.net,
+            backgroundColor: themePalette.netFill,
             fill: true,
             tension: 0.28,
             pointRadius: 3,

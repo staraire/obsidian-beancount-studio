@@ -2,6 +2,7 @@ import React, { useMemo, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { App, Modal, Notice } from "obsidian";
 import type {
+  DashboardThemeId,
   ImportAccountMapRule,
   ImportCategoryRule,
   LedgerData,
@@ -30,9 +31,11 @@ import {
 import { getAccountLabel } from "../../analytics/metrics";
 import { formatMoney } from "../format";
 import { AccountSearchInput } from "./AccountSearchInput";
+import { applyModalTheme } from "../themes";
 import { bi, fallbackCurrency } from "../../i18n";
 
 interface ImportCsvModalOptions {
+  dashboardTheme?: DashboardThemeId;
   ledger: LedgerData;
   accountAliases: Record<string, string>;
   vaultCsvFiles: string[];
@@ -81,6 +84,7 @@ export class ImportCsvModal extends Modal {
     this.containerEl.addEventListener("click", this.blockBackdropClick, true);
     this.containerEl.addEventListener("mousedown", this.blockBackdropClick, true);
     modalEl.addClass("bcs-import-modal");
+    applyModalTheme(modalEl, this.opts.dashboardTheme);
     contentEl.empty();
 
     this.root = createRoot(contentEl);
@@ -166,6 +170,7 @@ const ImportCsvContent: React.FC<ContentProps> = ({
   );
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [inspectedRowIndex, setInspectedRowIndex] = useState<number | null>(null);
   const [fileName, setFileName] = useState("");
   const [detection, setDetection] = useState<CsvDetectionResult | null>(null);
   const [mapping, setMapping] = useState<CsvColumnMapping | null>(null);
@@ -1293,10 +1298,19 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                 </tr>
               </thead>
               <tbody>
-                {visibleRows.slice(0, 200).map((row) => (
+                {visibleRows.slice(0, 200).map((row) => {
+                  const rowCls = [
+                    "bcs-import-row",
+                    row.selected ? "is-selected" : "bcs-muted",
+                    row.duplicateReason ? "is-duplicate" : "",
+                    !row.duplicateReason && row.skipReason ? "is-skipped" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ");
+                  return (
                   <tr
                     key={row.rowIndex}
-                    className={!row.selected ? "bcs-muted" : ""}
+                    className={rowCls}
                   >
                     <td>
                       <input
@@ -1406,12 +1420,20 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                     </td>
                     <td>
                       {row.duplicateReason ? (
-                        <span
-                          className="bcs-badge bcs-badge-warn"
+                        <button
+                          type="button"
+                          className="bcs-badge bcs-badge-warn bcs-badge-btn"
                           title={row.duplicateReason}
+                          aria-expanded={inspectedRowIndex === row.rowIndex}
+                          onClick={() =>
+                            setInspectedRowIndex((prev) =>
+                              prev === row.rowIndex ? null : row.rowIndex
+                            )
+                          }
+                          onFocus={() => setInspectedRowIndex(row.rowIndex)}
                         >
-                          {bi("重复", "Duplicate")}
-                        </span>
+                          {bi("疑似重复", "Duplicate")}
+                        </button>
                       ) : row.skipReason ? (
                         <span
                           className="bcs-badge bcs-badge-muted"
@@ -1438,10 +1460,38 @@ const ImportCsvContent: React.FC<ContentProps> = ({
                       )}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
+          {(() => {
+            const activeDupRow =
+              visibleRows.find(
+                (r) => r.rowIndex === inspectedRowIndex && r.duplicateReason
+              ) ?? visibleRows.find((r) => r.duplicateReason);
+            if (!activeDupRow?.duplicateReason) return null;
+            return (
+              <div
+                className="bcs-import-reason-bar"
+                role="status"
+                aria-live="polite"
+              >
+                <span className="bcs-import-reason-label">
+                  {bi("疑似重复原因", "Duplicate reason")}
+                </span>
+                <span className="bcs-import-reason-meta">
+                  {activeDupRow.date} ·{" "}
+                  {activeDupRow.payee ||
+                    activeDupRow.narration ||
+                    bi("（无标题）", "(Untitled)")}
+                </span>
+                <span className="bcs-import-reason-text">
+                  {activeDupRow.duplicateReason}
+                </span>
+              </div>
+            );
+          })()}
           {skipCount > 0 && (
             <div className="bcs-muted" style={{ fontSize: 11.5 }}>
               {bi(
