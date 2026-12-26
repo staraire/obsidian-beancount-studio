@@ -28,9 +28,9 @@
 
 ![Beancount Studio Desktop & Mobile Dashboard](./docs/assets/showcase-en.png)
 
-### Scoped Dashboard & Modal Themes (Stardew Valley Preview)
+### Built-in Themes (Stardew Valley Preview)
 
-Follows your Obsidian theme by default, or switch anytime from the topbar between **5 built-in presets** (**Watercolor Journal**, **Matcha Botanical**, **Financial Editorial**, **Stardew Valley**, and **Nightfall**) — scoped strictly to Beancount Studio views & modals with synced chart palettes:
+Matches your Obsidian theme by default, or switch anytime from the topbar between **5 built-in themes** (**Watercolor Journal**, **Matcha Botanical**, **Financial Editorial**, **Stardew Valley**, and **Nightfall**) — only styles Beancount Studio (including synced chart colors and modals) without affecting your other notes:
 
 ![Beancount Studio Stardew Valley Theme — Desktop & Mobile](./docs/assets/theme-stardew-en.png)
 
@@ -67,7 +67,7 @@ Every ledger uses **100% standard Beancount syntax** (0 errors in native Fava, z
   2. **Neon Vinyl** — Dark Wrapped-style replay with Spotlight Brand, brand footprints, and late-night memories.
   3. **Thermal Receipt** — Monospace retro check with torn zigzag edges, itemized totals, and dynamic SVG barcode.
   4. **A Year in Little Moments** — Watercolor memory journal featuring hand-painted illustrations, a full-year activity calendar, four-season vignettes, monthly trend, savings growth jar, and a closing letter.
-- **Scoped Dashboard & Modal Themes** — Follows your current Obsidian theme by default, plus **5 built-in presets** (**Watercolor Journal**, **Matcha Botanical**, **Financial Editorial**, **Stardew Valley** with pixel wood frames & KPI badges, and **Nightfall** dark mode) switchable from the topbar or **Settings → General & Alerts → Dashboard theme**, with synced Chart.js palettes and zero impact on other notes.
+- **Built-in Themes** — Matches your current Obsidian theme by default, plus **5 built-in themes** (**Watercolor Journal**, **Matcha Botanical**, **Financial Editorial**, **Stardew Valley** with pixel wood frames & KPI badges, and **Nightfall** dark mode) switchable from the topbar or **Settings → General & Alerts → Dashboard theme**, with synced Chart.js palettes and zero impact on other notes.
 - **Built-in i18n (EN / ZH)** — Automatically follows Obsidian's language setting. Chinese (`zh*`) displays Simplified Chinese; **all other languages default to English**. You can also override it anytime in **Settings → General & Alerts → Language**.
 - **Optional Fava Launcher (Desktop)** — If you already have Python and Fava installed, launch/stop Fava for the active ledger directly from the toolbar with safe Windows process-tree cleanup and `shell: false`.
 - **Scheduled / Recurring Transactions** — Define daily, weekly, monthly, quarterly, or yearly schedules (rent, subscriptions, SIPs) with missed-period catch-up, one-click posting, or skipping.

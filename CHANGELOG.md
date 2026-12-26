@@ -2,11 +2,11 @@
 
 ## [0.2.6] - 2026-12-26
 
-- **Scoped Dashboard & Modal Themes**: Added 5 built-in theme presets alongside **Follow Obsidian** (default): **Watercolor Journal**, **Matcha Botanical**, **Financial Editorial**, **Stardew Valley** (9-slice pixel cedar wood frames, Pelican Town sky/starry-night backdrops, pixel KPI badges, and recessed inventory slots), and **Nightfall** (deep indigo dark theme with mint/amber cues). Themes are strictly scoped to Beancount Studio views and modals without altering other Obsidian notes, keep crisp native sans-serif `tabular-nums` numerals, and dynamically sync Chart.js palettes across Overview, Income Statement, Assets, and Account Detail.
+- **Built-in Dashboard & Modal Themes**: Added 5 built-in theme presets alongside **Follow Obsidian** (default): **Watercolor Journal**, **Matcha Botanical**, **Financial Editorial**, **Stardew Valley** (9-slice pixel cedar wood frames, Pelican Town sky/starry-night backdrops, pixel KPI badges, and recessed inventory slots), and **Nightfall** (deep indigo dark theme with mint/amber cues). Themes only apply to Beancount Studio views and modals without altering other Obsidian notes, keep crisp native sans-serif `tabular-nums` numerals, and dynamically sync Chart.js palettes across Overview, Income Statement, Assets, and Account Detail.
 - **Quick Theme Switcher & Settings**: Added a compact color-dot theme popover in the dashboard topbar (preserving the mobile 3×2 action grid) and a **Dashboard theme** selector under **Settings → General & Alerts**, plus accessible click/focus duplicate-reason inspection (`.bcs-import-reason-bar`) and sticky headers/footer in the CSV Import modal.
 - **Tests**: Added unit tests for theme registry normalization, EN/ZH localization, palette validation, and the CSV duplicate-detection acceptance scenario.
 
-- **独立作用域看板与弹窗主题系统**：在默认 **「跟随 Obsidian」** 之外新增 5 套精选氛围主题——**岁时手账**、**森林青岚**、**财经报刊**、**星露谷**（9-slice 像素切角橘红木框、鹈鹕镇晴空/夜空底、像素 KPI 小徽章与内凹格子槽）以及 **夜航 Nightfall**（深蓝暗色主题，含 CSV 导入弹窗专属高对比薄荷/琥珀语义）。所有主题严格限定在 Beancount Studio 视图与全部 9 个弹窗内、不污染 Obsidian 其他界面，数字保持原生清晰无衬线等宽对齐，并自动联动总览、收支损益、资产负债与账户详情的 Chart.js 图表配色。
+- **内置多套看板与弹窗主题皮肤**：在默认 **「跟随 Obsidian」** 之外新增 5 套精选氛围主题——**岁时手账**、**森林青岚**、**财经报刊**、**星露谷**（9-slice 像素切角橘红木框、鹈鹕镇晴空/夜空底、像素 KPI 小徽章与内凹格子槽）以及 **夜航 Nightfall**（深蓝暗色主题，含 CSV 导入弹窗专属高对比薄荷/琥珀语义）。所有主题仅作用于 Beancount Studio 自身视图与全部 9 个弹窗、不污染 Obsidian 其他界面，数字保持原生清晰无衬线等宽对齐，并自动联动总览、收支损益、资产负债与账户详情的 Chart.js 图表配色。
 - **快捷切换入口与导入弹窗体验增强**：在看板顶部 `+` 按钮旁新增双色圆点主题弹出菜单（完整保留移动端 3×2 按钮网格），并在 **设置 → 通用与提醒** 同步提供「看板主题」下拉框；CSV 导入弹窗新增支持鼠标/键盘/触屏查看的疑似重复原因说明条与固定表头/底栏。
 - **单元测试**：补充主题注册表归一化、中英文文案、调色板校验及 CSV 去重验收场景测试。
 
